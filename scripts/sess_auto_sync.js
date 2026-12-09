@@ -1,8 +1,15 @@
 const path = require('path');
 const apiBookings = require(path.join(__dirname, '..', 'api', 'sess-bookings.js'));
+const apiSync = require(path.join(__dirname, '..', 'api', 'sess-sync.js'));
 
 const SUPABASE_URL = 'https://nngownhoxrtymzvwscyc.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_ijsPGWswYcZKdhrjoy4hSw_9jRaQGbv';
+const KNOWN_SESS_EQUIP_IDS = [
+  '180', '182', '184', '185', '186', '187',
+  '12818', '12846', '13210', '13258', '13495', '13555',
+  '13689', '13690', '13692', '13717'
+];
+const META_TTL_MS = 6 * 60 * 60 * 1000;
 
 function pad(n) { return String(n).padStart(2, '0'); }
 
@@ -52,6 +59,106 @@ async function fetchTodayDayDo(todayStr) {
   } catch (_) {
     return [];
   }
+}
+
+async function upsertSupaCacheRow(equipmentCode, usedOn, existingRows, durationMin, notesObj) {
+  const payload = {
+    equipment_id: 'SESS',
+    equipment_code: equipmentCode,
+    used_on: usedOn,
+    duration_min: durationMin,
+    user_name: 'SYSTEM',
+    notes: JSON.stringify(notesObj)
+  };
+  const supaId = Array.isArray(existingRows) && existingRows[0] && existingRows[0].id ? existingRows[0].id : null;
+  if (supaId && existingRows.length === 1) {
+    return fetch(`${SUPABASE_URL}/rest/v1/equipment_sessions?id=eq.${supaId}`, {
+      method: 'PATCH',
+      headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify(payload)
+    });
+  }
+  if (Array.isArray(existingRows) && existingRows.length > 1) {
+    await fetch(`${SUPABASE_URL}/rest/v1/equipment_sessions?equipment_code=eq.${equipmentCode}&used_on=eq.${usedOn}`, {
+      method: 'DELETE',
+      headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }
+    });
+  }
+  return fetch(`${SUPABASE_URL}/rest/v1/equipment_sessions`, {
+    method: 'POST',
+    headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+    body: JSON.stringify(payload)
+  });
+}
+
+async function syncSessPortalMeta(discoveredItems, forceMeta) {
+  const metaFetch = await fetch(`${SUPABASE_URL}/rest/v1/equipment_sessions?select=id,notes&equipment_code=eq.SESS_PORTAL_META&used_on=eq.2026-01-01`, {
+    headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }
+  }).then(async r => ({ ok: r.ok, rows: r.ok ? await r.json() : [] })).catch(() => ({ ok: false, rows: [] }));
+
+  if (!metaFetch.ok) {
+    console.warn(`[${new Date().toISOString()}] Skipping SESS_PORTAL_META sync: Supabase read failed`);
+    return;
+  }
+
+  let prevMeta = {};
+  if (metaFetch.rows[0] && metaFetch.rows[0].notes) {
+    try {
+      prevMeta = JSON.parse(metaFetch.rows[0].notes) || {};
+    } catch (_) {}
+  }
+
+  const syncData = await new Promise(resolve => {
+    apiSync({}, { setHeader: () => {}, status: () => ({ json: resolve }) });
+  });
+  if (!syncData || !syncData.success) {
+    console.warn(`[${new Date().toISOString()}] Skipping SESS_PORTAL_META write: SESS unreachable`);
+    return;
+  }
+
+  const nowTs = Date.now();
+  const prevDetails = (prevMeta.equipDetails && typeof prevMeta.equipDetails === 'object') ? prevMeta.equipDetails : {};
+  const metaAge = prevMeta.metaUpdatedAt ? (nowTs - Number(prevMeta.metaUpdatedAt)) : Infinity;
+
+  const idSet = new Set(KNOWN_SESS_EQUIP_IDS);
+  for (const eq of (syncData.equipments || [])) {
+    if (eq && eq.sessEquipId) idSet.add(String(eq.sessEquipId));
+  }
+  for (const it of (discoveredItems || [])) {
+    if (it && it.equipId) idSet.add(String(it.equipId));
+  }
+
+  const equipDetails = Object.assign({}, prevDetails);
+  let refreshedCount = 0;
+  const targetIds = Array.from(idSet).filter(eid => forceMeta || metaAge >= META_TTL_MS || !equipDetails[eid]);
+
+  // Fetch result.do fee/contact pages in gentle chunks of 4
+  for (let i = 0; i < targetIds.length; i += 4) {
+    const chunk = targetIds.slice(i, i + 4);
+    const results = await Promise.all(chunk.map(async (eid) => {
+      const html = await apiSync.fetchText(`https://sess.skku.edu/sess/reserve/result.do?equipId=${encodeURIComponent(eid)}`, 10000);
+      return [eid, apiSync.parseSessResultDetail(html, eid)];
+    }));
+    for (const [eid, detail] of results) {
+      if (detail && (detail.title || detail.contact || (detail.feeRows && detail.feeRows.length))) {
+        equipDetails[eid] = detail;
+        refreshedCount++;
+      }
+    }
+  }
+
+  const nextMeta = {
+    updatedAt: nowTs,
+    metaUpdatedAt: targetIds.length > 0 && refreshedCount > 0 ? nowTs : (prevMeta.metaUpdatedAt || nowTs),
+    equipments: syncData.equipments || [],
+    equipDetails,
+    notices: syncData.notices || [],
+    seminars: syncData.seminars || [],
+    dataDocs: syncData.dataDocs || []
+  };
+
+  const res = await upsertSupaCacheRow('SESS_PORTAL_META', '2026-01-01', metaFetch.rows, Object.keys(equipDetails).length, nextMeta);
+  console.log(`[${new Date().toISOString()}] Synced SESS_PORTAL_META: ${Object.keys(equipDetails).length} equips (${refreshedCount} refreshed), notices=${nextMeta.notices.length}, seminars=${nextMeta.seminars.length}, dataDocs=${nextMeta.dataDocs.length} (status ${res.status})`);
 }
 
 async function run() {
@@ -127,37 +234,10 @@ async function run() {
     process.exit(1);
   }
 
-  const payload = {
-    equipment_id: 'SESS',
-    equipment_code: 'SESS_MONTH_CACHE',
-    used_on: mKey + '-01',
-    duration_min: merged.length,
-    user_name: 'SYSTEM',
-    notes: JSON.stringify({ updatedAt: Date.now(), items: merged })
-  };
-
-  let res;
-  if (supaId && supaFetch.rows.length === 1) {
-    res = await fetch(`${SUPABASE_URL}/rest/v1/equipment_sessions?id=eq.${supaId}`, {
-      method: 'PATCH',
-      headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-      body: JSON.stringify(payload)
-    });
-  } else {
-    if (supaFetch.rows.length > 1) {
-      await fetch(`${SUPABASE_URL}/rest/v1/equipment_sessions?equipment_code=eq.SESS_MONTH_CACHE&used_on=eq.${mKey}-01`, {
-        method: 'DELETE',
-        headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }
-      });
-    }
-    res = await fetch(`${SUPABASE_URL}/rest/v1/equipment_sessions`, {
-      method: 'POST',
-      headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-      body: JSON.stringify(payload)
-    });
-  }
-
+  const res = await upsertSupaCacheRow('SESS_MONTH_CACHE', mKey + '-01', supaFetch.rows, merged.length, { updatedAt: Date.now(), items: merged });
   console.log(`[${new Date().toISOString()}] Synced ${mKey}: ${merged.length} items (fromAsis=${nextAsisCount}, Supabase status ${res.status})`);
+
+  await syncSessPortalMeta(merged, process.argv.includes('--meta'));
 }
 
 run().catch(err => {

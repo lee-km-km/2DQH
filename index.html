@@ -26,7 +26,7 @@
     })();
   </script>
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-  <link rel="stylesheet" href="style.css?v=20261125_1900">
+  <link rel="stylesheet" href="style.css?v=20261209_1720">
   <script>
     (function(){
       try {
@@ -1093,6 +1093,9 @@
           </div>
           <form id="formChemProductModal" style="padding:18px;max-height:80vh;overflow-y:auto;">
             <input type="hidden" id="chemProdId">
+            <input type="hidden" id="chemProdFormula">
+            <input type="hidden" id="chemProdMolWeight">
+            <input type="hidden" id="chemProdCid">
 
             <div style="margin-bottom:12px;">
               <label style="display:block;font-size:12.5px;font-weight:700;margin-bottom:4px;color:var(--ink);">제품명 (공식명칭) *</label>
@@ -1110,10 +1113,13 @@
               </div>
             </div>
 
-            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:12px;">
+            <div style="display:grid;grid-template-columns:1.35fr 1fr 0.85fr;gap:12px;margin-bottom:10px;">
               <div>
-                <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;color:var(--ink);">CAS 번호 *</label>
-                <input type="text" id="chemProdCas" class="form-control" placeholder="예: 7664-93-9" required style="width:100%;padding:8px 10px;font-family:monospace;">
+                <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;color:var(--ink);">CAS 번호 * <span style="font-weight:500;color:var(--ink-light);">(PubChem 자동조회)</span></label>
+                <div style="display:flex;gap:6px;">
+                  <input type="text" id="chemProdCas" class="form-control" placeholder="예: 7664-93-9" required style="flex:1;min-width:0;padding:8px 10px;font-family:monospace;">
+                  <button type="button" id="btnChemPubchemLookup" class="btn btn-sm" style="white-space:nowrap;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;font-weight:700;padding:0 10px;border-radius:6px;cursor:pointer;" title="CAS 번호 또는 영문 제품명으로 PubChem 물성·GHS 조회">🔍 PubChem</button>
+                </div>
               </div>
               <div>
                 <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;color:var(--ink);">CAT No.</label>
@@ -1124,6 +1130,7 @@
                 <input type="text" id="chemProdCode" class="form-control" placeholder="예: P-01" style="width:100%;padding:8px 10px;">
               </div>
             </div>
+            <div id="chemPubchemPreview" class="hidden" style="margin-bottom:12px;padding:10px 12px;border-radius:8px;border:1px solid #bfdbfe;background:var(--bg-subtle,#f8fafc);display:flex;align-items:center;gap:12px;"></div>
 
             <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:12px;">
               <div>
@@ -2473,6 +2480,6 @@
 </nav>
 
 <script src="consumables_catalog.js?v=20261111_1350_mobile_ui"></script>
-<script src="app.js?v=20261125_1900"></script>
+<script src="app.js?v=20261209_1720"></script>
 </body>
 </html>

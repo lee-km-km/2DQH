@@ -14648,3 +14648,37 @@ html:not(.is-admin) #btnHelpTabAdmin {
   }
 }
 
+/* 12. 한국 공휴일 배지·캘린더 표시 및 선택 날짜 대비 보정 */
+.eq-cal-day.selected,
+[data-theme="dark"] .eq-cal-day.selected,
+[data-theme="dark"] .eq-cal-day.today.selected {
+  background: #2563eb !important;
+  color: #ffffff !important;
+  border-color: #1d4ed8 !important;
+}
+.eq-cal-day.is-holiday:not(.selected),
+.gb-cal-day.is-holiday:not(.selected) {
+  color: #dc2626 !important;
+}
+[data-theme="dark"] .eq-cal-day.is-holiday:not(.selected),
+[data-theme="dark"] .gb-cal-day.is-holiday:not(.selected) {
+  color: #fca5a5 !important;
+}
+.gb-holiday-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: #fef2f2;
+  color: #dc2626;
+  border: 1px solid #fecaca;
+}
+[data-theme="dark"] .gb-holiday-badge {
+  background: rgba(127, 29, 29, 0.35);
+  color: #fca5a5;
+  border-color: #ef4444;
+}
+

@@ -1,6 +1,6 @@
 
 /* LabStock v1. Configure SUPABASE_URL and SUPABASE_ANON_KEY below. */
-const APP_DATA_VERSION = '20261125_1900';
+const APP_DATA_VERSION = '20261209_1720';
 (function syncAppDataVersion(){
   try {
     if(localStorage.getItem('labstock_data_version') !== APP_DATA_VERSION){
@@ -1116,7 +1116,51 @@ function dateText(d){
   return String(d).replace(/-/g, '.');
 }
 
-// 스마트 반납 예정일 계산 (기본 24시간 / 주말 토·일은 연구실 휴무 감안하여 월요일로 보정)
+// 한국 법정 공휴일 API(/api/holidays -> Nager.Date KR) 캐시 및 조회
+const KR_HOLIDAY_CACHE_KEY = 'labstock_kr_holidays_v1';
+window.KR_HOLIDAY_MAP = window.KR_HOLIDAY_MAP || {};
+const _holidayYearsFetched = {};
+(function initKrHolidays(){
+  try {
+    const raw = localStorage.getItem(KR_HOLIDAY_CACHE_KEY);
+    if(raw){
+      const parsed = JSON.parse(raw);
+      if(parsed && typeof parsed === 'object') Object.assign(window.KR_HOLIDAY_MAP, parsed);
+    }
+  } catch(_) {}
+
+  const fetchYear = async function(yr){
+    if(_holidayYearsFetched[yr]) return;
+    _holidayYearsFetched[yr] = true;
+    try {
+      const r = await fetch('/api/holidays?year=' + encodeURIComponent(yr));
+      if(!r.ok) return;
+      const d = await r.json();
+      if(d && d.success && d.map){
+        Object.assign(window.KR_HOLIDAY_MAP, d.map);
+        try { localStorage.setItem(KR_HOLIDAY_CACHE_KEY, JSON.stringify(window.KR_HOLIDAY_MAP)); } catch(_) {}
+        if(typeof renderGenbaroBookingPanel === 'function' && $('genbaroBookingPanel')){
+          renderGenbaroBookingPanel(typeof currentSelectedEquipment !== 'undefined' ? currentSelectedEquipment : 'EQ-XRD-01');
+        }
+        if(typeof renderEquipmentAnalyticsDashboard === 'function' && typeof currentHubView !== 'undefined' && currentHubView === 'analytics'){
+          renderEquipmentAnalyticsDashboard();
+        }
+      }
+    } catch(_) {}
+  };
+
+  const now = new Date();
+  const y = now.getFullYear();
+  fetchYear(y);
+  if(now.getMonth() >= 10) fetchYear(y + 1);
+})();
+
+function getKrHolidayName(dateStr){
+  const key = String(dateStr || '').trim().slice(0, 10);
+  return (window.KR_HOLIDAY_MAP && window.KR_HOLIDAY_MAP[key]) ? window.KR_HOLIDAY_MAP[key] : '';
+}
+
+// 스마트 반납 예정일 계산 (주말 토·일 + 한국 법정 공휴일 자동 보정)
 function calcSmartDueDate(days = 1){
   return calcSmartDueDateFor(today(), days);
 }
@@ -1135,11 +1179,15 @@ function calcSmartDueDateFor(baseDateStr, days = 1){
     base = new Date();
   }
   base.setDate(base.getDate() + Number(days));
-  const dayOfWeek = base.getDay();
-  if(dayOfWeek === 6){ // 토요일 -> 월요일 (+2일)
-    base.setDate(base.getDate() + 2);
-  } else if(dayOfWeek === 0){ // 일요일 -> 월요일 (+1일)
-    base.setDate(base.getDate() + 1);
+  let guard = 0;
+  while(guard++ < 14){
+    const dayOfWeek = base.getDay();
+    const ymd = base.getFullYear() + '-' + String(base.getMonth() + 1).padStart(2, '0') + '-' + String(base.getDate()).padStart(2, '0');
+    if(dayOfWeek === 6 || dayOfWeek === 0 || Boolean(getKrHolidayName(ymd))){
+      base.setDate(base.getDate() + 1);
+    } else {
+      break;
+    }
   }
   const y = base.getFullYear();
   const m = String(base.getMonth() + 1).padStart(2, '0');
@@ -5664,15 +5712,38 @@ function computeEquipmentUtilizationRows(allSessions){
 
     const isActive = eq.status === 'active';
     let cost1m = 0, cost1y = 0;
+    let hasCsvMatch = false;
+    let costSource = '';
+    let rateUnitLabel = '';
     const eqKey = String(eq.name || eq.code || '').toLowerCase();
     const eqCode = String(eq.code || '').toLowerCase();
     uploadedEquipCsvRows.forEach(function(r){
       const rk = r.equip.toLowerCase();
       if(rk === eqKey || rk === eqCode || eqKey.includes(rk) || rk.includes(eqCode)){
+        hasCsvMatch = true;
         if(!r.date || (r.date >= range1m.from && r.date <= range1m.to)) cost1m += r.cost;
         if(!r.date || r.date.startsWith(curYearPrefix)) cost1y += r.cost;
       }
     });
+    if(hasCsvMatch){
+      costSource = 'CSV';
+    } else if(eq.sessFees && (eq.sessFees.hourlyCampus > 0 || eq.sessFees.hourlyExternal > 0 || eq.sessFees.sampleCampus > 0 || eq.sessFees.sampleExternal > 0)){
+      const sf = eq.sessFees;
+      const isHourly = (sf.hourlyCampus > 0 || sf.hourlyExternal > 0);
+      const rCamp = isHourly ? (sf.hourlyCampus || sf.hourlyExternal) : (sf.sampleCampus || sf.sampleExternal);
+      const rExt = isHourly ? (sf.hourlyExternal || sf.hourlyCampus) : (sf.sampleExternal || sf.sampleCampus);
+      eqSessions.forEach(function(s){
+        const dt = s.used_on || '';
+        const m = Number(s.duration_min) || 0;
+        const grp = classifyEquipAffiliation(s.affiliation);
+        const unitFee = (grp === '외부') ? rExt : rCamp;
+        const amt = isHourly ? ((m / 60) * unitFee) : (Math.max(1, Number(s.sample_count) || 1) * unitFee);
+        if(dt >= range1m.from && dt <= range1m.to) cost1m += amt;
+        if(dt.startsWith(curYearPrefix)) cost1y += amt;
+      });
+      costSource = 'SESS';
+      rateUnitLabel = Math.round(rCamp / 10000) + '만/' + Math.round(rExt / 10000) + '만·' + (isHourly ? 'h' : '건');
+    }
     const h4w = mins4w / 60;
     const h1y = mins1y / 60;
     return {
@@ -5686,7 +5757,9 @@ function computeEquipmentUtilizationRows(allSessions){
       hCampus: Number((minsCampus / 60).toFixed(1)),
       hExternal: Number((minsExternal / 60).toFixed(1)),
       cost1m: Math.round(cost1m),
-      cost1y: Math.round(cost1y)
+      cost1y: Math.round(cost1y),
+      costSource: costSource,
+      rateUnitLabel: rateUnitLabel
     };
   });
 }
@@ -5770,6 +5843,9 @@ function renderEquipmentUtilizationPanel(allSessions){
     const badge = r.group === '활용'
       ? '<span style="display:inline-block;white-space:nowrap;padding:2px 8px;border-radius:10px;background:#dcfce7;color:#15803d;font-weight:700;font-size:11px;">활용</span>'
       : '<span style="display:inline-block;white-space:nowrap;padding:2px 8px;border-radius:10px;background:#fee2e2;color:#b91c1c;font-weight:700;font-size:11px;">비활용</span>';
+    const costHint = r.costSource === 'CSV'
+      ? '<div style="font-size:10px;color:#059669;font-weight:600;">CSV 실청구</div>'
+      : (r.costSource === 'SESS' ? '<div style="font-size:10px;color:var(--ink-light);font-weight:500;">SESS ' + safe(r.rateUnitLabel) + '</div>' : '');
     return '<tr>' +
       '<td style="text-align:center;white-space:nowrap;">' + badge + '</td>' +
       '<td style="font-weight:700;white-space:nowrap;">' + safe(r.name) + '</td>' +
@@ -5778,15 +5854,15 @@ function renderEquipmentUtilizationPanel(allSessions){
       '<td style="text-align:right;white-space:nowrap;">' + r.hResearch.toFixed(1) + 'h</td>' +
       '<td style="text-align:right;white-space:nowrap;">' + r.hCampus.toFixed(1) + 'h</td>' +
       '<td style="text-align:right;white-space:nowrap;">' + r.hExternal.toFixed(1) + 'h</td>' +
-      '<td style="text-align:right;white-space:nowrap;font-weight:700;color:#2563eb;">' + r.cost1m.toLocaleString() + '원</td>' +
-      '<td style="text-align:right;white-space:nowrap;font-weight:700;color:#059669;">' + r.cost1y.toLocaleString() + '원</td>' +
+      '<td style="text-align:right;white-space:nowrap;font-weight:700;color:#2563eb;">' + r.cost1m.toLocaleString() + '원' + costHint + '</td>' +
+      '<td style="text-align:right;white-space:nowrap;font-weight:700;color:#059669;">' + r.cost1y.toLocaleString() + '원' + costHint + '</td>' +
     '</tr>';
   }).join('');
 
   panel.innerHTML =
     '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;padding-bottom:10px;border-bottom:1px dashed var(--border);">' +
       '<div><h3 style="margin:0;font-size:15px;font-weight:800;color:var(--ink);">📊 장비별 가동률 및 활용/비활용 통계</h3>' +
-      '<span style="font-size:12px;color:var(--ink-light);">기준: 최근 4주 160h · 연간(1/1~) 2,000h (소속: 연구단 / 교내 / 외부)</span></div>' +
+      '<span style="font-size:12px;color:var(--ink-light);">기준: 최근 4주 160h · 연간(1/1~) 2,000h · SESS 이용료(result.do) 자동 연동 / CSV 우선</span></div>' +
       '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
         '<label for="inputSessAsisExcel" class="btn btn-sm" style="background:#d97706;color:#ffffff;border:none;font-weight:700;padding:7px 12px;border-radius:8px;cursor:pointer;margin:0;">📤 SESS 예약 엑셀(.xlsx/.csv)</label>' +
         '<input type="file" id="inputSessAsisExcel" accept=".xlsx,.xls,.csv" style="display:none;">' +
@@ -7018,13 +7094,16 @@ function renderEquipmentCalendar(allSessions){
     const cnt = sessionCountMap[dateStr] || 0;
     const isToday = (dateStr === todayStr);
     const isSelected = (timelineDateFilter === dateStr);
+    const holidayName = typeof getKrHolidayName === 'function' ? getKrHolidayName(dateStr) : '';
 
     let cls = 'eq-cal-day';
     if(isToday) cls += ' today';
     if(cnt > 0) cls += ' has-sessions';
+    if(holidayName) cls += ' is-holiday';
     if(isSelected) cls += ' selected';
 
-    html += '<div class="' + cls + '" data-cal-date="' + dateStr + '" title="' + dateStr + (cnt > 0 ? ': ' + cnt + '건 가동 (클릭하여 사용자 보기)' : ': 가동 기록 없음') + '">';
+    const titleText = dateStr + (holidayName ? (' [' + holidayName + ']') : '') + (cnt > 0 ? ': ' + cnt + '건 가동 (클릭하여 사용자 보기)' : ': 가동 기록 없음');
+    html += '<div class="' + cls + '" data-cal-date="' + dateStr + '" title="' + safe(titleText) + '">';
     html += '<span>' + d + '</span>';
     if(cnt > 0){
       html += '<span class="eq-cal-badge">' + cnt + '</span>';
@@ -18163,6 +18242,9 @@ function openChemProductModal(chemId){
       return;
     }
     if($('chemProdId')) $('chemProdId').value = found.id;
+    if($('chemProdFormula')) $('chemProdFormula').value = found.formula || '';
+    if($('chemProdMolWeight')) $('chemProdMolWeight').value = found.molWeight || '';
+    if($('chemProdCid')) $('chemProdCid').value = found.pubchemCid || '';
     if($('chemProdName')) $('chemProdName').value = found.name || '';
     if($('chemProdNameKo')) $('chemProdNameKo').value = found.nameKo || '';
     if($('chemProdMfg')) $('chemProdMfg').value = found.mfg || '';
@@ -18189,6 +18271,9 @@ function openChemProductModal(chemId){
   } else {
     // 신규 등록 모드
     if($('chemProdId')) $('chemProdId').value = '';
+    if($('chemProdFormula')) $('chemProdFormula').value = '';
+    if($('chemProdMolWeight')) $('chemProdMolWeight').value = '';
+    if($('chemProdCid')) $('chemProdCid').value = '';
     const nextNo = chemicals.length + 1;
     if($('chemProdCode')) $('chemProdCode').value = 'P-' + String(nextNo).padStart(2, '0');
     if($('chemProdQty')) $('chemProdQty').value = '1/1';
@@ -18211,6 +18296,10 @@ function openChemProductModal(chemId){
     if(submitBtn) submitBtn.textContent = '신규 등록 완료';
   }
 
+  if($('chemPubchemPreview')){
+    $('chemPubchemPreview').innerHTML = '';
+    $('chemPubchemPreview').classList.add('hidden');
+  }
   modal.classList.add('open');
   if(document.body) document.body.classList.add('modal-open');
 }
@@ -18258,6 +18347,9 @@ async function handleChemProductSubmit(e){
   const hazard = ($('chemProdHazard') ? $('chemProdHazard').value : 'safe');
   const hazardDesc = hazard === 'D' ? '독성/부식성' : (hazard === 'F' ? '인화성' : '일반/비위험');
   const status = ($('chemProdStatus') ? $('chemProdStatus').value : '입고');
+  const formula = ($('chemProdFormula') ? $('chemProdFormula').value : '').trim();
+  const molWeight = ($('chemProdMolWeight') ? $('chemProdMolWeight').value : '').trim();
+  const pubchemCid = ($('chemProdCid') ? $('chemProdCid').value : '').trim();
 
   const chemicals = get291ChemicalsMaster();
 
@@ -18285,7 +18377,10 @@ async function handleChemProductSubmit(e){
         reprotoxic: reprotoxic,
         hazard: hazard,
         hazardDesc: hazardDesc,
-        status: status
+        status: status,
+        formula: formula || chemicals[idx].formula || '',
+        molWeight: molWeight || chemicals[idx].molWeight || '',
+        pubchemCid: pubchemCid || chemicals[idx].pubchemCid || ''
       });
       save291ChemicalsMaster(chemicals);
       toast('✓ 시약 [' + name + '] 정보가 성공적으로 수정되었습니다.');
@@ -18293,6 +18388,10 @@ async function handleChemProductSubmit(e){
   } else {
     // Insert new
     const newId = 'CHEM-291-' + String(chemicals.length + 1).padStart(3, '0');
+    const creatorUsername = curU ? (curU.username || '') : (isAdm ? 'admin' : 'user');
+    const creatorName = curU ? (curU.name || curU.username || '연구원') : (isAdm ? '관리자' : '연구원');
+    const creatorAffil = curU ? (curU.affiliation || 'IBS 2DQH') : 'IBS 2DQH';
+    const creatorAdvisor = curU ? (curU.advisor || '') : '';
     const newChem = {
       id: newId,
       name: name,
@@ -18315,6 +18414,9 @@ async function handleChemProductSubmit(e){
       carcinogen: carcinogen,
       mutagen: mutagen,
       reprotoxic: reprotoxic,
+      formula: formula,
+      molWeight: molWeight,
+      pubchemCid: pubchemCid,
       specialNoticeSub: isSpecial ? ('(' + name.split('(')[0].trim() + ')') : '',
       registered_by_username: creatorUsername,
       registered_by_name: creatorName,
@@ -19004,6 +19106,44 @@ const CHEMICAL_MSDS_REGISTRY = {
 // -------------------------------------------------------------
 // [MSDS 공식 요약 모달 열기/닫기]
 // -------------------------------------------------------------
+const PUBCHEM_CACHE_KEY = 'labstock_pubchem_cache_v1';
+const PUBCHEM_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const _pubchemMemCache = {};
+
+async function fetchPubchemCompound(query){
+  const q = String(query || '').trim();
+  if(!q || q === '-') return null;
+  const key = q.toLowerCase();
+  if(_pubchemMemCache[key]) return _pubchemMemCache[key];
+  try {
+    const raw = localStorage.getItem(PUBCHEM_CACHE_KEY);
+    if(raw){
+      const parsed = JSON.parse(raw);
+      const hit = parsed && parsed[key];
+      if(hit && hit.ts && (Date.now() - hit.ts) < PUBCHEM_CACHE_TTL_MS && hit.data){
+        _pubchemMemCache[key] = hit.data;
+        return hit.data;
+      }
+    }
+  } catch(_) {}
+
+  try {
+    const r = await fetch('/api/pubchem?q=' + encodeURIComponent(q));
+    if(!r.ok) return null;
+    const d = await r.json();
+    if(!d || !d.success) return null;
+    _pubchemMemCache[key] = d;
+    try {
+      const store = JSON.parse(localStorage.getItem(PUBCHEM_CACHE_KEY) || '{}') || {};
+      store[key] = { ts: Date.now(), data: d };
+      localStorage.setItem(PUBCHEM_CACHE_KEY, JSON.stringify(store));
+    } catch(_) {}
+    return d;
+  } catch(_) {
+    return null;
+  }
+}
+
 function openChemMsdsModal(chemId){
   const chemicals = get291ChemicalsMaster();
   const chem = chemicals.find(function(c){ return c.id === chemId; }) || {
@@ -19038,7 +19178,11 @@ function openChemMsdsModal(chemId){
       regVals.find(function(r){ return nmPrefix && nmPrefix.length >= 4 && String(r.name || '').toLowerCase().includes(nmPrefix); });
   }
   const hasCurated = !!resolvedMsds;
-  const casQuery = encodeURIComponent(String(chem.cas || chem.name || '').trim());
+  const casOrNameRaw = String((chem.cas && chem.cas !== '-' ? chem.cas : '') || String(chem.name || '').split('(')[0].trim()).trim();
+  const casQuery = encodeURIComponent(casOrNameRaw);
+  const imgSrc = chem.pubchemCid
+    ? ('https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/' + encodeURIComponent(chem.pubchemCid) + '/PNG?image_size=200x200')
+    : (casQuery ? ('https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/' + casQuery + '/PNG?image_size=200x200') : '');
   const msds = resolvedMsds ? Object.assign({}, resolvedMsds, {
     name: chem.name || resolvedMsds.name,
     mfg: chem.mfg || resolvedMsds.mfg,
@@ -19049,15 +19193,15 @@ function openChemMsdsModal(chemId){
     mfg: chem.mfg || '-',
     catNo: chem.catNo || '-',
     cas: chem.cas || '-',
-    formula: chem.formula || (chem.hazardDesc ? chem.hazardDesc : '외부 공식 MSDS 참조'),
-    molWeight: chem.qty ? ('포장 ' + chem.qty + ' (' + (chem.stock || '-') + ' ' + (chem.unit || '') + ')') : '공식 MSDS 참조',
+    formula: chem.formula || (chem.hazardDesc ? chem.hazardDesc : 'PubChem 조회 중...'),
+    molWeight: chem.molWeight || (chem.qty ? ('포장 ' + chem.qty + ' (' + (chem.stock || '-') + ' ' + (chem.unit || '') + ')') : 'PubChem 조회 중...'),
     signalWord: chem.hazard === 'D' ? '유해·위험물 (D 등급)' : (chem.hazard === 'F' ? '인화성 물질 (F 등급)' : '일반 시약'),
     signalClass: (chem.hazard === 'D' || chem.hazard === 'F' || chem.isSpecial) ? 'danger' : 'warning',
     pictograms: chem.hazard === 'F'
       ? [{ icon: '🔥', label: '인화성', code: 'GHS02' }]
       : (chem.hazard === 'D' ? [{ icon: '⚠️', label: '유해위험', code: 'GHS07' }] : [{ icon: '🧪', label: '일반시약', code: 'LAB' }]),
     hCodes: [
-      { code: '안전 정보', desc: (chem.hazardDesc ? ('분류: ' + chem.hazardDesc + ' · ') : '') + '정확한 GHS H-Code는 아래 KOSHA / PubChem 원문 조회를 확인하십시오.' }
+      { code: '안전 정보', desc: (chem.hazardDesc ? ('분류: ' + chem.hazardDesc + ' · ') : '') + 'PubChem 공식 CAS 데이터베이스에서 실시간 GHS 문구를 불러오는 중입니다.' }
     ],
     pCodes: [
       { code: 'P261', desc: '분진·증기의 흡입을 피하고 흄후드 내부에서 취급하시오.' },
@@ -19080,82 +19224,133 @@ function openChemMsdsModal(chemId){
   if(titleEl) titleEl.textContent = '📄 ' + msds.name + ' - 물질안전보건자료(MSDS) 요약';
   if(subEl) subEl.textContent = '제조사 공식 규격 (' + msds.mfg + ') · CAS No: ' + msds.cas + ' · CAT No: ' + msds.catNo;
 
-  let pictogramsHtml = '';
-  msds.pictograms.forEach(function(p){
-    pictogramsHtml += '<div class="msds-pictogram-badge" title="' + p.label + ' (' + p.code + ')">' +
-      '<span>' + p.icon + '</span>' +
-      '<span class="sub">' + p.code + '</span>' +
-    '</div>';
-  });
+  const mkPicHtml = function(list){
+    return (list || []).map(function(p){
+      return '<div class="msds-pictogram-badge" title="' + safe(p.label) + ' (' + safe(p.code) + ')">' +
+        '<span>' + safe(p.icon) + '</span>' +
+        '<span class="sub">' + safe(p.code) + '</span>' +
+      '</div>';
+    }).join('');
+  };
+  let pictogramsHtml = mkPicHtml(msds.pictograms);
 
   let hCodesHtml = '';
   msds.hCodes.forEach(function(h){
-    hCodesHtml += '<li style="margin-bottom:4px;"><b>' + h.code + '</b>: ' + h.desc + '</li>';
+    hCodesHtml += '<li style="margin-bottom:4px;"><b>' + safe(h.code) + '</b>: ' + safe(h.desc) + '</li>';
   });
 
   let pCodesHtml = '';
   msds.pCodes.forEach(function(p){
-    pCodesHtml += '<li style="margin-bottom:4px;"><b>' + p.code + '</b>: ' + p.desc + '</li>';
+    pCodesHtml += '<li style="margin-bottom:4px;"><b>' + safe(p.code) + '</b>: ' + safe(p.desc) + '</li>';
   });
 
   let bodyContent = '';
-  bodyContent += '<div class="msds-info-grid">' +
-    '<div class="msds-info-item"><span class="label">물질명 (제품명)</span><span class="value">' + msds.name + '</span></div>' +
-    '<div class="msds-info-item"><span class="label">공식 제조사</span><span class="value">' + msds.mfg + '</span></div>' +
-    '<div class="msds-info-item"><span class="label">CAS 번호</span><span class="value">' + msds.cas + '</span></div>' +
-    '<div class="msds-info-item"><span class="label">카탈로그 번호 (CAT No.)</span><span class="value">' + msds.catNo + '</span></div>' +
-    '<div class="msds-info-item"><span class="label">화학식 (분자식)</span><span class="value">' + msds.formula + '</span></div>' +
-    '<div class="msds-info-item"><span class="label">분자량</span><span class="value">' + msds.molWeight + '</span></div>' +
+  bodyContent += '<div style="display:flex;flex-wrap:wrap;gap:14px;align-items:stretch;margin-bottom:14px;">' +
+    '<div class="msds-info-grid" style="margin-bottom:0;flex:1 1 320px;">' +
+      '<div class="msds-info-item"><span class="label">물질명 (제품명)</span><span class="value">' + safe(msds.name) + '</span></div>' +
+      '<div class="msds-info-item"><span class="label">공식 제조사</span><span class="value">' + safe(msds.mfg) + '</span></div>' +
+      '<div class="msds-info-item"><span class="label">CAS 번호</span><span class="value">' + safe(msds.cas) + '</span></div>' +
+      '<div class="msds-info-item"><span class="label">카탈로그 번호 (CAT No.)</span><span class="value">' + safe(msds.catNo) + '</span></div>' +
+      '<div class="msds-info-item"><span class="label">화학식 (분자식)</span><span class="value" id="msdsValFormula">' + safe(msds.formula) + '</span></div>' +
+      '<div class="msds-info-item"><span class="label">분자량</span><span class="value" id="msdsValMolWeight">' + safe(msds.molWeight) + '</span></div>' +
+    '</div>' +
+    (imgSrc ? '<div id="msdsPubchemStructBox" style="background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:128px;">' +
+      '<img src="' + safe(imgSrc) + '" alt="2D Structure" style="width:112px;height:112px;object-fit:contain;" onerror="this.parentElement.style.display=\'none\'">' +
+      '<span style="font-size:10.5px;color:#64748b;margin-top:4px;font-weight:700;">PubChem 2D 구조</span>' +
+    '</div>' : '') +
   '</div>';
 
   bodyContent += '<div class="msds-ghs-box">' +
     '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
       '<div class="msds-ghs-heading" style="font-size:14px;font-weight:800;">GHS 분류 및 위험성 그림문자</div>' +
       '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">' +
-        '<span style="padding:3px 10px;border-radius:4px;font-weight:900;font-size:12px;background:' + (msds.signalClass === 'danger' ? '#fee2e2;color:#dc2626;border:1px solid #f87171;' : '#fef3c7;color:#d97706;border:1px solid #fcd34d;') + '">' +
-          '신호어: ' + msds.signalWord +
+        '<span id="msdsGhsSignalBadge" style="padding:3px 10px;border-radius:4px;font-weight:900;font-size:12px;background:' + (msds.signalClass === 'danger' ? '#fee2e2;color:#dc2626;border:1px solid #f87171;' : '#fef3c7;color:#d97706;border:1px solid #fcd34d;') + '">' +
+          '신호어: ' + safe(msds.signalWord) +
         '</span>' +
-        (casQuery ? '<a href="https://pubchem.ncbi.nlm.nih.gov/#query=' + casQuery + '" target="_blank" rel="noopener" style="padding:3px 10px;border-radius:4px;font-weight:700;font-size:12px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;text-decoration:none;">🔗 PubChem 원문</a>' : '') +
+        (casQuery ? '<a id="msdsPubchemLink" href="https://pubchem.ncbi.nlm.nih.gov/#query=' + casQuery + '" target="_blank" rel="noopener" style="padding:3px 10px;border-radius:4px;font-weight:700;font-size:12px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;text-decoration:none;">🔗 PubChem 원문</a>' : '') +
       '</div>' +
     '</div>' +
-    '<div class="msds-pictograms">' + pictogramsHtml + '</div>' +
-    (!hasCurated ? '<div style="margin-top:6px;font-size:11.5px;color:var(--ink-light);">ℹ️ 일반 시약은 연구실 재고 마스터 정보 및 PubChem 공식 CAS 데이터베이스 연동을 제공합니다.</div>' : '') +
+    '<div class="msds-pictograms" id="msdsGhsPictograms">' + pictogramsHtml + '</div>' +
+    '<div id="msdsPubchemStatusLine" style="margin-top:6px;font-size:11.5px;color:var(--ink-light);">' +
+      (!hasCurated ? '🔄 PubChem 공식 CAS 데이터베이스 실시간 GHS 조회 중...' : '✓ 연구실 검증 공식 MSDS + PubChem 분자구조 연계') +
+    '</div>' +
   '</div>';
 
   bodyContent += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-bottom:14px;">' +
     '<div class="msds-section-block" style="margin-bottom:0;">' +
       '<h4 class="msds-section-title">⚠️ 유해·위험 문구 (H-Code)</h4>' +
-      '<ul class="msds-list" style="margin:0;padding-left:18px;font-size:12.5px;line-height:1.6;">' + hCodesHtml + '</ul>' +
+      '<ul class="msds-list" id="msdsHCodesList" style="margin:0;padding-left:18px;font-size:12.5px;line-height:1.6;">' + hCodesHtml + '</ul>' +
     '</div>' +
     '<div class="msds-section-block" style="margin-bottom:0;">' +
       '<h4 class="msds-section-title">🛡️ 예방조치 문구 (P-Code)</h4>' +
-      '<ul class="msds-list" style="margin:0;padding-left:18px;font-size:12.5px;line-height:1.6;">' + pCodesHtml + '</ul>' +
+      '<ul class="msds-list" id="msdsPCodesList" style="margin:0;padding-left:18px;font-size:12.5px;line-height:1.6;">' + pCodesHtml + '</ul>' +
     '</div>' +
   '</div>';
 
   bodyContent += '<div class="msds-section-block">' +
     '<h4 class="msds-section-title">🚑 응급조치 요령 (4대 분야)</h4>' +
     '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;font-size:12.5px;line-height:1.5;">' +
-      '<div class="msds-firstaid-card" style="background:#f8fafc;padding:8px 12px;border-radius:6px;border:1px solid #e2e8f0;"><b>👁️ 눈에 들어갔을 때:</b> ' + msds.firstAid.eye + '</div>' +
-      '<div class="msds-firstaid-card" style="background:#f8fafc;padding:8px 12px;border-radius:6px;border:1px solid #e2e8f0;"><b>🧤 피부에 접촉했을 때:</b> ' + msds.firstAid.skin + '</div>' +
-      '<div class="msds-firstaid-card" style="background:#f8fafc;padding:8px 12px;border-radius:6px;border:1px solid #e2e8f0;"><b>🫁 흡입했을 때:</b> ' + msds.firstAid.inhalation + '</div>' +
-      '<div class="msds-firstaid-card" style="background:#f8fafc;padding:8px 12px;border-radius:6px;border:1px solid #e2e8f0;"><b>🍽️ 섭취했을 때:</b> ' + msds.firstAid.ingestion + '</div>' +
+      '<div class="msds-firstaid-card" style="background:#f8fafc;padding:8px 12px;border-radius:6px;border:1px solid #e2e8f0;"><b>👁️ 눈에 들어갔을 때:</b> ' + safe(msds.firstAid.eye) + '</div>' +
+      '<div class="msds-firstaid-card" style="background:#f8fafc;padding:8px 12px;border-radius:6px;border:1px solid #e2e8f0;"><b>🧤 피부에 접촉했을 때:</b> ' + safe(msds.firstAid.skin) + '</div>' +
+      '<div class="msds-firstaid-card" style="background:#f8fafc;padding:8px 12px;border-radius:6px;border:1px solid #e2e8f0;"><b>🫁 흡입했을 때:</b> ' + safe(msds.firstAid.inhalation) + '</div>' +
+      '<div class="msds-firstaid-card" style="background:#f8fafc;padding:8px 12px;border-radius:6px;border:1px solid #e2e8f0;"><b>🍽️ 섭취했을 때:</b> ' + safe(msds.firstAid.ingestion) + '</div>' +
     '</div>' +
   '</div>';
 
   bodyContent += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;">' +
     '<div class="msds-section-block">' +
       '<h4 class="msds-section-title">🥽 필수 적정 개인보호구</h4>' +
-      '<p class="msds-paragraph" style="margin:0;font-size:12.5px;line-height:1.6;">' + msds.ppe + '</p>' +
+      '<p class="msds-paragraph" style="margin:0;font-size:12.5px;line-height:1.6;">' + safe(msds.ppe) + '</p>' +
     '</div>' +
     '<div class="msds-section-block">' +
       '<h4 class="msds-section-title">🧯 누출 및 화재 시 대처방법</h4>' +
-      '<p class="msds-paragraph" style="margin:0;font-size:12.5px;line-height:1.6;">' + msds.spillFire + '</p>' +
+      '<p class="msds-paragraph" style="margin:0;font-size:12.5px;line-height:1.6;">' + safe(msds.spillFire) + '</p>' +
     '</div>' +
   '</div>';
 
   if(bodyEl) bodyEl.innerHTML = bodyContent;
+  modal.dataset.activeChemId = chemId;
   modal.classList.add('open');
+
+  // PubChem 실시간 API 보강 (일반 시약 GHS/분자식 자동 채움 + 검증 시약 CID 원문 링크 보완)
+  if(casOrNameRaw){
+    fetchPubchemCompound(casOrNameRaw).then(function(pc){
+      if(!modal.classList.contains('open') || modal.dataset.activeChemId !== chemId) return;
+      const statusEl = $('msdsPubchemStatusLine');
+      if(!pc){
+        if(statusEl && !hasCurated) statusEl.textContent = 'ℹ️ PubChem에서 해당 CAS/명칭의 실시간 GHS 정보를 찾지 못했습니다.';
+        return;
+      }
+      if($('msdsPubchemLink') && pc.pubchemUrl) $('msdsPubchemLink').href = pc.pubchemUrl;
+      const structImg = document.querySelector('#msdsPubchemStructBox img');
+      if(structImg && pc.imageUrl){
+        structImg.src = pc.imageUrl;
+        structImg.parentElement.style.display = 'flex';
+      }
+      if(!hasCurated){
+        if($('msdsValFormula') && pc.formula) $('msdsValFormula').textContent = pc.formula + (pc.iupacName ? (' (' + pc.iupacName + ')') : '');
+        if($('msdsValMolWeight') && pc.molWeight) $('msdsValMolWeight').textContent = pc.molWeight;
+        if($('msdsGhsSignalBadge') && pc.signalWord){
+          $('msdsGhsSignalBadge').textContent = '신호어: ' + pc.signalWord;
+          $('msdsGhsSignalBadge').style.background = pc.signalClass === 'danger' ? '#fee2e2' : (pc.signalClass === 'warning' ? '#fef3c7' : '#dcfce7');
+          $('msdsGhsSignalBadge').style.color = pc.signalClass === 'danger' ? '#dc2626' : (pc.signalClass === 'warning' ? '#d97706' : '#15803d');
+          $('msdsGhsSignalBadge').style.border = '1px solid ' + (pc.signalClass === 'danger' ? '#f87171' : (pc.signalClass === 'warning' ? '#fcd34d' : '#86efac'));
+        }
+        if($('msdsGhsPictograms') && Array.isArray(pc.pictograms) && pc.pictograms.length){
+          $('msdsGhsPictograms').innerHTML = mkPicHtml(pc.pictograms);
+        }
+        if($('msdsHCodesList') && Array.isArray(pc.hCodes) && pc.hCodes.length){
+          $('msdsHCodesList').innerHTML = pc.hCodes.map(function(h){
+            return '<li style="margin-bottom:4px;"><b>' + safe(h.code) + '</b>: ' + safe(h.desc) + '</li>';
+          }).join('');
+        }
+        if($('msdsPCodesList') && Array.isArray(pc.pCodes) && pc.pCodes.length){
+          $('msdsPCodesList').innerHTML = '<li style="margin-bottom:4px;"><b>GHS 예방조치 코드 (PubChem)</b>: ' + safe(pc.pCodes.join(', ')) + '</li>';
+        }
+        if(statusEl) statusEl.textContent = '✓ PubChem 공식 CAS 데이터베이스(CID ' + pc.cid + ') 실시간 GHS 정보 반영 완료';
+      }
+    });
+  }
 }
 
 function closeChemMsdsModal(){
@@ -20051,6 +20246,55 @@ function bindChemicalsEvents(){
   });
   addEvt('modalMsdsViewerBackdrop', 'click', function(e){
     if(e.target === $('modalMsdsViewerBackdrop')) closeChemMsdsModal();
+  });
+
+  // PubChem CAS/영문명 자동 조회 버튼
+  addEvt('btnChemPubchemLookup', 'click', async function(e){
+    e.preventDefault();
+    const casEl = $('chemProdCas');
+    const nameEl = $('chemProdName');
+    const prevEl = $('chemPubchemPreview');
+    const btn = $('btnChemPubchemLookup');
+    const q = (casEl && casEl.value.trim()) || (nameEl && nameEl.value.trim()) || '';
+    if(!q){
+      toast('먼저 CAS 번호 또는 영문 제품명을 입력해주세요.');
+      if(casEl) casEl.focus();
+      return;
+    }
+    if(btn){ btn.disabled = true; btn.textContent = '조회중...'; }
+    const pc = await fetchPubchemCompound(q);
+    if(btn){ btn.disabled = false; btn.textContent = '🔍 PubChem'; }
+    if(!pc){
+      if(prevEl){
+        prevEl.classList.remove('hidden');
+        prevEl.innerHTML = '<span style="font-size:12px;color:#b45309;">⚠️ PubChem에서 "' + safe(q) + '" 결과를 찾지 못했습니다. (정확한 CAS 번호 예: 67-64-1 권장)</span>';
+      }
+      toast('PubChem에서 물질을 찾지 못했습니다.');
+      return;
+    }
+    if(nameEl && !nameEl.value.trim() && pc.title) nameEl.value = pc.title;
+    if($('chemProdFormula')) $('chemProdFormula').value = pc.formula || '';
+    if($('chemProdMolWeight')) $('chemProdMolWeight').value = pc.molWeight || '';
+    if($('chemProdCid')) $('chemProdCid').value = pc.cid || '';
+    if($('chemProdHazard') && pc.hazardSuggestion) $('chemProdHazard').value = pc.hazardSuggestion;
+    if(pc.isCarcinogenHint && $('chemProdCarcinogen')) $('chemProdCarcinogen').checked = true;
+    if(pc.isMutagenHint && $('chemProdMutagen')) $('chemProdMutagen').checked = true;
+    if(pc.isReprotoxicHint && $('chemProdReprotoxic')) $('chemProdReprotoxic').checked = true;
+    if((pc.isCarcinogenHint || pc.isMutagenHint || pc.isReprotoxicHint) && $('chemProdIsSpecial')){
+      $('chemProdIsSpecial').checked = true;
+    }
+    if(prevEl){
+      const pics = (pc.pictograms || []).map(function(p){ return safe(p.icon) + ' ' + safe(p.code); }).join(' · ');
+      prevEl.classList.remove('hidden');
+      prevEl.innerHTML =
+        (pc.imageUrl ? '<img src="' + safe(pc.imageUrl) + '" alt="2D" style="width:56px;height:56px;background:#fff;border-radius:6px;border:1px solid #e2e8f0;object-fit:contain;flex-shrink:0;">' : '') +
+        '<div style="min-width:0;flex:1;font-size:12px;line-height:1.5;">' +
+          '<div><b>' + safe(pc.title) + '</b> <span style="color:var(--ink-light);">(CID ' + safe(pc.cid) + ')</span></div>' +
+          '<div>분자식: <b>' + safe(pc.formula || '-') + '</b> · 분자량: <b>' + safe(pc.molWeight || '-') + '</b> · 신호어: <b>' + safe(pc.signalWord || '-') + '</b></div>' +
+          (pics ? '<div style="color:#b91c1c;font-weight:700;">' + pics + '</div>' : '') +
+        '</div>';
+    }
+    toast('✓ PubChem 공식 물성/GHS 반영 완료 (' + (pc.formula || pc.title) + ')');
   });
 
   // 특별관리물질 취급일지 서식 모달 조작 (이미지 3 서식)
@@ -22894,8 +23138,9 @@ function renderInvSubLoans(){
       const dStr = viewYear + '-' + pad(viewMonth) + '-' + pad(d);
       const isSel = (dStr === selectedDate);
       const isToday = (dStr === todayStr);
+      const holidayName = typeof getKrHolidayName === 'function' ? getKrHolidayName(dStr) : '';
       const cnt = dayMap[dStr] || 0;
-      calCells += '<button type="button" class="gb-cal-day' + (isSel ? ' selected' : '') + (isToday ? ' is-today' : '') + '" data-gb-date="' + dStr + '">' +
+      calCells += '<button type="button" class="gb-cal-day' + (isSel ? ' selected' : '') + (isToday ? ' is-today' : '') + (holidayName ? ' is-holiday' : '') + '" data-gb-date="' + dStr + '" title="' + safe(dStr + (holidayName ? (' · ' + holidayName) : '')) + '">' +
         '<span>' + d + '</span>' +
         (cnt > 0 ? '<span class="gb-cal-dot"></span>' : '') +
       '</button>';
@@ -22996,7 +23241,13 @@ function renderInvSubLoans(){
       '<div class="gb-cal-grid">' + calCells + '</div>' +
       '<div class="gb-day-section">' +
         (gbViewMode === 'detail'
-          ? '<b style="font-size:13.5px;">🗓️ ' + safe(selectedDate) + ' (00:00 ~ 24:00)</b>' + timelineHtml + bookingInputHtml
+          ? (function(){
+              const selHol = typeof getKrHolidayName === 'function' ? getKrHolidayName(selectedDate) : '';
+              return '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+                '<b style="font-size:13.5px;">🗓️ ' + safe(selectedDate) + ' (00:00 ~ 24:00)</b>' +
+                (selHol ? '<span class="gb-holiday-badge">🎌 ' + safe(selHol) + '</span>' : '') +
+              '</div>' + timelineHtml + bookingInputHtml;
+            })()
           : '') +
         '<div style="margin-top:8px;">' +
           '<div style="font-size:12.5px;font-weight:700;margin-bottom:4px;">' + (gbViewMode === 'all' ? (isEn ? '📌 Monthly Bookings' : '📌 이번 달 전체 예약 현황') : (isEn ? '📌 Day Bookings' : '📌 이날의 예약 목록')) + '</div>' +
@@ -24187,89 +24438,180 @@ window.renderAdminUnloggedPanel = function(){
 
 
 // ==========================================================================
-// [SESS 공식 장비 이미지·목록(place=610) & 공지·세미나 실시간 동기화]
+// [SESS 공식 장비 상세/요금표(result.do)·자료실(data.do)·공지/세미나 동기화 (Supabase 우선 경유)]
 // ==========================================================================
 (function initSessPortalSync(){
+  const SESS_META_LOCAL_KEY = 'labstock_sess_portal_meta_v1';
+  const SESS_EQUIP_ID_TO_PORTAL = {
+    '185': 'EQ-XRD-01',
+    '180': 'EQ-TEM-02',
+    '182': 'EQ-PPMS-14T',
+    '184': 'EQ-RAMAN-01',
+    '186': 'EQ-UVVIS-01',
+    '187': 'EQ-FTIR-01',
+    '12805': 'EQ-UHVSPUTTER-01',
+    '12818': 'EQ-FEMTO-02',
+    '12846': 'EQ-TAS-02',
+    '13136': 'EQ-OM-ZEISS',
+    '13210': 'EQ-ALPHASTEP-01',
+    '13258': 'EQ-EL-01',
+    '13495': 'EQ-TRPL-02',
+    '13555': 'EQ-THZ-02',
+    '13689': 'EQ-BONDER-01',
+    '13690': 'EQ-EBEAM-01',
+    '13692': 'EQ-PLASER-01',
+    '13717': 'EQ-XPS-01'
+  };
   let synced = false;
+
+  function findPortalEq(seId, seTitle){
+    if(typeof researchEquipments === 'undefined' || !Array.isArray(researchEquipments)) return null;
+    const mappedId = SESS_EQUIP_ID_TO_PORTAL[String(seId || '')];
+    if(mappedId){
+      const byMap = researchEquipments.find(function(eq){ return eq.id === mappedId; });
+      if(byMap) return byMap;
+    }
+    const sn = String(seTitle || '').toLowerCase();
+    return researchEquipments.find(function(eq){
+      const ec = (eq.code || '').toLowerCase();
+      return (ec && sn.includes(ec)) ||
+        (eq.id === 'EQ-XRD-01' && (sn.includes('hrxrd') || sn.includes('회절'))) ||
+        (eq.id === 'EQ-EBEAM-01' && sn.includes('e-beam')) ||
+        (eq.id === 'EQ-UHVSPUTTER-01' && sn.includes('uhv')) ||
+        (eq.id === 'EQ-TEM-01' && sn.includes('tem 1')) ||
+        (eq.id === 'EQ-TEM-02' && sn.includes('tem 2')) ||
+        (eq.id === 'EQ-XPS-01' && sn.includes('xps'));
+    }) || null;
+  }
+
+  function applySessPortalMeta(d){
+    if(!d || typeof d !== 'object') return;
+
+    // 1. SESS result.do 상세·요금표·담당자 정보 우선 매핑
+    if(d.equipDetails && typeof d.equipDetails === 'object' && typeof researchEquipments !== 'undefined'){
+      Object.keys(d.equipDetails).forEach(function(eid){
+        const det = d.equipDetails[eid];
+        if(!det) return;
+        const match = findPortalEq(eid, det.title);
+        if(!match) return;
+        match.sessEquipId = String(eid);
+        match.sessUrl = det.url || match.sessUrl;
+        if(det.contact && (!match.contact || match.contact.includes('AQT 행정실'))) match.contact = det.contact;
+        if(det.location && !match.location) match.location = det.location;
+        if(det.image && (!match.image || match.image.includes('logo_2dqh'))) match.image = det.image;
+        if(det.hourlyCampus || det.hourlyExternal || det.sampleCampus || det.sampleExternal){
+          match.sessFees = {
+            hourlyCampus: det.hourlyCampus || 0,
+            hourlyExternal: det.hourlyExternal || 0,
+            sampleCampus: det.sampleCampus || 0,
+            sampleExternal: det.sampleExternal || 0,
+            rateUnit: det.rateUnit || '',
+            feeRows: det.feeRows || []
+          };
+        }
+      });
+    }
+
+    // 2. SESS 610 장비 목록/이미지 보조 동기화
+    if(Array.isArray(d.equipments) && d.equipments.length && typeof researchEquipments !== 'undefined'){
+      d.equipments.forEach(function(se){
+        const match = findPortalEq(se.sessEquipId, se.name);
+        if(match){
+          const isBadSessImg = !se.image || /top_ico|sns|facebook|twitter|logo|icon|btn_/i.test(se.image);
+          if(!isBadSessImg && (!match.image || match.image.includes('logo_2dqh'))){
+            match.image = se.image;
+          }
+          if(se.location && !match.location) match.location = se.location;
+        } else {
+          researchEquipments.push({
+            id: 'SESS-' + se.sessEquipId,
+            assetNo: 'SESS-' + se.sessEquipId,
+            code: se.name.split('/')[0].trim().slice(0, 18),
+            name: se.name,
+            category: 'optical',
+            categoryName: 'SESS 610',
+            location: se.location || '양자기술첨단기기센터',
+            status: 'active',
+            statusLabel: '정상',
+            icon: '🔬',
+            image: se.image || 'logo_2dqh.png'
+          });
+        }
+      });
+    }
+    if(typeof renderEquipmentPortalGrid === 'function') renderEquipmentPortalGrid();
+    if(typeof renderEquipmentAnalyticsDashboard === 'function' && typeof currentHubView !== 'undefined' && currentHubView === 'analytics'){
+      renderEquipmentAnalyticsDashboard();
+    }
+
+    // 3. 도움말 화면(#view-help)에 SESS 공지사항 · 교육/세미나 · 자료실(data.do) 실시간 카드 렌더링
+    const helpView = $('view-help');
+    if(helpView && ((d.notices && d.notices.length) || (d.seminars && d.seminars.length) || (d.dataDocs && d.dataDocs.length))){
+      let box = $('sessNoticeSeminarPanel');
+      if(!box){
+        box = document.createElement('section');
+        box.id = 'sessNoticeSeminarPanel';
+        box.className = 'panel';
+        box.style.cssText = 'margin-top:16px;padding:16px;border-radius:12px;';
+        helpView.appendChild(box);
+      }
+      const mkList = function(items){
+        if(!items || !items.length) return '<div style="font-size:12.5px;color:var(--ink-light);">게시된 항목이 없습니다.</div>';
+        return '<ul style="margin:6px 0 0;padding-left:16px;font-size:13px;line-height:1.7;">' +
+          items.map(function(it){
+            return '<li><a href="' + safe(it.url) + '" target="_blank" rel="noopener" style="color:#2563eb;text-decoration:none;font-weight:600;">' + safe(it.title) + '</a>' +
+              (it.date ? ' <span style="font-size:11.5px;color:var(--ink-light);">(' + safe(it.date) + ')</span>' : '') + '</li>';
+          }).join('') +
+        '</ul>';
+      };
+      box.innerHTML =
+        '<h3 style="margin:0 0 10px;font-size:15.5px;font-weight:800;color:var(--ink);">📢 SESS 공지사항 · 교육·세미나 · 자료실</h3>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;">' +
+          '<div><b style="font-size:13px;">📌 SESS 공지사항</b>' + mkList(d.notices) + '</div>' +
+          '<div><b style="font-size:13px;">🎓 교육 및 세미나</b>' + mkList(d.seminars) + '</div>' +
+          '<div><b style="font-size:13px;">📁 SESS 자료실 · 양식</b>' + mkList(d.dataDocs) + '</div>' +
+        '</div>';
+    }
+  }
 
   async function runSessPortalSync(){
     if(synced) return;
     synced = true;
+
     try {
-      const r = await fetch('/api/sess-sync');
-      if(!r.ok) return;
-      const d = await r.json();
-      if(!d || !d.success) return;
-
-      // 1. SESS 610 장비 사진·위치 동기화 및 미등록 장비 자동 추가
-      if(Array.isArray(d.equipments) && d.equipments.length && typeof researchEquipments !== 'undefined'){
-        d.equipments.forEach(function(se){
-          const sn = (se.name || '').toLowerCase();
-          const match = researchEquipments.find(function(eq){
-            const ec = (eq.code || '').toLowerCase();
-            const en = (eq.name || '').toLowerCase();
-            return (ec && sn.includes(ec)) ||
-              (eq.id === 'EQ-XRD-01' && (sn.includes('hrxrd') || sn.includes('회절'))) ||
-              (eq.id === 'EQ-EBEAM-01' && sn.includes('e-beam')) ||
-              (eq.id === 'EQ-UHVSPUTTER-01' && sn.includes('uhv')) ||
-              (eq.id === 'EQ-TEM-01' && sn.includes('tem 1')) ||
-              (eq.id === 'EQ-TEM-02' && sn.includes('tem 2')) ||
-              (eq.id === 'EQ-XPS-01' && sn.includes('xps')) ||
-              (eq.id === 'EQ-PPMS-9T' && sn.includes('9t'));
-          });
-          if(match){
-            const isBadSessImg = !se.image || /top_ico|sns|facebook|twitter|logo|icon|btn_/i.test(se.image);
-            if(!isBadSessImg && (!match.image || match.image.includes('logo_2dqh'))){
-              match.image = se.image;
-            }
-            if(se.location && !match.location) match.location = se.location;
-          } else {
-            researchEquipments.push({
-              id: 'SESS-' + se.sessEquipId,
-              assetNo: 'SESS-' + se.sessEquipId,
-              code: se.name.split('/')[0].trim().slice(0, 18),
-              name: se.name,
-              category: 'optical',
-              categoryName: 'SESS 610',
-              location: se.location || '양자기술첨단기기센터',
-              status: 'active',
-              statusLabel: '정상',
-              icon: '🔬',
-              image: se.image || 'logo_2dqh.png'
-            });
-          }
-        });
-        if(typeof renderEquipmentPortalGrid === 'function') renderEquipmentPortalGrid();
-      }
-
-      // 2. 도움말 화면(#view-help)에 SESS 공지사항 & 교육/세미나 실시간 카드 렌더링
-      const helpView = $('view-help');
-      if(helpView && ( (d.notices && d.notices.length) || (d.seminars && d.seminars.length) )){
-        let box = $('sessNoticeSeminarPanel');
-        if(!box){
-          box = document.createElement('section');
-          box.id = 'sessNoticeSeminarPanel';
-          box.className = 'panel';
-          box.style.cssText = 'margin-top:16px;padding:16px;border-radius:12px;';
-          helpView.appendChild(box);
-        }
-        const mkList = function(items){
-          if(!items || !items.length) return '<div style="font-size:12.5px;color:var(--ink-light);">게시된 항목이 없습니다.</div>';
-          return '<ul style="margin:6px 0 0;padding-left:16px;font-size:13px;line-height:1.7;">' +
-            items.map(function(it){
-              return '<li><a href="' + safe(it.url) + '" target="_blank" rel="noopener" style="color:#2563eb;text-decoration:none;font-weight:600;">' + safe(it.title) + '</a>' +
-                (it.date ? ' <span style="font-size:11.5px;color:var(--ink-light);">(' + safe(it.date) + ')</span>' : '') + '</li>';
-            }).join('') +
-          '</ul>';
-        };
-        box.innerHTML =
-          '<h3 style="margin:0 0 10px;font-size:15.5px;font-weight:800;color:var(--ink);">📢 SESS 공지사항 &amp; 교육·세미나</h3>' +
-          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;">' +
-            '<div><b style="font-size:13px;">📌 SESS 공지사항</b>' + mkList(d.notices) + '</div>' +
-            '<div><b style="font-size:13px;">🎓 교육 및 세미나</b>' + mkList(d.seminars) + '</div>' +
-          '</div>';
+      const localRaw = localStorage.getItem(SESS_META_LOCAL_KEY);
+      if(localRaw){
+        const localObj = JSON.parse(localRaw);
+        if(localObj && (localObj.equipDetails || localObj.notices)) applySessPortalMeta(localObj);
       }
     } catch(_) {}
+
+    let loadedFromSupa = false;
+    if(typeof db !== 'undefined' && db){
+      try {
+        const { data, error } = await db.from('equipment_sessions')
+          .select('notes')
+          .eq('equipment_code', 'SESS_PORTAL_META')
+          .limit(1);
+        if(!error && Array.isArray(data) && data[0] && data[0].notes){
+          const parsed = JSON.parse(data[0].notes);
+          if(parsed && (parsed.equipDetails || parsed.notices)){
+            loadedFromSupa = true;
+            try { localStorage.setItem(SESS_META_LOCAL_KEY, JSON.stringify(parsed)); } catch(_) {}
+            applySessPortalMeta(parsed);
+          }
+        }
+      } catch(_) {}
+    }
+
+    if(!loadedFromSupa){
+      try {
+        const r = await fetch('/api/sess-sync');
+        if(!r.ok) return;
+        const d = await r.json();
+        if(d && d.success) applySessPortalMeta(d);
+      } catch(_) {}
+    }
   }
 
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', runSessPortalSync);
