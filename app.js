@@ -1,6 +1,6 @@
 
 /* LabStock v1. Configure SUPABASE_URL and SUPABASE_ANON_KEY below. */
-const APP_DATA_VERSION = '20261209_1720';
+const APP_DATA_VERSION = '20261210_step3';
 (function syncAppDataVersion(){
   try {
     if(localStorage.getItem('labstock_data_version') !== APP_DATA_VERSION){
@@ -1094,21 +1094,18 @@ function debounce(fn, delay){
   };
 }
 
+function kstDateStr(offsetDays){
+  const off = Number(offsetDays) || 0;
+  const kst = new Date(Date.now() + 9 * 60 * 60 * 1000 + off * 86400000);
+  return kst.toISOString().slice(0, 10);
+}
+
 function today(){
-  const d = new Date();
-  const y = d.getFullYear();
-  const m = String(d.getMonth()+1).padStart(2,'0');
-  const day = String(d.getDate()).padStart(2,'0');
-  return y + '-' + m + '-' + day;
+  return kstDateStr(0);
 }
 
 function calcPastDate(days = 1){
-  const d = new Date();
-  d.setDate(d.getDate() - Number(days));
-  const y = d.getFullYear();
-  const m = String(d.getMonth()+1).padStart(2,'0');
-  const day = String(d.getDate()).padStart(2,'0');
-  return y + '-' + m + '-' + day;
+  return kstDateStr(-Number(days || 1));
 }
 
 function dateText(d){
@@ -1286,8 +1283,10 @@ function activeLoanFor(id){
 
 function isAdmin(){
   try {
+    if(db && !isLocalMode){
+      return Boolean(admin === true && session && session.user && !session.user.is_anonymous);
+    }
     if(admin === true) return true;
-    if(localStorage.getItem('labstock_is_admin') === 'true') return true;
   } catch(_) {}
   return false;
 }
@@ -1365,7 +1364,7 @@ function setAdminUI(){
 async function refreshAdminState(){
   admin = false;
 
-  if(db && session && session.user && !session.user.is_anonymous){
+  if(db && !isLocalMode && session && session.user && !session.user.is_anonymous){
     if(session.user.email === '2dqh2024@gmail.com' || session.user.id === 'c28a6a4e-9fd6-46ea-bf46-261364e48c59'){
       admin = true;
     } else {
@@ -1373,8 +1372,10 @@ async function refreshAdminState(){
       if(res.error) console.error('관리자 권한 확인 실패:', res.error);
       admin = !res.error && res.data === true;
     }
-  } else if(localStorage.getItem('labstock_is_admin') === 'true'){
-    admin = true;
+  }
+
+  if(!admin){
+    try { localStorage.removeItem('labstock_is_admin'); } catch(_){}
   }
 
   setAdminUI();
@@ -1574,16 +1575,7 @@ function applyFeatureToggles(){
   document.querySelectorAll('[data-view="consumables"], [data-goto="consumables"]').forEach(function(el){
     el.classList.toggle('hidden', !ENABLE_CONSUMABLES);
   });
-  
-  const reorderBtn = $('homeReorder');
-  if(reorderBtn) reorderBtn.classList.toggle('hidden', !ENABLE_CONSUMABLES);
-  
-  const mobileReorder = $('mobileReorder');
-  if(mobileReorder) mobileReorder.classList.toggle('hidden', !ENABLE_CONSUMABLES);
-  
-  const reorderPanel = $('reorderPanel');
-  if(reorderPanel) reorderPanel.classList.toggle('hidden', !ENABLE_CONSUMABLES);
-  
+
   const lowStockNotice = $('lowStockNotice');
   if(lowStockNotice && !ENABLE_CONSUMABLES) lowStockNotice.innerHTML = '';
 }
@@ -1667,9 +1659,9 @@ function renderDashboard(){
 
       notice.innerHTML = '<section class="stock-alert"><div class="stock-alert-icon">!</div><div class="stock-alert-content"><b>소모품 재고 확인이 필요합니다</b><p>' +
         lowStockItems.length + '개 품목이 최소 보유량 이하입니다.</p><div class="low-stock-list">' +
-        preview + '</div></div><button class="btn" data-goto="consumables">소모품 확인</button></section>';
+        preview + '</div></div><button type="button" class="btn" data-goto="consumables">소모품 확인</button></section>';
     } else if(consumablesAvailable && consumables.length){
-      notice.innerHTML = '<section class="stock-ok"><span>✓</span><div><b>소모품 재고 양호</b><p>현재 최소 보유량 이하인 품목이 없습니다.</p></div><button class="text-btn" data-goto="consumables">재고 보기</button></section>';
+      notice.innerHTML = '<section class="stock-ok"><span>✓</span><div><b>소모품 재고 양호</b><p>현재 최소 보유량 이하인 품목이 없습니다.</p></div><button type="button" class="text-btn" data-goto="consumables">재고 보기</button></section>';
     } else {
       notice.innerHTML = '';
     }
@@ -1986,11 +1978,11 @@ function renderInventory(){
       let actionBtn = '';
 
       if(st === 'available'){
-        actionBtn += '<button class="text-btn btn-action-borrow" data-borrow="' + safe(a.id) + '">⚡ 대여 신청</button>';
+        actionBtn += '<button type="button" class="text-btn btn-action-borrow" data-borrow="' + safe(a.id) + '">⚡ 대여 신청</button>';
       } else if(st === 'borrowed'){
         if(canManage){
           // 본인 대여 비품: 깔끔하게 단일 [✓ 반납] 버튼만 노출 (대여 신청 버튼과 동일한 크기/단일 행 유지, 24시간 연장은 상단 배너 및 반납 모달에서 1클릭 지원)
-          actionBtn += '<button class="text-btn btn-action-return" data-return="' + l.id + '">✓ 반납</button>';
+          actionBtn += '<button type="button" class="text-btn btn-action-return" data-return="' + l.id + '">✓ 반납</button>';
         } else {
           // 타인 대여 비품: 줄바꿈/너비 낭비 없는 컴팩트 칩 노출
           actionBtn += '<span class="status-chip locked-chip">대여 중</span>';
@@ -1998,7 +1990,7 @@ function renderInventory(){
       }
 
       if(isAdmin()){
-        actionBtn += '<button class="text-btn btn-action-edit" data-edit="' + safe(a.id) + '">수정</button>';
+        actionBtn += '<button type="button" class="text-btn btn-action-edit" data-edit="' + safe(a.id) + '">수정</button>';
       }
 
       // 모바일 친화적 카드 메타: 상태 및 대여자 정보 노출
@@ -2053,11 +2045,11 @@ function renderInventory(){
       if(info.isOverdue){
         bannerTitle = safe(l.borrower_name || '연구원') + '님, [' + safe(fmtName(l.asset_id)) + '] 반납 기한이 지났습니다';
         bannerSub = '반납 기한이 <b>' + safe(info.text) + '</b> (지금 반납하거나 24시간 연장해 주세요)';
-        bannerExtendBtn = '<button class="text-btn btn-banner-extend" data-extend-loan="' + l.id + '" title="대여 기한을 24시간 연장합니다">⏰ 24시간 연장</button>';
+        bannerExtendBtn = '<button type="button" class="text-btn btn-banner-extend" data-extend-loan="' + l.id + '" title="대여 기한을 24시간 연장합니다">⏰ 24시간 연장</button>';
       } else if(info.canExtend){
         bannerTitle = safe(l.borrower_name || '연구원') + '님, [' + safe(fmtName(l.asset_id)) + '] 대여 중입니다';
         bannerSub = '반납 기한까지 <b>' + safe(info.text) + '</b> (계속 사용하시려면 24시간 연장해 주세요)';
-        bannerExtendBtn = '<button class="text-btn btn-banner-extend" data-extend-loan="' + l.id + '" title="대여 기한을 24시간 연장합니다">⏰ 24시간 연장</button>';
+        bannerExtendBtn = '<button type="button" class="text-btn btn-banner-extend" data-extend-loan="' + l.id + '" title="대여 기한을 24시간 연장합니다">⏰ 24시간 연장</button>';
       } else {
         bannerTitle = safe(l.borrower_name || '연구원') + '님, [' + safe(fmtName(l.asset_id)) + '] 대여 중입니다';
         bannerSub = '반납 기한까지 <b>' + safe(info.text) + '</b> (24시간 미만 시 연장 버튼 활성화)';
@@ -2074,7 +2066,7 @@ function renderInventory(){
         '</div>' +
         '<div class="banner-actions">' +
           bannerExtendBtn +
-          '<button class="text-btn btn-banner-return" data-return="' + l.id + '">✓ 반납하기</button>' +
+          '<button type="button" class="text-btn btn-banner-return" data-return="' + l.id + '">✓ 반납하기</button>' +
         '</div>' +
       '</div>';
     }
@@ -2310,15 +2302,15 @@ function renderLoans(){
         if(!l.returned_at){
           // 24시간 미만 남았거나 기한 지난 경우에만 기간 연장 버튼 표시
           if(info.canExtend){
-            action += '<button class="text-btn btn-action-extend-custom" data-extend-custom="' + l.id + '" title="원하는 기간을 정해서 연장합니다">📅 기간 연장</button> ';
+            action += '<button type="button" class="text-btn btn-action-extend-custom" data-extend-custom="' + l.id + '" title="원하는 기간을 정해서 연장합니다">📅 기간 연장</button> ';
           }
-          action += '<button class="text-btn btn-action-return" data-return="' + l.id + '">✓ 반납</button>';
+          action += '<button type="button" class="text-btn btn-action-return" data-return="' + l.id + '">✓ 반납</button>';
         } else {
           action += '<span class="status available">반납 완료</span>';
         }
 
         if(isAdmin()){
-          action += ' <button class="text-btn btn-action-edit" data-edit-loan="' + l.id + '">수정</button>';
+          action += ' <button type="button" class="text-btn btn-action-edit" data-edit-loan="' + l.id + '">수정</button>';
         }
       } else {
         if(!l.returned_at){
@@ -2803,7 +2795,7 @@ function renderConsumables(){
 
         let adminActions = '';
         if(isAdmin()){
-          adminActions = '<button class="text-btn btn-action-edit" data-edit-consumable="' + safe(c.id) + '">수정</button>';
+          adminActions = '<button type="button" class="text-btn btn-action-edit" data-edit-consumable="' + safe(c.id) + '">수정</button>';
         }
 
         let logAction = '';
@@ -2858,7 +2850,7 @@ function renderConsumables(){
 
         let adminActions = '';
         if(isAdmin()){
-          adminActions = '<button class="text-btn btn-action-edit" data-edit-consumable="' + safe(c.id) + '">수정</button>';
+          adminActions = '<button type="button" class="text-btn btn-action-edit" data-edit-consumable="' + safe(c.id) + '">수정</button>';
         }
 
         let logAction = '';
@@ -2934,7 +2926,7 @@ function renderConsumables(){
       '<h3>' + (q ? "'" + safe(q) + "' 검색 결과가 없습니다" : '등록된 소모품이 없습니다') + '</h3>' +
       '<p>연구실에 새로 입고되었거나 위치가 등록되지 않았나요?</p>' +
       '<div class="empty-actions">' +
-        (isAdmin() ? '<button class="btn primary" id="btnEmptyAddConsumable">＋ 새 소모품 위치 등록하기</button>' : '') +
+        (isAdmin() ? '<button type="button" class="btn primary" id="btnEmptyAddConsumable">＋ 새 소모품 위치 등록하기</button>' : '') +
       '</div>' +
     '</div>';
   }
@@ -2942,111 +2934,7 @@ function renderConsumables(){
 
 // 특별관리물질 취급일지 법정 서식(산업안전보건기준에 관한 규칙 제439조) CSV 다운로드 (월간 / 연간 분리 지원)
 
-// ==========================================
-// [특별관리물질 공용 취급대장 렌더링 모듈]
-// ==========================================
-function renderChemicalLedgerTable(){
-  const wrap = $('chemicalLedgerTableWrap');
-  const summaryEl = $('chemicalLedgerSummary');
-  const countBadge = $('chemicalLogTotalCountBadge');
-  if(!wrap) return;
-
-  let logs = [];
-  try {
-    logs = JSON.parse(localStorage.getItem('labstock_chemical_logs') || '[]');
-  } catch(e){
-    logs = [];
-  }
-
-  if(countBadge){
-    countBadge.textContent = '총 ' + logs.length + '건';
-  }
-
-  if(logs.length === 0){
-    if(summaryEl){
-      summaryEl.innerHTML = '<span>📋 등록된 특별관리물질 취급일지가 없습니다. 시약 카드의 <b>[📝 취급일지 작성]</b>을 통해 첫 일지를 작성할 수 있습니다.</span>';
-    }
-    wrap.innerHTML = '<div style="text-align:center;padding:32px 16px;color:var(--ink-light);font-size:13px;">작성된 특별관리물질 취급일지가 없습니다.</div>';
-    return;
-  }
-
-  // 최신 순 정렬
-  logs.sort(function(a, b){
-    const tA = a.used_at || a.created_at || '';
-    const tB = b.used_at || b.created_at || '';
-    return tB.localeCompare(tA);
-  });
-
-  // 이번 달 사용량 집계 및 직전 사용자 사용량 파악
-  const curMonthStr = today().slice(0, 7);
-  let curMonthCount = 0;
-  const curMonthUsageMap = {}; // { '시약명': { qty: number, unit: string } }
-  
-  logs.forEach(function(l){
-    const d = (l.used_at || l.created_at || '').slice(0, 7);
-    if(d === curMonthStr){
-      curMonthCount++;
-      const chem = l.chemical_name || '특별관리시약';
-      const q = Number(l.quantity) || 0;
-      const u = l.unit || 'mL';
-      if(!curMonthUsageMap[chem]){
-        curMonthUsageMap[chem] = { qty: 0, unit: u };
-      }
-      curMonthUsageMap[chem].qty += q;
-    }
-  });
-
-  const latestLog = logs[0];
-  const latestDesc = latestLog ? (safe(latestLog.handler_name) + ' (' + safe(latestLog.chemical_name) + ' ' + (latestLog.quantity || 0) + safe(latestLog.unit || 'mL') + ' 사용)') : '-';
-
-  let usageSummaryStr = '';
-  const usageKeys = Object.keys(curMonthUsageMap);
-  if(usageKeys.length > 0){
-    usageSummaryStr = usageKeys.slice(0, 3).map(function(k){
-      return safe(k) + ': <b>' + curMonthUsageMap[k].qty + safe(curMonthUsageMap[k].unit) + '</b>';
-    }).join(' · ');
-  } else {
-    usageSummaryStr = '이번 달 취급 내역 없음';
-  }
-
-  if(summaryEl){
-    summaryEl.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
-      '<div>📅 <b>' + curMonthStr + '월 취급 현황:</b> ' + curMonthCount + '건 (' + usageSummaryStr + ')</div>' +
-      '<div style="color:var(--primary);font-weight:600;">⚡ 직전 취급자: ' + latestDesc + '</div>' +
-      '</div>';
-  }
-
-  let tableHtml = '<table aria-label="특별관리물질 공용 취급대장" style="width:100%;font-size:12.5px;">';
-  tableHtml += '<thead><tr>';
-  tableHtml += '<th scope="col" style="white-space:nowrap;">취급 일시</th>';
-  tableHtml += '<th scope="col">시약명 (CAS No.)</th>';
-  tableHtml += '<th scope="col" style="white-space:nowrap;">취급자</th>';
-  tableHtml += '<th scope="col" style="white-space:nowrap;">취급량</th>';
-  tableHtml += '<th scope="col">작업 장소</th>';
-  tableHtml += '<th scope="col">작업 내용 및 잔여량</th>';
-  tableHtml += '<th scope="col" style="white-space:nowrap;">안전 점검</th>';
-  tableHtml += '</tr></thead><tbody>';
-
-  logs.forEach(function(l){
-    const dateStr = (l.used_at || l.created_at || '').replace('T', ' ').slice(0, 16);
-    const casStr = l.cas_number ? ' <span style="font-family:monospace;font-size:11px;color:var(--ink-light);">[' + safe(l.cas_number) + ']</span>' : '';
-    const qtyStr = (l.quantity !== undefined ? l.quantity : '') + ' ' + safe(l.unit || 'mL');
-    const noteStr = l.note ? '<div style="font-size:11px;color:var(--ink-light);margin-top:2px;">📝 잔여량: ' + safe(l.note) + '</div>' : '';
-
-    tableHtml += '<tr>';
-    tableHtml += '<td style="white-space:nowrap;font-weight:600;">' + safe(dateStr) + '</td>';
-    tableHtml += '<td><b style="color:var(--ink);">' + safe(l.chemical_name || '특별관리물질') + '</b>' + casStr + '</td>';
-    tableHtml += '<td style="white-space:nowrap;font-weight:600;">👤 ' + safe(l.handler_name || '연구원') + '</td>';
-    tableHtml += '<td style="white-space:nowrap;font-weight:700;color:var(--primary);">' + safe(qtyStr) + '</td>';
-    tableHtml += '<td>📍 ' + safe(l.work_location || '화학실') + '</td>';
-    tableHtml += '<td>' + safe(l.work_description || '-') + noteStr + '</td>';
-    tableHtml += '<td style="white-space:nowrap;"><span style="color:#16a34a;font-weight:700;">✓ 보호구/배기 완료</span></td>';
-    tableHtml += '</tr>';
-  });
-
-  tableHtml += '</tbody></table>';
-  wrap.innerHTML = tableHtml;
-}
+// [레거시 취급대장 exportChemicalLogsCsv 지원]
 
 function exportChemicalLogsCsv(period){
   let logs = [];
@@ -4420,8 +4308,8 @@ function printGenericQrSticker(title, container, printAreaId){
   }
 }
 
-// [시약장 부착용 특별관리물질 취급일지 직통 QR 모달 열기]
-function openChemicalQrModal(){
+// [시약장·시약병 부착용 특별관리물질 취급일지 직통 QR 모달 열기 (공용/단일 공용화)]
+function openChemicalQrModal(customTitle, customUrl, filePrefix){
   if(!isAdmin()){
     toast('시약장 부착용 QR 코드는 관리자 전용 기능입니다. 관리자 로그인이 필요합니다.');
     if(typeof openModal === 'function') openModal('login');
@@ -4430,18 +4318,26 @@ function openChemicalQrModal(){
   const modal = $('modalChemicalQrBackdrop');
   if(!modal) return;
 
-  const targetUrl = getAppBaseUrl() + '?qr=chem#chemicals';
+  const labelTitle = customTitle || '특별관리물질 취급일지';
+  const targetUrl = customUrl || (getAppBaseUrl() + '?qr=chem#chemicals');
+  const dlName = (filePrefix ? filePrefix + '_QR.png' : 'Special_Chemical_Log_QR.png');
+
+  const titleEl = $('chemicalQrLabelTitle') || modal.querySelector('.qr-label-title');
+  if(titleEl) titleEl.textContent = labelTitle;
+
   const qrBox = $('chemicalQrCanvasContainer');
   if(qrBox){
     renderQrCodeInto(qrBox, targetUrl, 190);
   }
+  modal.dataset.activeQrTitle = labelTitle;
+  modal.dataset.activeQrFile = dlName;
 
   const printBtn = $('btnPrintChemicalQr');
   if(printBtn && !printBtn._hasBound){
     printBtn._hasBound = true;
     printBtn.addEventListener('click', function(e){
       e.preventDefault();
-      printGenericQrSticker('특별관리물질 취급일지', qrBox, 'chemicalQrPrintArea');
+      printGenericQrSticker(modal.dataset.activeQrTitle || '특별관리물질 취급일지', $('chemicalQrCanvasContainer'), 'chemicalQrPrintArea');
     });
   }
   const downloadBtn = $('btnDownloadChemicalQr');
@@ -4449,7 +4345,7 @@ function openChemicalQrModal(){
     downloadBtn._hasBound = true;
     downloadBtn.addEventListener('click', function(e){
       e.preventDefault();
-      downloadGenericQrImage('특별관리물질 취급일지', qrBox, 'Special_Chemical_Log_QR.png');
+      downloadGenericQrImage(modal.dataset.activeQrTitle || '특별관리물질 취급일지', $('chemicalQrCanvasContainer'), modal.dataset.activeQrFile || 'Special_Chemical_Log_QR.png');
     });
   }
   const closeBtn = $('btnCloseChemicalQr');
@@ -5485,16 +5381,6 @@ function switchEquipmentHubView(mode){
   if(catalogView) catalogView.classList.toggle('hidden', !isCatalog);
   if(analyticsView) analyticsView.classList.toggle('hidden', isCatalog);
 
-  const dGrid = $('btnHubShowGrid');
-  const dAnalytics = $('btnHubShowAnalytics');
-  const mGrid = $('btnMobileHubShowGrid');
-  const mAnalytics = $('btnMobileHubShowAnalytics');
-
-  if(dGrid) dGrid.classList.toggle('active', isCatalog);
-  if(dAnalytics) dAnalytics.classList.toggle('active', !isCatalog);
-  if(mGrid) mGrid.classList.toggle('active', isCatalog);
-  if(mAnalytics) mAnalytics.classList.toggle('active', !isCatalog);
-
   updateLimsNavActive(isCatalog ? 'catalog' : 'analytics');
 
   if(!isCatalog){
@@ -5834,7 +5720,7 @@ function renderEquipmentUtilizationPanel(allSessions){
 
   function barHtml(pct, color){
     const w = Math.min(100, Math.max(0, pct));
-    return '<div style="width:76px;height:6px;background:var(--bg-subtle,#e2e8f0);border-radius:4px;overflow:hidden;margin-left:auto;margin-top:3px;">' +
+    return '<div style="width:54px;height:6px;background:var(--bg-subtle,#e2e8f0);border-radius:4px;overflow:hidden;margin-left:auto;margin-top:3px;">' +
       '<div style="width:' + w + '%;height:100%;background:' + color + ';border-radius:4px;"></div>' +
     '</div>';
   }
@@ -7365,9 +7251,7 @@ function renderEquipmentRecentTimeline(allSessions){
 
   // 7. 일자별 그룹화 (Date Grouping)
   const todayStr = today();
-  const yesterday = new Date();
-  yesterday.setDate(yesterday.getDate() - 1);
-  const yesterdayStr = yesterday.toISOString().slice(0, 10);
+  const yesterdayStr = calcPastDate(1);
   const days = ['일', '월', '화', '수', '목', '금', '토'];
 
   const groups = {};
@@ -7429,7 +7313,7 @@ function renderEquipmentRecentTimeline(allSessions){
       html += '    <div style="margin-bottom:4px;"><span class="eq-timeline-param-tag">⚡ ' + safe(paramStr) + '</span></div>';
       html += '    <div style="font-size:11.5px;color:var(--ink-light);display:flex;justify-content:space-between;align-items:center;">';
       html += '      <span>👤 <span class="no-translate" translate="no">' + safe(s.user_name || '연구원') + '</span> (' + safe(s.affiliation || '2DQH') + (s.professor ? ' · ' + safe(s.professor) : '') + ')</span>';
-      html += '      <button type="button" class="text-link" data-select-util-eq="' + safe(s.equipment_id) + '" style="font-size:11.5px;color:var(--primary);background:none;border:0;cursor:pointer;text-decoration:underline;">장비 상세 →</button>';
+      html += '      <button type="button" class="text-link" data-select-util-eq="' + safe(s.equipment_id) + '" style="font-size:11.5px;color:var(--primary);background:none;border:0;cursor:pointer;text-decoration:underline;white-space:nowrap;flex-shrink:0;">장비 상세 →</button>';
       html += '    </div>';
       if(s.memo){
         html += '    <div style="font-size:11.5px;color:var(--ink-light);margin-top:3px;background:rgba(0,0,0,0.02);padding:3px 6px;border-radius:4px;">📝 ' + safe(s.memo) + '</div>';
@@ -7713,8 +7597,6 @@ function selectResearchEquipment(eqId){
       photoEl.src = selected.image || 'logo_2dqh.jpg';
       photoEl.alt = selected.name;
     }
-    const iconEl = $('placeholderEqIcon');
-    if(iconEl) iconEl.textContent = selected.icon || '🔬';
     if(codeEl) codeEl.textContent = selected.code;
     if(nameEl) nameEl.textContent = selected.name;
     if(assetNoEl) assetNoEl.textContent = selected.assetNo || selected.id;
@@ -8331,7 +8213,10 @@ function openModal(mode, id){
     const borrowerName = curBorrowUser ? (curBorrowUser.name || '') : lastBorrower;
     const borrowerMeta = curBorrowUser ? ((curBorrowUser.affiliation || '') + (curBorrowUser.advisor ? (' · ' + curBorrowUser.advisor) : '')) : '';
 
-    parts.push('<input type="hidden" name="due_date" value="' + defaultDueDate + '">');
+    parts.push('<div class="borrow-due-date-box">');
+    parts.push('  <label class="field" style="margin:0;flex:1;min-width:170px;">📅 반납 예정일 *<input type="date" name="due_date" required value="' + safe(defaultDueDate) + '" min="' + safe(today()) + '"></label>');
+    parts.push('  <span class="borrow-due-date-hint">✓ 주말·법정 공휴일 자동 제외 (1영업일 뒤)</span>');
+    parts.push('</div>');
     parts.push('<div class="borrow-form-fields" style="display:flex;flex-direction:column;gap:12px;margin-top:10px;width:100%;">');
 
     if(curBorrowUser){
@@ -9043,6 +8928,8 @@ function showView(name, options){
     name = 'inventory';
   }
 
+  if(typeof closeAllOpenModals === 'function') closeAllOpenModals();
+
   // 1. URL Hash 및 History 동기화 (세부 페이지 고유 링크 부여 및 새로고침 대응)
   if(updateUrl){
     const targetHash = '#' + name;
@@ -9155,9 +9042,6 @@ function showView(name, options){
 
 function scrollToReorderPanel(){
   showView('consumables', { pushState: true });
-
-  const el = document.getElementById('reorderPanel');
-  if(el) el.scrollIntoView({behavior:'smooth', block:'start'});
 }
 
 function firstOutOfStockConsumable(){
@@ -9294,16 +9178,21 @@ async function saveForm(e){
       });
 
       const is2DQH = (curU.username.toLowerCase() === '2dqh' || curU.username.toLowerCase() === 'admin');
+      if(is2DQH && !isAdmin()){
+        throw new Error('관리자 계정은 관리자 인증 세션에서만 수정할 수 있습니다.');
+      }
       const expectedPass = is2DQH ? '' : (target ? target.password : (curU.password || ''));
 
       if(expectedPass && curPass !== expectedPass){
         throw new Error('현재 비밀번호가 일치하지 않습니다.');
       }
 
+      const safeRole = isAdmin() ? 'admin' : 'researcher';
       // 정보 업데이트
       curU.name = rName;
       curU.advisor = rAdvisor;
       curU.affiliation = rAffil;
+      curU.role = safeRole;
       if(newPass){
         curU.password = newPass;
       }
@@ -9312,6 +9201,7 @@ async function saveForm(e){
         target.name = rName;
         target.advisor = rAdvisor;
         target.affiliation = rAffil;
+        target.role = safeRole;
         if(newPass){
           target.password = newPass;
         }
@@ -9330,7 +9220,7 @@ async function saveForm(e){
             name: rName,
             advisor: rAdvisor,
             affiliation: rAffil,
-            role: curU.role || 'researcher',
+            role: safeRole,
             updated_at: new Date().toISOString()
           });
         } catch(e){
@@ -9369,6 +9259,13 @@ async function saveForm(e){
       const registered = getRegisteredUsers();
       if(registered.some(function(u){ return u.username.toLowerCase() === uName.toLowerCase(); })){
         throw new Error('이미 등록된 아이디입니다. 다른 아이디를 사용해주세요.');
+      }
+
+      if(db && !isLocalMode){
+        const { data: dupUser, error: dupErr } = await db.from('user_profiles').select('username').eq('username', uName).maybeSingle();
+        if(!dupErr && dupUser && dupUser.username){
+          throw new Error('이미 등록된 아이디입니다. 다른 아이디를 사용해주세요.');
+        }
       }
 
       const newUserObj = {
@@ -9430,29 +9327,25 @@ async function saveForm(e){
         if(!inputPass){
           throw new Error('관리자 비밀번호를 입력해주세요.');
         }
-
-        // Supabase Auth 공식 서버 인증
-        if(db && db.auth && !isLocalMode){
-          try {
-            const { data: suAuth, error: suErr } = await db.auth.signInWithPassword({
-              email: '2dqh2024@gmail.com',
-              password: inputPass
-            });
-            if(suErr || !suAuth || !suAuth.session){
-              throw new Error('관리자 비밀번호가 일치하지 않습니다.');
-            }
-            if(!suErr && suAuth && suAuth.session){
-              session = suAuth.session;
-              console.log('✓ Supabase Auth 공식 로그인 성공 (2dqh2024@gmail.com)');
-            } else if(suErr){
-              console.warn('Supabase Auth signIn warning:', suErr.message);
-            }
-          } catch(e){
-            console.warn('Supabase Auth signIn error:', e);
-          }
+        if(!db || !db.auth || isLocalMode){
+          throw new Error('인증 서버에 연결할 수 없어 관리자 로그인을 진행할 수 없습니다.');
         }
 
-        admin = true;
+        const { data: suAuth, error: suErr } = await db.auth.signInWithPassword({
+          email: '2dqh2024@gmail.com',
+          password: inputPass
+        });
+        const suUser = suAuth && (suAuth.user || (suAuth.session && suAuth.session.user));
+        if(suErr || !suAuth || !suAuth.session || !suUser || suUser.is_anonymous){
+          throw new Error('관리자 비밀번호가 일치하지 않습니다.');
+        }
+
+        session = suAuth.session;
+        await refreshAdminState();
+        if(!admin){
+          throw new Error('관리자 권한 확인에 실패했습니다.');
+        }
+
         try {
           localStorage.setItem('labstock_is_admin', 'true');
         } catch(_){}
@@ -9479,35 +9372,46 @@ async function saveForm(e){
       const found = registered.find(function(u){ return u.username.toLowerCase() === inputId.toLowerCase(); });
 
       if(found){
-        if(found.password && inputPass && found.password !== inputPass){
+        if(found.role === 'admin' || found.username.toLowerCase() === '2dqh' || found.username.toLowerCase() === 'admin'){
+          throw new Error('관리자 계정은 관리자 비밀번호로 로그인해주세요.');
+        }
+        if(found.password && found.password !== inputPass){
           throw new Error('비밀번호가 일치하지 않습니다.');
         }
-        setCurrentUser(found);
-        if(found.role === 'admin'){
-          admin = true;
-          if(typeof setAdminUI === 'function') setAdminUI();
-        }
+        const safeUser = Object.assign({}, found, { role: 'researcher' });
+        setCurrentUser(safeUser);
         closeModal();
-        toast('✓ ' + found.name + ' 연구원님 로그인 완료');
+        toast('✓ ' + safeUser.name + ' 연구원님 로그인 완료');
         btn.disabled = false;
         return;
       }
 
       // C. Supabase user_profiles 조회 시도
+      let suData = null;
       if(db && !isLocalMode){
         try {
-          const { data: suData } = await db.from('user_profiles').select('*').eq('username', inputId).single();
-          if(suData){
-            if(suData.password && inputPass && suData.password !== inputPass){
-              throw new Error('비밀번호가 일치하지 않습니다.');
-            }
-            setCurrentUser(suData);
-            closeModal();
-            toast('✓ ' + suData.name + ' 연구원님 로그인 완료');
-            btn.disabled = false;
-            return;
+          const { data: fetchedUser, error: suQueryErr } = await db.from('user_profiles').select('*').eq('username', inputId).maybeSingle();
+          if(!suQueryErr && fetchedUser){
+            suData = fetchedUser;
           }
-        } catch(e){}
+        } catch(e){
+          console.warn('Supabase user_profiles query error:', e);
+        }
+      }
+
+      if(suData){
+        if(suData.role === 'admin' || (suData.username && (suData.username.toLowerCase() === '2dqh' || suData.username.toLowerCase() === 'admin'))){
+          throw new Error('관리자 계정은 관리자 비밀번호로 로그인해주세요.');
+        }
+        if(suData.password && suData.password !== inputPass){
+          throw new Error('비밀번호가 일치하지 않습니다.');
+        }
+        const safeSuUser = Object.assign({}, suData, { role: 'researcher' });
+        setCurrentUser(safeSuUser);
+        closeModal();
+        toast('✓ ' + safeSuUser.name + ' 연구원님 로그인 완료');
+        btn.disabled = false;
+        return;
       }
 
       // D. 신규 아이디인 경우 간편 자동 연동
@@ -9597,7 +9501,7 @@ async function saveForm(e){
       }
 
       closeModal();
-      renderChemicalLedgerTable();
+      if(typeof render291InventoryTable === 'function') render291InventoryTable();
     toast('✓ 특별관리물질 취급일지가 성공적으로 등록되었습니다.');
       renderConsumables();
     } catch(logErr){
@@ -10069,6 +9973,7 @@ function openMobileDrawer(){
     hamburger.classList.add('is-active');
     hamburger.setAttribute('aria-expanded', 'true');
   }
+  document.documentElement.classList.add('drawer-locked');
   document.body.classList.add('drawer-locked');
 }
 
@@ -10083,6 +9988,7 @@ function closeMobileDrawer(){
     hamburger.classList.remove('is-active');
     hamburger.setAttribute('aria-expanded', 'false');
   }
+  document.documentElement.classList.remove('drawer-locked');
   document.body.classList.remove('drawer-locked');
   if(closeBtn){
     closeBtn.style.removeProperty('position');
@@ -10276,6 +10182,7 @@ function bindEvents(){
         const item = faqQ.closest('.faq-accordion-item');
         if(item){
           item.classList.toggle('open');
+          faqQ.setAttribute('aria-expanded', item.classList.contains('open') ? 'true' : 'false');
         }
         return;
       }
@@ -10315,21 +10222,6 @@ function bindEvents(){
           if(input){
             input.value = fieldVal;
             input.focus();
-            if(fieldName === 'returned_at'){
-              const badge = $('returnDateBadge') || $('quickReturnDateBadge');
-              if(badge){
-                if(fieldVal === today()){
-                  badge.textContent = '오늘 반납';
-                  badge.className = 'return-date-badge is-today';
-                } else if(fieldVal === calcPastDate(1)){
-                  badge.textContent = '어제 반납';
-                  badge.className = 'return-date-badge is-yesterday';
-                } else {
-                  badge.textContent = '날짜 지정 (' + fieldVal.slice(5) + ')';
-                  badge.className = 'return-date-badge is-custom';
-                }
-              }
-            }
             const parentWrap = target.closest('.preset-chips-wrap');
             if(parentWrap){
               parentWrap.querySelectorAll('.btn-preset-chip').forEach(function(c){ c.classList.remove('active'); });
@@ -10989,19 +10881,6 @@ function bindEvents(){
       }
       if(e.target && e.target.name === 'returned_at'){
         const card = e.target.closest('.return-date-card');
-        const badge = $('returnDateBadge') || $('quickReturnDateBadge');
-        if(badge){
-          if(e.target.value === today()){
-            badge.textContent = '오늘 반납';
-            badge.className = 'return-date-badge is-today';
-          } else if(e.target.value === calcPastDate(1)){
-            badge.textContent = '어제 반납';
-            badge.className = 'return-date-badge is-yesterday';
-          } else {
-            badge.textContent = '날짜 지정 (' + e.target.value.slice(5) + ')';
-            badge.className = 'return-date-badge is-custom';
-          }
-        }
         if(card){
           card.querySelectorAll('.btn-preset-chip').forEach(function(c){
             c.classList.toggle('active', c.dataset.setVal === e.target.value);
@@ -11092,25 +10971,9 @@ function bindEvents(){
       openLoanQrModal();
     });
   }
-  const loanDirectQrToolbarBtn = $('btnShowLoanDirectQrToolbar');
-  if(loanDirectQrToolbarBtn){
-    loanDirectQrToolbarBtn.addEventListener('click', function(e){
-      e.preventDefault();
-      e.stopPropagation();
-      openLoanQrModal();
-    });
-  }
   const loanHeadQrBtn = $('btnLoanHeadQr');
   if(loanHeadQrBtn){
     loanHeadQrBtn.addEventListener('click', function(e){
-      e.preventDefault();
-      e.stopPropagation();
-      openLoanQrModal();
-    });
-  }
-  const loanModalQrBtn = $('btnLoanModalQr');
-  if(loanModalQrBtn){
-    loanModalQrBtn.addEventListener('click', function(e){
       e.preventDefault();
       e.stopPropagation();
       openLoanQrModal();
@@ -11268,39 +11131,127 @@ function bindEvents(){
     });
   }
 
-  // 접근성 키보드 제어: ESC로 닫기 및 포커스 트랩(Focus Trap)
+  // 접근성 키보드 제어: 전역 모달 Escape 닫기 + 포커스 트랩 + 포커스 이동/복원 (13개 모달 통합)
+  const MODAL_CLOSE_MAP = {
+    modalEquipmentQrBackdrop: function(){ if(typeof closeEquipmentQrModal === 'function') closeEquipmentQrModal(); },
+    modalChemicalQrBackdrop: function(){ if(typeof closeChemicalQrModal === 'function') closeChemicalQrModal(); },
+    modalLoanQrBackdrop: function(){ if(typeof closeLoanQrModal === 'function') closeLoanQrModal(); },
+    modalTestDriveBackdrop: function(){ if(typeof closeEquipmentTestDrive === 'function') closeEquipmentTestDrive(); },
+    modalChemProductBackdrop: function(){ if(typeof closeChemProductModal === 'function') closeChemProductModal(); },
+    modalChemHistoryBackdrop: function(){ if(typeof closeChemHistoryModal === 'function') closeChemHistoryModal(); },
+    modalChemWriteLogBackdrop: function(){ if(typeof closeChemWriteLogModal === 'function') closeChemWriteLogModal(); },
+    modalMsdsViewerBackdrop: function(){ if(typeof closeChemMsdsModal === 'function') closeChemMsdsModal(); },
+    modalChemOfficialLedgerBackdrop: function(){ if(typeof closeChemOfficialLedgerModal === 'function') closeChemOfficialLedgerModal(); },
+    modalChemNoticeBackdrop: function(){ if(typeof closeChemNoticeModal === 'function') closeChemNoticeModal(); },
+    modalLabMailBackdrop: function(){ if(typeof window.closeLabMailModal === 'function') window.closeLabMailModal(); },
+    mobileSettingsModalBackdrop: function(){
+      const m = $('mobileSettingsModalBackdrop');
+      if(m){ m.classList.remove('open'); m.style.display = 'none'; }
+    },
+    modalBackdrop: function(){ if(typeof closeModal === 'function') closeModal(); }
+  };
+
+  function getOpenModalsSorted(){
+    return Array.from(document.querySelectorAll('.backdrop.open')).filter(function(el){
+      return getComputedStyle(el).display !== 'none';
+    }).sort(function(a, b){
+      const za = parseInt(getComputedStyle(a).zIndex, 10) || 0;
+      const zb = parseInt(getComputedStyle(b).zIndex, 10) || 0;
+      return za - zb;
+    });
+  }
+
+  function getModalFocusables(modalEl){
+    return Array.from(modalEl.querySelectorAll(
+      'a[href], button:not(:disabled), input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
+    )).filter(function(el){
+      return !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+    });
+  }
+
+  window.closeAllOpenModals = function(){
+    const openOnes = getOpenModalsSorted();
+    for(let i = openOnes.length - 1; i >= 0; i--){
+      const closer = MODAL_CLOSE_MAP[openOnes[i].id];
+      if(closer) closer();
+      else openOnes[i].classList.remove('open');
+    }
+    if(document.body) document.body.classList.remove('modal-open');
+  };
+
+  (function initGlobalModalA11y(){
+    const backdrops = Array.from(document.querySelectorAll('.backdrop'));
+    if(!backdrops.length || typeof MutationObserver === 'undefined') return;
+    const prevFocusMap = new WeakMap();
+    const obs = new MutationObserver(function(muts){
+      muts.forEach(function(m){
+        if(m.attributeName !== 'class') return;
+        const el = m.target;
+        const isOpen = el.classList.contains('open');
+        const wasOpen = el.dataset.a11yOpen === '1';
+        if(isOpen && !wasOpen){
+          el.dataset.a11yOpen = '1';
+          if(document.activeElement && !el.contains(document.activeElement)){
+            prevFocusMap.set(el, document.activeElement);
+          }
+          if(document.body) document.body.classList.add('modal-open');
+          setTimeout(function(){
+            const f = getModalFocusables(el);
+            const target = f[0] || el.querySelector('.modal');
+            if(target){
+              if(!target.hasAttribute('tabindex') && target.classList && target.classList.contains('modal')){
+                target.setAttribute('tabindex', '-1');
+              }
+              try { target.focus(); } catch(_) {}
+            }
+          }, 0);
+        } else if(!isOpen && wasOpen){
+          el.dataset.a11yOpen = '0';
+          const remaining = getOpenModalsSorted();
+          if(!remaining.length && document.body){
+            document.body.classList.remove('modal-open');
+          }
+          const opener = prevFocusMap.get(el);
+          prevFocusMap.delete(el);
+          if(!remaining.length && opener && document.body.contains(opener) && typeof opener.focus === 'function'){
+            try { opener.focus(); } catch(_) {}
+          }
+        }
+      });
+    });
+    backdrops.forEach(function(bd){
+      bd.dataset.a11yOpen = bd.classList.contains('open') ? '1' : '0';
+      obs.observe(bd, { attributes: true, attributeFilter: ['class'] });
+    });
+  })();
+
   document.addEventListener('keydown', function(e){
+    const openModals = getOpenModalsSorted();
+    if(!openModals.length) return;
+    const topModal = openModals[openModals.length - 1];
+
     if(e.key === 'Escape'){
-      const tdBackdrop = $('modalTestDriveBackdrop');
-      if(tdBackdrop && tdBackdrop.classList.contains('open')){
-        e.preventDefault();
-        closeEquipmentTestDrive();
-        return;
-      }
-      const eqQrB = $('modalEquipmentQrBackdrop');
-      if(eqQrB && eqQrB.classList.contains('open')){
-        e.preventDefault();
-        closeEquipmentQrModal();
-        return;
-      }
-      const backdrop = $('modalBackdrop');
-      if(backdrop && backdrop.classList.contains('open')){
-        e.preventDefault();
-        closeModal();
-        return;
-      }
+      e.preventDefault();
+      e.stopPropagation();
+      const closer = MODAL_CLOSE_MAP[topModal.id];
+      if(closer) closer();
+      else topModal.classList.remove('open');
+      return;
     }
 
-    const backdrop = $('modalBackdrop');
-    if(!backdrop || !backdrop.classList.contains('open')) return;
-
     if(e.key === 'Tab'){
-      const focusables = Array.from(backdrop.querySelectorAll('button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'));
-      if(focusables.length === 0) return;
-
+      const focusables = getModalFocusables(topModal);
+      if(focusables.length === 0){
+        e.preventDefault();
+        return;
+      }
       const first = focusables[0];
       const last = focusables[focusables.length - 1];
-
+      if(!topModal.contains(document.activeElement)){
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+        return;
+      }
       if(e.shiftKey && document.activeElement === first){
         e.preventDefault();
         last.focus();
@@ -17865,6 +17816,8 @@ const LAB_291_USAGE_LOGS_DEFAULT = [
 ];
 
 let currentChemScope = 'all'; // 'special' | 'general' | 'all'
+let currentChemPage = 1;
+let currentChemPageSize = 30; // 30 | 50 | 100 | 'all'
 const _initDate = new Date();
 let currentChemCalYear = _initDate.getFullYear();
 let currentChemCalMonth = _initDate.getMonth() + 1;
@@ -17918,7 +17871,69 @@ function renderChemicalsView(){
 // -------------------------------------------------------------
 // 1. 재고현황 테이블 렌더링 (원클릭 카테고리 스코프 연동)
 // -------------------------------------------------------------
-function render291InventoryTable(){
+function renderChemPaginationBar(totalCount, startIdx, endIdx, totalPages){
+  const bar = $('chemPaginationBar');
+  if(!bar) return;
+  if(totalCount <= 0){
+    bar.innerHTML = '';
+    bar.classList.add('hidden');
+    return;
+  }
+  bar.classList.remove('hidden');
+
+  const cur = currentChemPage;
+  const maxBtns = 5;
+  let winStart = Math.max(1, cur - Math.floor(maxBtns / 2));
+  let winEnd = Math.min(totalPages, winStart + maxBtns - 1);
+  if(winEnd - winStart + 1 < maxBtns){
+    winStart = Math.max(1, winEnd - maxBtns + 1);
+  }
+
+  let pageBtns = '';
+  for(let p = winStart; p <= winEnd; p++){
+    pageBtns += '<button type="button" class="chem-page-btn' + (p === cur ? ' active' : '') + '" data-chem-page="' + p + '">' + p + '</button>';
+  }
+
+  const sizeVal = String(currentChemPageSize);
+  bar.innerHTML =
+    '<div class="chem-pagination-summary">총 <b>' + totalCount + '</b>건 중 <b>' + (startIdx + 1) + '~' + endIdx + '</b>번 표시 (' + cur + ' / ' + totalPages + ' 페이지)</div>' +
+    '<div class="chem-pagination-controls">' +
+      '<button type="button" class="chem-page-btn" data-chem-page="1"' + (cur <= 1 ? ' disabled' : '') + '>처음</button>' +
+      '<button type="button" class="chem-page-btn" data-chem-page="' + Math.max(1, cur - 1) + '"' + (cur <= 1 ? ' disabled' : '') + '>◀</button>' +
+      pageBtns +
+      '<button type="button" class="chem-page-btn" data-chem-page="' + Math.min(totalPages, cur + 1) + '"' + (cur >= totalPages ? ' disabled' : '') + '>▶</button>' +
+      '<button type="button" class="chem-page-btn" data-chem-page="' + totalPages + '"' + (cur >= totalPages ? ' disabled' : '') + '>끝</button>' +
+      '<select id="chemPageSizeSelect" class="chem-page-select" aria-label="페이지당 표시 개수">' +
+        '<option value="30"' + (sizeVal === '30' ? ' selected' : '') + '>30개씩</option>' +
+        '<option value="50"' + (sizeVal === '50' ? ' selected' : '') + '>50개씩</option>' +
+        '<option value="100"' + (sizeVal === '100' ? ' selected' : '') + '>100개씩</option>' +
+        '<option value="all"' + (sizeVal === 'all' ? ' selected' : '') + '>전체 보기</option>' +
+      '</select>' +
+    '</div>';
+
+  bar.querySelectorAll('button[data-chem-page]').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      const targetPage = parseInt(btn.dataset.chemPage, 10);
+      if(!Number.isFinite(targetPage) || targetPage === currentChemPage) return;
+      currentChemPage = targetPage;
+      render291InventoryTable();
+      const wrap = document.querySelector('#chemTablePanel .chem-official-inventory-table-wrap');
+      if(wrap) wrap.scrollTop = 0;
+    });
+  });
+
+  const sel = $('chemPageSizeSelect');
+  if(sel){
+    sel.addEventListener('change', function(){
+      currentChemPageSize = sel.value === 'all' ? 'all' : (parseInt(sel.value, 10) || 30);
+      currentChemPage = 1;
+      render291InventoryTable();
+    });
+  }
+}
+
+function render291InventoryTable(resetPage){
+  if(resetPage === true) currentChemPage = 1;
   const tbody = $('chemInventoryTableBody');
   const countBadge = $('chemTotalCountBadge');
   if(!tbody) return;
@@ -18017,15 +18032,24 @@ function render291InventoryTable(){
     if(cardListEl){
       cardListEl.innerHTML = '<div style="text-align:center;padding:40px 16px;background:var(--bg-card);border:1px dashed var(--border);border-radius:10px;color:var(--ink-light);font-size:13px;">🔍 검색 조건에 일치하는 시약이 없습니다.<br><span style="font-size:11.5px;color:var(--ink-muted);margin-top:6px;display:inline-block;">상단 [초기화]를 눌러 전체 목록을 조회하세요.</span></div>';
     }
+    renderChemPaginationBar(0, 0, 0, 1);
     return;
   }
+
+  const pageSize = currentChemPageSize === 'all' ? Math.max(1, filtered.length) : (parseInt(currentChemPageSize, 10) || 30);
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  if(currentChemPage > totalPages) currentChemPage = totalPages;
+  if(currentChemPage < 1) currentChemPage = 1;
+  const startIdx = (currentChemPage - 1) * pageSize;
+  const endIdx = Math.min(filtered.length, startIdx + pageSize);
+  const pageItems = filtered.slice(startIdx, endIdx);
 
   const logs = get291UsageLogs();
 
   let html = '';
   let cardsHtml = '';
 
-  filtered.forEach(function(c){
+  pageItems.forEach(function(c){
     const chemLogs = logs.filter(function(l){
       if(l.chemId && c.id) return l.chemId === c.id;
       return l.materialName && c.name && l.materialName.includes(c.name.split('(')[0].trim());
@@ -18105,6 +18129,7 @@ function render291InventoryTable(){
   });
 
   tbody.innerHTML = html;
+  renderChemPaginationBar(filtered.length, startIdx, endIdx, totalPages);
 
   const cardListEl = $('chemMobileCardList');
   if(cardListEl){
@@ -18281,11 +18306,11 @@ function openChemProductModal(chemId){
     if($('chemProdUnit')) $('chemProdUnit').value = 'mL';
     if($('chemProdLocation')) $('chemProdLocation').value = 'N센터 86291호 산시약장 A-01';
     if($('chemProdHandler')) $('chemProdHandler').value = '이강민';
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayStr = today();
     if($('chemProdInDate')) $('chemProdInDate').value = todayStr;
-    const expDate = new Date();
-    expDate.setFullYear(expDate.getFullYear() + 2);
-    if($('chemProdExpDate')) $('chemProdExpDate').value = expDate.toISOString().slice(0, 10);
+    const expParts = todayStr.split('-');
+    const expStr = String(Number(expParts[0]) + 2) + '-' + expParts[1] + '-' + expParts[2];
+    if($('chemProdExpDate')) $('chemProdExpDate').value = expStr;
     if($('chemProdIsSpecial')) $('chemProdIsSpecial').checked = false;
     if($('chemProdHazard')) $('chemProdHazard').value = 'D';
     if($('chemProdStatus')) $('chemProdStatus').value = '입고';
@@ -18408,7 +18433,7 @@ async function handleChemProductSubmit(e){
       handler: handler,
       location: location,
       status: status,
-      inDate: inDate || new Date().toISOString().slice(0, 10).replace(/-/g, '.'),
+      inDate: inDate || today().replace(/-/g, '.'),
       expDate: expDate,
       isSpecial: isSpecial,
       carcinogen: carcinogen,
@@ -18433,7 +18458,7 @@ async function handleChemProductSubmit(e){
       id: 'reg_' + newId + '_' + Date.now(),
       chemId: newId,
       materialName: newChem.name + (newChem.cas ? (' [' + newChem.cas + ']') : ''),
-      date: new Date().toISOString().slice(0, 10),
+      date: today(),
       time: new Date().toTimeString().slice(0, 5),
       worker: creatorName + (isAdm ? ' (관리자)' : ' (연구원 등록)'),
       affiliation: creatorAffil || 'IBS 2DQH',
@@ -19254,9 +19279,9 @@ function openChemMsdsModal(chemId){
       '<div class="msds-info-item"><span class="label">화학식 (분자식)</span><span class="value" id="msdsValFormula">' + safe(msds.formula) + '</span></div>' +
       '<div class="msds-info-item"><span class="label">분자량</span><span class="value" id="msdsValMolWeight">' + safe(msds.molWeight) + '</span></div>' +
     '</div>' +
-    (imgSrc ? '<div id="msdsPubchemStructBox" style="background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:128px;">' +
+    (imgSrc ? '<div id="msdsPubchemStructBox" class="msds-struct-box">' +
       '<img src="' + safe(imgSrc) + '" alt="2D Structure" style="width:112px;height:112px;object-fit:contain;" onerror="this.parentElement.style.display=\'none\'">' +
-      '<span style="font-size:10.5px;color:#64748b;margin-top:4px;font-weight:700;">PubChem 2D 구조</span>' +
+      '<span class="msds-struct-caption">PubChem 2D 구조</span>' +
     '</div>' : '') +
   '</div>';
 
@@ -19264,10 +19289,10 @@ function openChemMsdsModal(chemId){
     '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
       '<div class="msds-ghs-heading" style="font-size:14px;font-weight:800;">GHS 분류 및 위험성 그림문자</div>' +
       '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">' +
-        '<span id="msdsGhsSignalBadge" style="padding:3px 10px;border-radius:4px;font-weight:900;font-size:12px;background:' + (msds.signalClass === 'danger' ? '#fee2e2;color:#dc2626;border:1px solid #f87171;' : '#fef3c7;color:#d97706;border:1px solid #fcd34d;') + '">' +
+        '<span id="msdsGhsSignalBadge" class="msds-signal-badge ' + (msds.signalClass === 'danger' ? 'signal-danger' : (msds.signalClass === 'safe' ? 'signal-safe' : 'signal-warning')) + '">' +
           '신호어: ' + safe(msds.signalWord) +
         '</span>' +
-        (casQuery ? '<a id="msdsPubchemLink" href="https://pubchem.ncbi.nlm.nih.gov/#query=' + casQuery + '" target="_blank" rel="noopener" style="padding:3px 10px;border-radius:4px;font-weight:700;font-size:12px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;text-decoration:none;">🔗 PubChem 원문</a>' : '') +
+        (casQuery ? '<a id="msdsPubchemLink" class="msds-pubchem-link" href="https://pubchem.ncbi.nlm.nih.gov/#query=' + casQuery + '" target="_blank" rel="noopener">🔗 PubChem 원문</a>' : '') +
       '</div>' +
     '</div>' +
     '<div class="msds-pictograms" id="msdsGhsPictograms">' + pictogramsHtml + '</div>' +
@@ -19331,21 +19356,60 @@ function openChemMsdsModal(chemId){
         if($('msdsValFormula') && pc.formula) $('msdsValFormula').textContent = pc.formula + (pc.iupacName ? (' (' + pc.iupacName + ')') : '');
         if($('msdsValMolWeight') && pc.molWeight) $('msdsValMolWeight').textContent = pc.molWeight;
         if($('msdsGhsSignalBadge') && pc.signalWord){
-          $('msdsGhsSignalBadge').textContent = '신호어: ' + pc.signalWord;
-          $('msdsGhsSignalBadge').style.background = pc.signalClass === 'danger' ? '#fee2e2' : (pc.signalClass === 'warning' ? '#fef3c7' : '#dcfce7');
-          $('msdsGhsSignalBadge').style.color = pc.signalClass === 'danger' ? '#dc2626' : (pc.signalClass === 'warning' ? '#d97706' : '#15803d');
-          $('msdsGhsSignalBadge').style.border = '1px solid ' + (pc.signalClass === 'danger' ? '#f87171' : (pc.signalClass === 'warning' ? '#fcd34d' : '#86efac'));
+          const badgeEl = $('msdsGhsSignalBadge');
+          badgeEl.textContent = '신호어: ' + pc.signalWord;
+          badgeEl.className = 'msds-signal-badge ' + (pc.signalClass === 'danger' ? 'signal-danger' : (pc.signalClass === 'warning' ? 'signal-warning' : 'signal-safe'));
         }
         if($('msdsGhsPictograms') && Array.isArray(pc.pictograms) && pc.pictograms.length){
           $('msdsGhsPictograms').innerHTML = mkPicHtml(pc.pictograms);
         }
+        const isEnLang = (function(){ try { return localStorage.getItem('labstock_lang') === 'en'; } catch(_) { return false; } })();
+        const KO_GHS_H = {
+          'H200': '불안정 폭발물', 'H220': '극인화성 가스', 'H225': '고인화성 액체 및 증기', 'H226': '인화성 액체 및 증기',
+          'H272': '화재를 강렬하게 함(산화제)', 'H290': '금속을 부식시킬 수 있음',
+          'H300': '삼키면 치명적임', 'H301': '삼키면 유독함', 'H302': '삼키면 유해함', 'H304': '삼켜서 기도로 유입되면 치명적일 수 있음',
+          'H310': '피부와 접촉하면 치명적임', 'H311': '피부와 접촉하면 유독함', 'H312': '피부와 접촉하면 유해함',
+          'H314': '피부에 심한 화상과 눈에 손상을 일으킴', 'H315': '피부에 자극을 일으킴', 'H317': '알레르기성 피부 반응을 일으킬 수 있음',
+          'H318': '눈에 심한 손상을 일으킴', 'H319': '눈에 심한 자극을 일으킴',
+          'H330': '흡입하면 치명적임', 'H331': '흡입하면 유독함', 'H332': '흡입하면 유해함',
+          'H334': '흡입 시 알레르기·천식·호흡곤란을 일으킬 수 있음', 'H335': '호흡기계 자극을 일으킬 수 있음', 'H336': '졸음 또는 현기증을 일으킬 수 있음',
+          'H340': '유전적인 결함을 일으킬 수 있음', 'H341': '유전적인 결함을 일으킬 것으로 의심됨',
+          'H350': '암을 일으킬 수 있음', 'H351': '암을 일으킬 것으로 의심됨',
+          'H360': '태아 또는 생식능력에 손상을 일으킬 수 있음', 'H361': '태아 또는 생식능력에 손상을 일으킬 것으로 의심됨',
+          'H370': '장기에 손상을 일으킴', 'H372': '장기간 또는 반복 노출 시 장기에 손상을 일으킴', 'H373': '장기간 또는 반복 노출 시 장기에 손상을 일으킬 수 있음',
+          'H400': '수생생물에 매우 유독함', 'H410': '장기적인 영향에 의해 수생생물에게 매우 유독함', 'H411': '장기적인 영향에 의해 수생생물에게 유독함', 'H412': '장기적인 영향에 의해 수생생물에게 유해함'
+        };
+        const KO_GHS_P = {
+          'P201': '사용 전 취급 설명서를 확보하시오.', 'P202': '모든 안전 예방조치 문구를 읽고 이해하기 전에는 취급하지 마시오.',
+          'P210': '열·스파크·화염·고열로부터 멀리하시오. 금연.', 'P233': '용기를 단단히 밀폐하시오.',
+          'P260': '분진·흄·가스·미스트·증기·스프레이를 흡입하지 마시오.', 'P261': '분진·증기·스프레이 흡입을 피하시오.',
+          'P264': '취급 후에는 취급 부위를 철저히 씻으시오.', 'P270': '이 제품을 사용할 때에는 먹거나, 마시거나 흡연하지 마시오.',
+          'P271': '옥외 또는 환기가 잘 되는 곳에서만 취급하시오.', 'P273': '환경으로 배출하지 마시오.',
+          'P280': '보호장갑·보호의·보안경·안면보호구를 착용하시오.', 'P281': '적절한 개인 보호구를 착용하시오.', 'P284': '호흡기 보호구를 착용하시오.',
+          'P301+P310': '삼켰다면 즉시 의료기관(독극물센터)의 진찰을 받으시오.', 'P301+P312': '삼켜서 불편함을 느끼면 의료기관에 연락하시오.',
+          'P301+P330+P331': '삼켰다면 입을 씻어내고 억지로 토하지 마시오.',
+          'P302+P352': '피부에 묻으면 다량의 비누와 물로 씻으시오.',
+          'P303+P361+P353': '피부(머리카락)에 묻으면 오염된 모든 의복을 즉시 벗고 물로 씻으시오.',
+          'P304+P340': '흡입하면 신선한 공기가 있는 곳으로 옮기고 호흡하기 쉬운 자세로 안정을 취하시오.',
+          'P305+P351+P338': '눈에 묻으면 몇 분간 물로 조심해서 씻고 콘택트렌즈를 제거한 뒤 계속 씻으시오.',
+          'P308+P313': '노출되거나 노출이 우려되면 의학적인 조치·조언을 받으시오.', 'P314': '불편함을 느끼면 의학적인 조치·조언을 받으시오.',
+          'P403+P233': '환기가 잘 되는 곳에 보관하고 용기를 단단히 밀폐하시오.', 'P405': '잠금장치를 하여 저장하시오.',
+          'P501': '폐기물관리법에 따라 내용물과 용기를 안전하게 폐기하시오.'
+        };
         if($('msdsHCodesList') && Array.isArray(pc.hCodes) && pc.hCodes.length){
           $('msdsHCodesList').innerHTML = pc.hCodes.map(function(h){
-            return '<li style="margin-bottom:4px;"><b>' + safe(h.code) + '</b>: ' + safe(h.desc) + '</li>';
+            const codeKey = String(h.code || '').replace(/[a-z]+$/i, '');
+            const desc = (!isEnLang && (KO_GHS_H[h.code] || KO_GHS_H[codeKey]))
+              ? ((KO_GHS_H[h.code] || KO_GHS_H[codeKey]) + (h.desc ? (' (' + h.desc + ')') : ''))
+              : (h.desc || h.code);
+            return '<li style="margin-bottom:4px;"><b>' + safe(h.code) + '</b>: ' + safe(desc) + '</li>';
           }).join('');
         }
         if($('msdsPCodesList') && Array.isArray(pc.pCodes) && pc.pCodes.length){
-          $('msdsPCodesList').innerHTML = '<li style="margin-bottom:4px;"><b>GHS 예방조치 코드 (PubChem)</b>: ' + safe(pc.pCodes.join(', ')) + '</li>';
+          $('msdsPCodesList').innerHTML = pc.pCodes.map(function(pCode){
+            const koP = !isEnLang ? (KO_GHS_P[pCode] || '표준 안전 예방조치 (PubChem 원문 참고)') : '';
+            return '<li style="margin-bottom:4px;"><b>' + safe(pCode) + '</b>' + (koP ? (': ' + safe(koP)) : '') + '</li>';
+          }).join('');
         }
         if(statusEl) statusEl.textContent = '✓ PubChem 공식 CAS 데이터베이스(CID ' + pc.cid + ') 실시간 GHS 정보 반영 완료';
       }
@@ -19449,11 +19513,14 @@ function openChemNoticeModal(){
 
   if(nameDisplay) nameDisplay.textContent = targetChem.name;
   if(subDisplay){
-    subDisplay.textContent = targetChem.specialNoticeSub || '(' + targetChem.name + ' 0.1% 이상 함유)';
+    const rawSub = String(targetChem.specialNoticeSub || '').trim();
+    const baseName = String(targetChem.name || '').trim().toLowerCase();
+    const isDup = rawSub && rawSub.toLowerCase().includes(baseName);
+    subDisplay.textContent = (rawSub && !isDup) ? rawSub : '(유해인자 0.1% 이상 함유 특별관리물질)';
   }
-  if(carcCheck) carcCheck.textContent = targetChem.carcinogen ? 'X' : '-';
-  if(mutaCheck) mutaCheck.textContent = targetChem.mutagen ? 'X' : '-';
-  if(reproCheck) reproCheck.textContent = targetChem.reprotoxic ? 'X' : '-';
+  if(carcCheck) carcCheck.textContent = targetChem.carcinogen ? 'O' : '-';
+  if(mutaCheck) mutaCheck.textContent = targetChem.mutagen ? 'O' : '-';
+  if(reproCheck) reproCheck.textContent = targetChem.reprotoxic ? 'O' : '-';
 
   modal.classList.add('open');
 }
@@ -19870,30 +19937,12 @@ function exportAllChemicalsExcel(){
 }
 
 function openChemQrModalForSingle(chemId){
-  if(!isAdmin()){ toast('관리자 권한이 필요합니다.'); return; }
   const chemicals = get291ChemicalsMaster();
   const c = chemicals.find(function(item){ return item.id === chemId; });
   if(!c) return;
-
-  const modal = $('modalChemicalQrBackdrop');
-  if(!modal) return;
-
-  const titleEl = document.querySelector('.qr-label-title');
-  const locEl = document.querySelector('.qr-label-loc');
-  const qrBox = $('chemicalQrCanvasContainer') || $('chemicalQrCodeBox');
-
-  if(titleEl) titleEl.textContent = c.name + ' 직통 QR';
-  if(locEl) locEl.textContent = '보관: ' + c.location + ' · 책임: ' + c.handler;
-
   const targetUrl = getAppBaseUrl() + '?qr=chem&chem=' + encodeURIComponent(c.id) + '#chemicals';
-  const urlEl = $('chemicalQrLabelUrlText');
-  if(urlEl) urlEl.textContent = targetUrl;
-
-  if(qrBox){
-    renderQrCodeInto(qrBox, targetUrl, 140);
-  }
-
-  modal.classList.add('open');
+  const safeFile = String(c.name || c.id).replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 40);
+  openChemicalQrModal(c.name + ' 직통 QR', targetUrl, safeFile || c.id);
 }
 
 // -------------------------------------------------------------
@@ -19920,7 +19969,7 @@ function bindChemicalsEvents(){
           if($('chemCondSpecial')) $('chemCondSpecial').checked = true;
           if($('chemCondReagent')) $('chemCondReagent').checked = true;
         }
-        render291InventoryTable();
+        render291InventoryTable(true);
       });
     }
   });
@@ -20030,7 +20079,7 @@ function bindChemicalsEvents(){
   function triggerChemSearchDebounced(){
     if(chemSearchDebounceTimer) clearTimeout(chemSearchDebounceTimer);
     chemSearchDebounceTimer = setTimeout(function(){
-      render291InventoryTable();
+      render291InventoryTable(true);
     }, 120);
   }
 
@@ -20041,7 +20090,7 @@ function bindChemicalsEvents(){
       el.addEventListener('keydown', function(e){
         if(e.key === 'Enter'){
           e.preventDefault();
-          render291InventoryTable();
+          render291InventoryTable(true);
         }
       });
     }
@@ -20049,7 +20098,7 @@ function bindChemicalsEvents(){
 
   ['chemFilterHandler', 'chemFilterLoc'].forEach(function(id){
     const el = $(id);
-    if(el) el.addEventListener('change', function(){ render291InventoryTable(); });
+    if(el) el.addEventListener('change', function(){ render291InventoryTable(true); });
   });
 
   // 모바일 카드 vs 표 뷰모드 전환
@@ -20078,7 +20127,7 @@ function bindChemicalsEvents(){
         const el = $(id);
         if(el) el.checked = checked;
       });
-      render291InventoryTable();
+      render291InventoryTable(true);
     });
   }
 
@@ -20091,7 +20140,7 @@ function bindChemicalsEvents(){
           return sel ? sel.checked : false;
         });
         if(stateAllEl) stateAllEl.checked = allChecked;
-        render291InventoryTable();
+        render291InventoryTable(true);
       });
     }
   });
@@ -20114,12 +20163,12 @@ function bindChemicalsEvents(){
       document.querySelectorAll('.btn-chem-scope').forEach(function(b){
         b.classList.toggle('active', b.dataset.chemScope === currentChemScope);
       });
-      render291InventoryTable();
+      render291InventoryTable(true);
     });
   });
 
   document.querySelectorAll('input[name="chemDangerType"], input[name="chemSort"]').forEach(function(radio){
-    radio.addEventListener('change', function(){ render291InventoryTable(); });
+    radio.addEventListener('change', function(){ render291InventoryTable(true); });
   });
 
   // 전역 클릭 위임: MSDS 뷰어 모달 열기 보장
@@ -20166,7 +20215,7 @@ function bindChemicalsEvents(){
 
   addEvt('btnChemSearchSubmit', 'click', function(e){
     e.preventDefault();
-    render291InventoryTable();
+    render291InventoryTable(true);
   });
   addEvt('btnChemSearchReset', 'click', function(e){
     e.preventDefault();
@@ -20184,7 +20233,7 @@ function bindChemicalsEvents(){
     document.querySelectorAll('.btn-chem-scope').forEach(function(b){
       b.classList.toggle('active', b.dataset.chemScope === 'all');
     });
-    render291InventoryTable();
+    render291InventoryTable(true);
   });
 
   ['chemFilterName', 'chemFilterCas', 'chemFilterCat', 'chemFilterMfg', 'chemFilterCode'].forEach(function(id){
@@ -20193,7 +20242,7 @@ function bindChemicalsEvents(){
       el.addEventListener('keydown', function(ev){
         if(ev.key === 'Enter'){
           ev.preventDefault();
-          render291InventoryTable();
+          render291InventoryTable(true);
         }
       });
     }
@@ -20378,19 +20427,6 @@ function bindChemicalsEvents(){
   addEvt('modalChemSelect', 'change', updateModalChemStockPreview);
   addEvt('formWriteChemicalLogModal', 'submit', handleModalChemLogSubmit);
 
-  const btnToggleChem = $('btnToggleChemUserEdit');
-  if(btnToggleChem && !btnToggleChem.__bound){
-    btnToggleChem.__bound = true;
-    btnToggleChem.addEventListener('click', function(e){
-      e.preventDefault();
-      const wrap = $('chemUserInputWrap');
-      if(!wrap) return;
-      const isHidden = wrap.classList.contains('hidden');
-      wrap.classList.toggle('hidden', !isHidden);
-      btnToggleChem.textContent = isHidden ? '접기' : '수정';
-    });
-  }
-
   // L. QR 모달 조작
   addEvt('btnChemShowDirectQr', 'click', function(e){
     e.preventDefault();
@@ -20488,11 +20524,14 @@ async function initApp(){
     const {data, error} = await db.auth.getSession();
     if(!error && data && data.session){
       session = data.session;
-      await refreshAdminState();
+    } else {
+      session = null;
     }
   } catch(err){
-    console.warn('세션 확인 실패. 로컬 테스트 모드를 유지합니다.');
+    session = null;
+    console.warn('세션 확인 실패:', err);
   }
+  await refreshAdminState();
 
   await loadData();
   subscribeRealtime();
@@ -20551,7 +20590,7 @@ function getRegisteredUsers(){
 
   const admin2dqh = { username: '2DQH', email: '2dqh2024@gmail.com', password: '', name: '연구실 관리자', advisor: '신현석 교수님', affiliation: 'IBS 2DQH', role: 'admin' };
   const adminAlias = { username: 'admin', password: '', name: '연구실 관리자', advisor: '신현석 교수님', affiliation: 'IBS 2DQH', role: 'admin' };
-  const defaultResearcher = { username: 'kmlee', password: '11', name: '이강민', advisor: '신현석 교수님', affiliation: '2DQH', role: 'researcher' };
+  const defaultResearcher = { username: 'kmlee', password: '', name: '이강민', advisor: '신현석 교수님', affiliation: '2DQH', role: 'researcher' };
 
   const idx2dqh = list.findIndex(function(u){ return u.username && u.username.toLowerCase() === '2dqh'; });
   if(idx2dqh >= 0){
@@ -20569,7 +20608,10 @@ function getRegisteredUsers(){
     list.push(adminAlias);
   }
 
-  if(!list.some(function(u){ return u.username && u.username.toLowerCase() === 'kmlee'; })){
+  const idxKm = list.findIndex(function(u){ return u.username && u.username.toLowerCase() === 'kmlee'; });
+  if(idxKm >= 0){
+    if(list[idxKm].password === '11') list[idxKm].password = '';
+  } else {
     list.push(defaultResearcher);
   }
 
@@ -20676,6 +20718,9 @@ function applyCurrentUserToForms(){
 }
 
 function userLogout(){
+  if(typeof handleLogout === 'function'){
+    return handleLogout();
+  }
   const u = getCurrentUser();
   const name = u ? u.name : '사용자';
   setCurrentUser(null);
@@ -20765,9 +20810,9 @@ function renderDashboardOverview(){
 
       notice.innerHTML = '<section class="stock-alert"><div class="stock-alert-icon">!</div><div class="stock-alert-content"><b>소모품 재고 확인이 필요합니다</b><p>' +
         lowStockItems.length + '개 품목이 최소 보유량 이하입니다.</p><div class="low-stock-list">' +
-        preview + '</div></div><button class="btn" data-goto="consumables">소모품 확인</button></section>';
+        preview + '</div></div><button type="button" class="btn" data-goto="consumables">소모품 확인</button></section>';
     } else if(consumablesAvailable && consumables.length){
-      notice.innerHTML = '<section class="stock-ok"><span>✓</span><div><b>소모품 재고 양호</b><p>현재 최소 보유량 이하인 품목이 없습니다.</p></div><button class="text-btn" data-goto="consumables">재고 보기</button></section>';
+      notice.innerHTML = '<section class="stock-ok"><span>✓</span><div><b>소모품 재고 양호</b><p>현재 최소 보유량 이하인 품목이 없습니다.</p></div><button type="button" class="text-btn" data-goto="consumables">재고 보기</button></section>';
     } else {
       notice.innerHTML = '';
     }
@@ -21053,14 +21098,6 @@ document.addEventListener('DOMContentLoaded', function(){
   }
 
   // 검색 접기 토글은 bindEvents()에서 일괄 초기화 완료
-
-  // 3. 신규 시약 등록 버튼 리스너 바인딩
-  if($('btnChemMobileNewProduct')){
-    $('btnChemMobileNewProduct').addEventListener('click', function(e){
-      e.preventDefault();
-      openChemProductModal();
-    });
-  }
 });
 
 // ==========================================================================
@@ -21369,9 +21406,9 @@ function renderInvSubLoans(){
     const toChips = $id('labMailToChips');
     if(toChips){
       toChips.innerHTML = state.toEmails.map(function(em, i){
-        return '<span style="display:inline-flex;align-items:center;gap:4px;padding:3px 9px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:14px;font-size:12px;font-weight:600;color:#1e40af;">' +
+        return '<span class="lab-mail-chip">' +
           esc(personLabel(em)) +
-          '<button type="button" data-torm="' + i + '" style="border:none;background:none;color:#60a5fa;cursor:pointer;font-weight:700;padding:0;font-size:13px;line-height:1;">×</button></span>';
+          '<button type="button" class="lab-mail-chip-rm" data-torm="' + i + '" aria-label="제거">×</button></span>';
       }).join('');
       toChips.querySelectorAll('button[data-torm]').forEach(function(b){
         b.addEventListener('click', function(){
@@ -21387,9 +21424,9 @@ function renderInvSubLoans(){
     if(!box) return;
     box.innerHTML = STAFF.map(function(s){
       const on = state.toEmails.some(function(x){ return x.toLowerCase() === s.email.toLowerCase(); });
-      return '<button type="button" class="lab-mail-staff-pill" data-email="' + esc(s.email) + '" style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border:1px solid ' + (on ? '#2563eb' : '#d1d5db') + ';border-radius:16px;background:' + (on ? '#eff6ff' : '#f9fafb') + ';color:' + (on ? '#1d4ed8' : '#374151') + ';font-size:12px;cursor:pointer;">' +
+      return '<button type="button" class="lab-mail-staff-pill' + (on ? ' is-on' : '') + '" data-email="' + esc(s.email) + '" style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border:1px solid ' + (on ? '#2563eb' : '#d1d5db') + ';border-radius:16px;background:' + (on ? '#eff6ff' : '#f9fafb') + ';color:' + (on ? '#1d4ed8' : '#374151') + ';font-size:12px;cursor:pointer;">' +
         '<span style="font-weight:700;">' + (on ? '✓ ' : '+ ') + esc(s.name) + '</span>' +
-        '<span style="font-size:11px;color:#6b7280;">(' + esc(s.duty) + ')</span>' +
+        '<span class="staff-duty">(' + esc(s.duty) + ')</span>' +
       '</button>';
     }).join('');
     box.querySelectorAll('.lab-mail-staff-pill').forEach(function(btn){
@@ -21412,9 +21449,9 @@ function renderInvSubLoans(){
     const chips = $id('labMailCcChips');
     if(chips){
       chips.innerHTML = state.cc.map(function(em, i){
-        return '<span style="display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border:1px solid #bfdbfe;background:#eff6ff;border-radius:14px;font-size:12px;font-weight:600;color:#1e40af;">' +
+        return '<span class="lab-mail-chip">' +
           esc(personLabel(em)) +
-          '<button type="button" data-ccrm="' + i + '" style="border:none;background:none;color:#60a5fa;cursor:pointer;font-weight:700;padding:0;font-size:13px;line-height:1;">×</button></span>';
+          '<button type="button" class="lab-mail-chip-rm" data-ccrm="' + i + '" aria-label="제거">×</button></span>';
       }).join('');
       chips.querySelectorAll('button[data-ccrm]').forEach(function(b){
         b.addEventListener('click', function(){
@@ -21439,8 +21476,8 @@ function renderInvSubLoans(){
     if(!hits.length){ box.style.display = 'none'; box.innerHTML = ''; return; }
     box.style.display = 'block';
     box.innerHTML = hits.map(function(d){
-      return '<div class="lab-suggest-opt" data-email="' + esc(d.email) + '" style="padding:7px 10px;font-size:12.5px;cursor:pointer;border-bottom:1px solid #f3f4f6;color:#111827;">' +
-        '<b>' + esc(d.name) + '</b> <span style="color:#6b7280;font-size:11.5px;">&lt;' + esc(d.email) + '&gt;' + (d.duty ? ' · ' + esc(d.duty) : '') + '</span></div>';
+      return '<div class="lab-suggest-opt lab-mail-suggest-opt" data-email="' + esc(d.email) + '">' +
+        '<b>' + esc(d.name) + '</b> <span class="lab-mail-suggest-sub">&lt;' + esc(d.email) + '&gt;' + (d.duty ? ' · ' + esc(d.duty) : '') + '</span></div>';
     }).join('');
     box.querySelectorAll('.lab-suggest-opt').forEach(function(o){
       o.addEventListener('mousedown', function(ev){
@@ -21474,12 +21511,11 @@ function renderInvSubLoans(){
     box.innerHTML = t.fields.map(function(f){
       const val = saved[f.id] !== undefined ? saved[f.id] : (typeof f.value === 'function' ? f.value() : f.value);
       const ph = f.example ? ('예: ' + (typeof f.example === 'function' ? f.example() : f.example)) : '';
-      const base = 'width:100%;box-sizing:border-box;padding:5px 8px;font-size:12.5px;border:1px solid #d1d5db;border-radius:6px;background:#ffffff;color:#111827;';
       const input = f.type === 'textarea'
-        ? '<textarea id="lmf_' + f.id + '" rows="2" placeholder="' + esc(ph) + '" style="' + base + 'line-height:1.45;">' + esc(val) + '</textarea>'
-        : '<input id="lmf_' + f.id + '" type="text" value="' + esc(val) + '" placeholder="' + esc(ph) + '" style="' + base + 'height:32px;">';
+        ? '<textarea id="lmf_' + f.id + '" rows="2" placeholder="' + esc(ph) + '" class="lab-mail-field-ctrl" style="line-height:1.45;">' + esc(val) + '</textarea>'
+        : '<input id="lmf_' + f.id + '" type="text" value="' + esc(val) + '" placeholder="' + esc(ph) + '" class="lab-mail-field-ctrl" style="height:32px;">';
       const span = f.type === 'textarea' ? 'grid-column:1 / -1;' : '';
-      return '<div style="' + span + '"><label for="lmf_' + f.id + '" style="display:block;font-size:11.5px;font-weight:700;margin-bottom:2px;color:#374151;">' + esc(f.label) + '</label>' + input + '</div>';
+      return '<div style="' + span + '"><label for="lmf_' + f.id + '" class="lab-mail-field-label">' + esc(f.label) + '</label>' + input + '</div>';
     }).join('') +
     '<div style="grid-column:1 / -1;display:flex;gap:8px;justify-content:flex-end;margin-top:4px;">' +
       '<button type="button" id="btnFillMailExample" class="btn btn-sm" style="font-size:11.5px;padding:4px 10px;">📋 예시 문구 채우기</button>' +
@@ -21645,10 +21681,24 @@ function renderInvSubLoans(){
     show('#eff6ff', '#1d4ed8', '#bfdbfe', '⏳ 메일 발송 중입니다...');
 
     try {
+      let accessToken = (typeof session !== 'undefined' && session && session.access_token) ? session.access_token : '';
+      if(!accessToken && typeof db !== 'undefined' && db && db.auth){
+        const { data: sd } = await db.auth.getSession();
+        if(sd && sd.session && sd.session.access_token){
+          session = sd.session;
+          accessToken = sd.session.access_token;
+        }
+      }
+      if(!accessToken){
+        throw new Error('관리자 인증 세션이 만료되었습니다. 다시 로그인 후 메일을 발송해주세요.');
+      }
       const attachments = await Promise.all(state.files.map(readFile));
       const res = await fetch('/api/send-email', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + accessToken
+        },
         body: JSON.stringify({
           to: toEmails, cc: cc, subject: subject, text: fullText,
           html: fullHtml, senderName: SENDER.name, attachments: attachments
@@ -21706,12 +21756,6 @@ function renderInvSubLoans(){
     });
     const top = $id('btnTopOpenLabMail');
     if(top) top.addEventListener('click', function(e){ e.preventDefault(); openLabMailModal(); });
-    document.addEventListener('keydown', function(e){
-      if(e.key === 'Escape'){
-        const modal = $id('modalLabMailBackdrop');
-        if(modal && modal.classList.contains('open')) closeLabMailModal();
-      }
-    });
     const close = $id('btnCloseLabMail');
     if(close) close.addEventListener('click', function(e){ e.preventDefault(); closeLabMailModal(); });
 
@@ -24086,7 +24130,53 @@ window.renderAdminUnloggedPanel = function(){
     ['월별:', 'Month:'],
     ['대여 QR', 'Loan QR'],
     ['안전관리', 'Safety'],
-    ['제품번호', 'Catalog No.'],
+    ['제품번호', 'Prod. No.'],
+    ['관리자 (Admin)', 'Admin'],
+    ['연구원 안내 모드', 'Researcher Guide Mode'],
+    ['관리자 안내 모드', 'Admin Guide Mode'],
+    ['관리자 매뉴얼 모드', 'Admin Manual Mode'],
+    ['관리자 전용 운영 매뉴얼', 'Admin Operations Manual'],
+    ['물질안전보건자료 (MSDS) 공식 요약 정보', 'Material Safety Data Sheet (MSDS) Summary'],
+    ['물질안전보건자료', 'Material Safety Data Sheet'],
+    ['1. 측정 세션', '1. Session'],
+    ['2. 사용자 정보', '2. User'],
+    ['3. 장비 상태 수치', '3. Readings'],
+    ['4. 점검 및 정렬', '4. Checks & Alignment'],
+    ['5. 시료 정보', '5. Sample'],
+    ['6. 메모 / 특이사항', '6. Memo / Issue'],
+    ['SESS 예약번호 (선택)', 'Reservation no. (SESS)'],
+    ['사용일 *', 'Date *'],
+    ['칠러 온도 (Chiller temp.) [°C] *', 'Chiller temp. [°C] *'],
+    ['진공도 (Vacuum level) [mV] *', 'Vacuum level [mV] *'],
+    ['X-선 출력', 'X-ray Power'],
+    ['사용 중 최대 출력 설정', 'Set max. while using'],
+    ['사용 후 최저 출력 복귀*', 'Set min. after use*'],
+    ['10:00~17:00 외 시간대 종료 시에만 적용됩니다.', 'Only if you finish outside 10:00–17:00.'],
+    ['축 위치', 'Position'],
+    ['사용 후 초기 위치 복귀', 'Set initial after use'],
+    ['필수 확인 항목입니다. 이상 시 아래 메모란에 기록하세요.', 'Required, or note an issue in Memo / Issue below.'],
+    ['광학 정렬', 'Align.'],
+    ['스캔 방식 *', 'Scan type *'],
+    ['기타 스캔 (예: XRR, GIXRD, RSM)', 'etc. (e.g. XRR, GIXRD, RSM)'],
+    ['사용 주의사항', 'Notice & SOP'],
+    ['시료명 및 정보', 'Sample information'],
+    ['시료 수량', 'Number of sample'],
+    ['10개 이상', '10 or more'],
+    ['상세 측정 정보 추가 (선택)', 'Add description (optional)'],
+    ['측정 세부 내용', 'Measurement inform.'],
+    ['수정 취소', 'Cancel edit'],
+    ['시료명, 사용자, 지도교수, 소속, 스캔 방식 검색...', 'Search sample, user, adviser, affiliation, scan type...'],
+    ['장비 교육 이수 및 담당자(Superuser) 승인 완료 후에만 사용할 수 있습니다.', 'Authorized users only after training and Superuser approval.'],
+    ['최대 가동 출력 (Full):', 'Full (max.) power:'],
+    ['대기 최저 출력 (Low):', 'Low (min.) power:'],
+    ['📅 반납 예정일 *', '📅 Due Date *'],
+    ['✓ 주말·법정 공휴일 자동 제외 (1영업일 뒤)', '✓ Excludes weekends & KR holidays (+1 business day)'],
+    ['📢 SESS 공지사항 · 교육·세미나 · 자료실', '📢 SESS Notices · Seminars · Resources'],
+    ['📌 SESS 공지사항', '📌 SESS Notices'],
+    ['🎓 교육 및 세미나', '🎓 Seminars & Training'],
+    ['📁 SESS 자료실 · 양식', '📁 SESS Resources & Forms'],
+    ['시작', 'Start'],
+    ['종료', 'End'],
     ['산시약장', 'Acid Cabinet'],
     ['유기용매장', 'Solvent Cabinet'],
     ['글러브박스', 'Glovebox'],
@@ -24176,6 +24266,15 @@ window.renderAdminUnloggedPanel = function(){
   ];
   KO_EN_PHRASES.sort(function(a, b){ return b[0].length - a[0].length; });
 
+  const KO_EN_RULES = KO_EN_PHRASES.map(function(pair){
+    const ko = pair[0];
+    const en = pair[1];
+    const esc = ko.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const pre = /^[가-힣]/.test(ko) ? '(?<![가-힣])' : '';
+    const post = /[가-힣]$/.test(ko) ? '(?![가-힣])' : '';
+    return { ko: ko, en: en, re: new RegExp(pre + esc + post, 'g') };
+  });
+
   const AUTO_EN_CACHE_KEY = 'labstock_en_auto_cache_v1';
   const autoEnCache = (function(){
     try {
@@ -24197,11 +24296,15 @@ window.renderAdminUnloggedPanel = function(){
     }
     let txt = str;
     txt = txt.replace(/총\s*(\d+)\s*건/g, 'Total $1 items');
+    txt = txt.replace(/(\d+)\s*건\s*가동/g, '$1 active');
     txt = txt.replace(/(\d+)\s*건/g, '$1 items');
+    txt = txt.replace(/(\d+(?:\.\d+)?)\s*분\s*이상/g, '$1+ min');
+    txt = txt.replace(/(\d+(?:\.\d+)?)\s*시간\s*이상/g, '$1+ hr');
+    txt = txt.replace(/(\d+)\s*개\s*이상/g, '$1+ pcs');
     txt = txt.replace(/(\d+)\s*개/g, '$1 pcs');
-    for(let i = 0; i < KO_EN_PHRASES.length; i++){
-      const ko = KO_EN_PHRASES[i][0], en = KO_EN_PHRASES[i][1];
-      if(txt.indexOf(ko) >= 0) txt = txt.split(ko).join(en);
+    for(let i = 0; i < KO_EN_RULES.length; i++){
+      const rule = KO_EN_RULES[i];
+      if(txt.indexOf(rule.ko) >= 0) txt = txt.replace(rule.re, rule.en);
     }
     const postTrim = txt.trim();
     if(postTrim && autoEnCache[postTrim]){
@@ -24320,7 +24423,12 @@ window.renderAdminUnloggedPanel = function(){
       setTxt('#view-logbook .page-head h1', '🔬 연구장비 운영 포털', '🔬 Equipment Portal');
       setTxt('#equipmentTotalBadge', '연구장비 목록', 'Equipment List');
     }
-    setTxt('#view-help .page-head h1', '도움말 & 가이드', 'Help & Guide');
+    setTxt('#view-help .help-hero-title', '📖 IBS 2DQH 연구포털 & 전자로그북 도움말', '📖 IBS 2DQH Research Portal & Logbook Guide');
+    const deskLangBtn = $('btnToggleLangDesktop');
+    if(deskLangBtn){
+      deskLangBtn.textContent = isEn ? '🌐 한국어' : '🌐 EN';
+      deskLangBtn.setAttribute('aria-pressed', isEn ? 'true' : 'false');
+    }
     setTxt('#mobileSettingsModalBackdrop .modal-head h3', '⚙️ 설정 및 가이드', '⚙️ Settings & Guide');
     setTxt('#btnMobSetHelp span:first-child', '📖 도움말 & 이용 가이드', '📖 Help & User Guide');
     setTxt('#btnMobSetMail span:first-child', '✉️ 업무 메일 발송 (관리자)', '✉️ Lab Mail (Admin)');
@@ -24362,8 +24470,16 @@ window.renderAdminUnloggedPanel = function(){
   };
 
   function bindSettings(){
-    const deskSet = $('btnDesktopSettings'), sideSet = $('sidebarNavSettings');
-    if(deskSet) deskSet.onclick = function(e){ if(e){ e.preventDefault(); e.stopPropagation(); } openMobileSettingsModal(); };
+    const deskLang = $('btnToggleLangDesktop'), sideSet = $('sidebarNavSettings');
+    if(deskLang){
+      deskLang.onclick = function(e){
+        if(e){ e.preventDefault(); e.stopPropagation(); }
+        const cur = localStorage.getItem('labstock_lang') || 'ko';
+        const next = (cur === 'en') ? 'ko' : 'en';
+        applyLang(next);
+        toast(next === 'en' ? 'Switched to English.' : '한국어로 전환되었습니다.');
+      };
+    }
     if(sideSet) sideSet.onclick = function(e){ if(e){ e.preventDefault(); e.stopPropagation(); } openMobileSettingsModal(); };
     const tabBtn = $('bottomTabMenu');
     if(tabBtn){
@@ -24559,7 +24675,7 @@ window.renderAdminUnloggedPanel = function(){
         if(!items || !items.length) return '<div style="font-size:12.5px;color:var(--ink-light);">게시된 항목이 없습니다.</div>';
         return '<ul style="margin:6px 0 0;padding-left:16px;font-size:13px;line-height:1.7;">' +
           items.map(function(it){
-            return '<li><a href="' + safe(it.url) + '" target="_blank" rel="noopener" style="color:#2563eb;text-decoration:none;font-weight:600;">' + safe(it.title) + '</a>' +
+            return '<li><a class="sess-board-link" href="' + safe(it.url) + '" target="_blank" rel="noopener">' + safe(it.title) + '</a>' +
               (it.date ? ' <span style="font-size:11.5px;color:var(--ink-light);">(' + safe(it.date) + ')</span>' : '') + '</li>';
           }).join('') +
         '</ul>';

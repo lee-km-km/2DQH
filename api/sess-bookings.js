@@ -92,7 +92,8 @@ function expandSessDayRow(d, equipMetaById, equipMetaByShort) {
 
 module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  const month = (req.query && req.query.month) ? String(req.query.month).slice(0, 7) : new Date().toISOString().slice(0, 7);
+  const kstNow = new Date(Date.now() + 9 * 60 * 60 * 1000);
+  const month = (req.query && req.query.month) ? String(req.query.month).slice(0, 7) : kstNow.toISOString().slice(0, 7);
   const curDate = `${month}-01`;
 
   try {

@@ -1,4 +1,5 @@
 const nodemailer = require('nodemailer');
+const { verifyAdminAuthHeader, escHtml } = require('./_auth');
 
 const SMTP_USER = process.env.SMTP_USER || 'kangminlee@skku.edu';
 const SMTP_PASS = process.env.SMTP_PASS;
@@ -81,24 +82,25 @@ module.exports = async (req, res) => {
     paper = await fetchWeeklyPaper();
   }
 
+  const safeDoi = (paper && typeof paper.doi === 'string' && /^https?:\/\//i.test(paper.doi.trim())) ? paper.doi.trim() : '';
   const paperHtml = paper ? `
     <div style="margin-top:20px;padding:16px;background:#f8fafc;border-left:4px solid #2563eb;border-radius:6px;">
       <div style="font-size:12px;font-weight:700;color:#2563eb;margin-bottom:6px;">📚 [월요일 주간 논문 브리핑] 2DQH · 전자현미경 / XRD</div>
-      <div style="font-size:15px;font-weight:800;color:#0f172a;margin-bottom:4px;">${paper.title}</div>
-      <div style="font-size:12px;color:#64748b;margin-bottom:10px;">${paper.journal} · ${paper.date}</div>
-      <div style="font-size:13px;color:#334155;line-height:1.6;">${paper.abstract || '초록 요약 없음'}</div>
-      ${paper.doi ? `<div style="margin-top:8px;"><a href="${paper.doi}" style="font-size:12px;color:#2563eb;font-weight:700;">논문 원문 보기 (DOI) →</a></div>` : ''}
+      <div style="font-size:15px;font-weight:800;color:#0f172a;margin-bottom:4px;">${escHtml(paper.title)}</div>
+      <div style="font-size:12px;color:#64748b;margin-bottom:10px;">${escHtml(paper.journal)} · ${escHtml(paper.date)}</div>
+      <div style="font-size:13px;color:#334155;line-height:1.6;">${escHtml(paper.abstract || '초록 요약 없음')}</div>
+      ${safeDoi ? `<div style="margin-top:8px;"><a href="${escHtml(safeDoi)}" rel="noopener noreferrer" style="font-size:12px;color:#2563eb;font-weight:700;">논문 원문 보기 (DOI) →</a></div>` : ''}
     </div>` : '';
 
   const html = `
     <div style="font-family:'Malgun Gothic','맑은 고딕',sans-serif;max-width:640px;margin:0 auto;color:#111827;line-height:1.65;">
       <h2 style="margin:0 0 6px;font-size:18px;color:#0f172a;">📋 2DQH 연구실 데일리 브리핑</h2>
-      <p style="margin:0 0 16px;font-size:13px;color:#64748b;">${kst.dateStr} · 이강민 기술원님</p>
+      <p style="margin:0 0 16px;font-size:13px;color:#64748b;">${escHtml(kst.dateStr)} · 이강민 기술원님</p>
 
       <div style="padding:14px 16px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;">
         <div style="font-size:13.5px;font-weight:800;color:#0f172a;margin-bottom:8px;">✅ 오늘 / 이번 주 주요 할 일</div>
         <ul style="margin:0;padding-left:18px;font-size:13.5px;color:#1e293b;">
-          ${tasks.map(t => `<li style="margin-bottom:6px;">${t}</li>`).join('')}
+          ${tasks.map(t => `<li style="margin-bottom:6px;">${escHtml(t)}</li>`).join('')}
         </ul>
       </div>
       ${paperHtml}
@@ -111,6 +113,25 @@ module.exports = async (req, res) => {
   if (req.query && req.query.preview === '1') {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     return res.status(200).send(html);
+  }
+
+  const cronSecret = process.env.CRON_SECRET || '';
+  const authHeader = String((req.headers && req.headers.authorization) || '').trim();
+  const ua = String((req.headers && req.headers['user-agent']) || '').trim();
+  let authorized = false;
+
+  if (cronSecret && authHeader === `Bearer ${cronSecret}`) {
+    authorized = true;
+  } else if (!cronSecret && ua === 'vercel-cron/1.0') {
+    console.warn('[SECURITY] CRON_SECRET env var is unset; allowing Vercel Cron User-Agent fallback.');
+    authorized = true;
+  } else if (authHeader.startsWith('Bearer ')) {
+    const adminCheck = await verifyAdminAuthHeader(authHeader);
+    if (adminCheck.ok) authorized = true;
+  }
+
+  if (!authorized) {
+    return res.status(401).json({ error: 'Unauthorized: CRON_SECRET 또는 관리자 인증이 필요합니다.' });
   }
 
   if (!SMTP_PASS) {

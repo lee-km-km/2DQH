@@ -8,9 +8,27 @@
   <script>
     (function(){
       try {
-        var isAdmin = localStorage.getItem('labstock_is_admin') === 'true';
+        var hasAdminSbSession = false;
+        for(var k in localStorage){
+          if(k.indexOf('sb-') === 0 && k.indexOf('-auth-token') > 0){
+            var rawSb = localStorage.getItem(k);
+            if(rawSb){
+              try {
+                var sbObj = JSON.parse(rawSb);
+                var sbUser = sbObj && (sbObj.user || (sbObj.currentSession && sbObj.currentSession.user));
+                if(sbUser && !sbUser.is_anonymous && sbUser.email){
+                  hasAdminSbSession = true;
+                  break;
+                }
+              } catch(_){}
+            }
+          }
+        }
+        var isAdmin = (localStorage.getItem('labstock_is_admin') === 'true') && hasAdminSbSession;
         if(isAdmin){
           document.documentElement.classList.add('is-admin');
+        } else {
+          localStorage.removeItem('labstock_is_admin');
         }
         var h = (window.location.hash || '').replace(/^#\/?/, '').split('?')[0].split('/')[0].trim().toLowerCase();
         var q = new URLSearchParams(window.location.search);
@@ -26,7 +44,7 @@
     })();
   </script>
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-  <link rel="stylesheet" href="style.css?v=20261209_1720">
+  <link rel="stylesheet" href="style.css?v=20261210_step3">
   <script>
     (function(){
       try {
@@ -75,6 +93,7 @@
       <span class="search-btn-icon" aria-hidden="true">🔍</span>
       <span class="search-btn-label">검색</span>
     </button>
+    <button id="btnToggleLangDesktop" class="btn-lang-toggle desktop-only no-translate" translate="no" type="button" title="한국어 / English 언어 전환" aria-label="언어 전환">🌐 EN</button>
     <button id="btnToggleTheme" class="icon-btn btn-theme-toggle desktop-only" type="button" title="다크 모드 / 라이트 모드 전환" aria-label="테마 전환" style="width:34px;height:34px;padding:0;font-size:15px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;border:1px solid var(--border);background:var(--bg);">
       <span id="themeToggleIcon">🌙</span>
     </button>
@@ -85,8 +104,8 @@
       <span id="topUserAffil" class="user-badge-affil" style="font-size:11px;color:var(--ink-light);font-weight:600;"></span>
       <span style="font-size:11px;color:#2563eb;margin-left:2px;" title="정보수정">⚙️</span>
     </div>
-    <button id="loginBtn" class="btn desktop-only">로그인 / 회원가입</button>
-    <button id="logoutBtn" class="btn desktop-only hidden">로그아웃</button>
+    <button id="loginBtn" class="btn desktop-only" type="button">로그인 / 회원가입</button>
+    <button id="logoutBtn" class="btn desktop-only hidden" type="button">로그아웃</button>
 
     <!-- 모바일 전용 햄버거 메뉴 토글 버튼 (클릭 시 3선이 X로 애니메이션 전환) -->
     <button id="btnOpenMobileDrawer" class="btn-hamburger mobile-only" type="button" aria-label="대시보드 메뉴 열기/닫기" aria-expanded="false">
@@ -116,15 +135,15 @@
       <span class="sidebar-section-pill">비품·소모품</span>
     </div>
     <div class="sidebar-nav-group" id="sidebarGroupInventory">
-      <button class="nav active" data-view="inventory" id="sidebarNavInventory">
+      <button type="button" class="nav active" data-view="inventory" id="sidebarNavInventory">
         <span class="nav-icon" aria-hidden="true">🛠️</span>
         <span>비품</span>
       </button>
-      <button class="nav" data-view="consumables" id="sidebarNavConsumables">
+      <button type="button" class="nav" data-view="consumables" id="sidebarNavConsumables">
         <span class="nav-icon" aria-hidden="true">📦</span>
         <span>소모품</span>
       </button>
-      <button class="nav" data-view="chemicals" id="sidebarNavChemicals">
+      <button type="button" class="nav" data-view="chemicals" id="sidebarNavChemicals">
         <span class="nav-icon" aria-hidden="true">🧪</span>
         <span>시약</span>
       </button>
@@ -136,7 +155,7 @@
       <span class="sidebar-section-pill">SESS AQT</span>
     </div>
     <div class="sidebar-nav-group" id="sidebarGroupLims">
-      <button class="nav" data-view="logbook" data-lims-nav="catalog" id="sidebarNavCatalog">
+      <button type="button" class="nav" data-view="logbook" data-lims-nav="catalog" id="sidebarNavCatalog">
         <span class="nav-icon" aria-hidden="true">🔬</span>
         <span>연구장비 포털</span>
       </button>
@@ -148,15 +167,15 @@
       <span class="sidebar-section-pill" style="background:#fee2e2;color:#991b1b;">Admin</span>
     </div>
     <div class="sidebar-nav-group admin-only hidden" id="sidebarGroupAdmin">
-      <button class="nav" data-view="logbook" data-lims-nav="analytics" id="sidebarNavAnalytics">
+      <button type="button" class="nav" data-view="logbook" data-lims-nav="analytics" id="sidebarNavAnalytics">
         <span class="nav-icon" aria-hidden="true">📊</span>
         <span>장비 운영 통계</span>
       </button>
-      <button class="nav" data-view="dashboard" id="sidebarNavDashboard">
+      <button type="button" class="nav" data-view="dashboard" id="sidebarNavDashboard">
         <span class="nav-icon" aria-hidden="true">📊</span>
         <span>비품 통계</span>
       </button>
-      <button class="nav" data-view="admin" id="sidebarNavAdmin">
+      <button type="button" class="nav" data-view="admin" id="sidebarNavAdmin">
         <span class="nav-icon" aria-hidden="true">🛡️</span>
         <span>관리자 메뉴</span>
       </button>
@@ -168,7 +187,7 @@
       <span class="sidebar-section-pill">도움말</span>
     </div>
     <div class="sidebar-nav-group" id="sidebarGroupHelp">
-      <button class="nav" data-view="help" id="sidebarNavHelp">
+      <button type="button" class="nav" data-view="help" id="sidebarNavHelp">
         <span class="nav-icon" aria-hidden="true">📖</span>
         <span>도움말</span>
       </button>
@@ -198,11 +217,11 @@
             </div>
             <div id="sidebarUserSub" style="font-size:10.5px;color:var(--ink-light);line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></div>
           </div>
-          <div id="sidebarAdminProfile" class="sidebar-admin-profile hidden" style="display:flex;align-items:center;justify-content:space-between;gap:4px;padding:8px 10px;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;">
+          <div id="sidebarAdminProfile" class="sidebar-admin-profile hidden" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:8px 10px;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;max-width:100%;box-sizing:border-box;">
             <span style="font-size:12px;font-weight:700;color:#991b1b;display:flex;align-items:center;gap:3px;white-space:nowrap;">👑 관리자</span>
-            <div style="display:flex;gap:3px;flex-shrink:0;">
-              <button id="sidebarAdminEditProfileBtn" class="btn btn-sm" type="button" style="padding:2px 6px;font-size:10.5px;height:auto;background:#ffffff;border:1px solid #fca5a5;color:#2563eb;font-weight:700;">수정</button>
-              <button id="sidebarLogoutBtn" class="btn" type="button" style="padding:2px 6px;font-size:10.5px;height:auto;background:#ffffff;border:1px solid #fca5a5;color:#991b1b;">로그아웃</button>
+            <div style="display:flex;gap:4px;flex-shrink:0;margin-left:auto;">
+              <button id="sidebarAdminEditProfileBtn" class="btn btn-sm" type="button" style="padding:2px 7px;font-size:10.5px;height:auto;background:#ffffff;border:1px solid #fca5a5;color:#2563eb;font-weight:700;white-space:nowrap;">수정</button>
+              <button id="sidebarLogoutBtn" class="btn" type="button" style="padding:2px 7px;font-size:10.5px;height:auto;background:#ffffff;border:1px solid #fca5a5;color:#991b1b;white-space:nowrap;">로그아웃</button>
             </div>
           </div>
         </div>
@@ -230,7 +249,7 @@
         </div>
         <div class="head-actions">
           <button class="btn admin-only hidden" id="btnShowLoanDirectQr" type="button" title="비품 대여 직통 QR 라벨 (관리자 전용)" style="border:1.5px solid #2563eb;color:#2563eb;font-weight:700;">📱 대여 QR</button>
-          <button class="btn admin-only hidden" id="addAsset">＋ 비품 등록</button>
+          <button type="button" class="btn admin-only hidden" id="addAsset">＋ 비품 등록</button>
         </div>
       </div>
 
@@ -335,8 +354,8 @@
           <span class="count-badge" id="statsSubBadge">비품·대여 종합 현황</span>
         </div>
         <div class="head-actions" style="display:flex;gap:8px;align-items:center;">
-          <button class="btn primary" id="quickBorrow">＋ 새 비품 대여</button>
-          <button class="btn" id="btnExportDashHistoryCsv" title="대여 이력 CSV 내보내기">📥 이력 CSV 다운로드</button>
+          <button type="button" class="btn primary" id="quickBorrow">＋ 새 비품 대여</button>
+          <button type="button" class="btn" id="btnExportDashHistoryCsv" title="대여 이력 CSV 내보내기">📥 이력 CSV 다운로드</button>
         </div>
       </div>
 
@@ -482,7 +501,7 @@
           <span class="count-badge" id="historySummaryBadge">총 0건</span>
         </div>
         <div class="head-actions" style="display:flex;gap:8px;align-items:center;">
-          <button class="btn" id="exportCsv" title="현재 필터링된 대여 이력 내보내기">📥 이력 CSV 다운로드</button>
+          <button type="button" class="btn" id="exportCsv" title="현재 필터링된 대여 이력 내보내기">📥 이력 CSV 다운로드</button>
         </div>
       </div>
       <section class="panel">
@@ -514,7 +533,7 @@
           <span class="count-badge" id="consumablesCountBadge">0</span>
         </div>
         <div class="head-actions">
-          <button class="btn admin-only hidden" id="addConsumable">＋ 소모품 등록</button>
+          <button type="button" class="btn admin-only hidden" id="addConsumable">＋ 소모품 등록</button>
         </div>
       </div>
       <section class="panel">
@@ -747,6 +766,7 @@
             </table>
           </div>
         </div>
+        <div id="chemPaginationBar" class="chem-pagination-bar hidden" aria-label="시약 재고 페이지네이션"></div>
       </div>
 
       <!-- 5. 📅 월별 취급 캘린더 뷰 (월별 사용량 & 일자별 사용자/잔여량 확인) -->
@@ -976,15 +996,15 @@
                       <tbody>
                         <tr style="border-bottom:2px solid #000;">
                           <td style="padding:10px 14px;border-right:2px solid #000;color:#dc2626;background:#fff5f5;text-align:left;width:68%;">발암성</td>
-                          <td id="noticeCarcinogenCheck" style="padding:10px;font-size:22px;color:#dc2626;font-weight:900;">X</td>
+                          <td id="noticeCarcinogenCheck" style="padding:10px;font-size:22px;color:#dc2626;font-weight:900;">O</td>
                         </tr>
                         <tr style="border-bottom:2px solid #000;">
                           <td style="padding:10px 14px;border-right:2px solid #000;color:#dc2626;background:#fff5f5;text-align:left;">생식세포 변이원성</td>
-                          <td id="noticeMutagenCheck" style="padding:10px;font-size:22px;color:#dc2626;font-weight:900;">X</td>
+                          <td id="noticeMutagenCheck" style="padding:10px;font-size:22px;color:#dc2626;font-weight:900;">O</td>
                         </tr>
                         <tr>
                           <td style="padding:10px 14px;border-right:2px solid #000;color:#dc2626;background:#fff5f5;text-align:left;">생식독성</td>
-                          <td id="noticeReproCheck" style="padding:10px;font-size:22px;color:#dc2626;font-weight:900;">X</td>
+                          <td id="noticeReproCheck" style="padding:10px;font-size:22px;color:#dc2626;font-weight:900;">O</td>
                         </tr>
                       </tbody>
                     </table>
@@ -1098,35 +1118,35 @@
             <input type="hidden" id="chemProdCid">
 
             <div style="margin-bottom:12px;">
-              <label style="display:block;font-size:12.5px;font-weight:700;margin-bottom:4px;color:var(--ink);">제품명 (공식명칭) *</label>
+              <label for="chemProdName" style="display:block;font-size:12.5px;font-weight:700;margin-bottom:4px;color:var(--ink);">제품명 (공식명칭) *</label>
               <input type="text" id="chemProdName" class="form-control" placeholder="예: Sulfuric acid(ACS reagent, 95.0-98.0%)" required style="width:100%;padding:8px 10px;font-size:13.5px;font-weight:600;">
             </div>
 
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
               <div>
-                <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;color:var(--ink);">한글명</label>
+                <label for="chemProdNameKo" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;color:var(--ink);">한글명</label>
                 <input type="text" id="chemProdNameKo" class="form-control" placeholder="예: 황산" style="width:100%;padding:8px 10px;">
               </div>
               <div>
-                <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;color:var(--ink);">제조사 *</label>
+                <label for="chemProdMfg" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;color:var(--ink);">제조사 *</label>
                 <input type="text" id="chemProdMfg" class="form-control" placeholder="예: Sigma-Aldrich, Thermo Fisher" required style="width:100%;padding:8px 10px;">
               </div>
             </div>
 
             <div style="display:grid;grid-template-columns:1.35fr 1fr 0.85fr;gap:12px;margin-bottom:10px;">
               <div>
-                <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;color:var(--ink);">CAS 번호 * <span style="font-weight:500;color:var(--ink-light);">(PubChem 자동조회)</span></label>
+                <label for="chemProdCas" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;color:var(--ink);">CAS 번호 * <span style="font-weight:500;color:var(--ink-light);">(PubChem 자동조회)</span></label>
                 <div style="display:flex;gap:6px;">
                   <input type="text" id="chemProdCas" class="form-control" placeholder="예: 7664-93-9" required style="flex:1;min-width:0;padding:8px 10px;font-family:monospace;">
                   <button type="button" id="btnChemPubchemLookup" class="btn btn-sm" style="white-space:nowrap;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;font-weight:700;padding:0 10px;border-radius:6px;cursor:pointer;" title="CAS 번호 또는 영문 제품명으로 PubChem 물성·GHS 조회">🔍 PubChem</button>
                 </div>
               </div>
               <div>
-                <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;color:var(--ink);">CAT No.</label>
+                <label for="chemProdCatNo" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;color:var(--ink);">CAT No.</label>
                 <input type="text" id="chemProdCatNo" class="form-control" placeholder="예: 258105" style="width:100%;padding:8px 10px;font-family:monospace;">
               </div>
               <div>
-                <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;color:var(--ink);">관리번호/코드</label>
+                <label for="chemProdCode" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;color:var(--ink);">관리번호/코드</label>
                 <input type="text" id="chemProdCode" class="form-control" placeholder="예: P-01" style="width:100%;padding:8px 10px;">
               </div>
             </div>
@@ -1134,15 +1154,15 @@
 
             <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:12px;">
               <div>
-                <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;color:var(--ink);">수량 규격 *</label>
+                <label for="chemProdQty" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;color:var(--ink);">수량 규격 *</label>
                 <input type="text" id="chemProdQty" class="form-control" placeholder="예: 1/1 또는 1병" value="1/1" required style="width:100%;padding:8px 10px;">
               </div>
               <div>
-                <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;color:var(--ink);">재고량 (숫자) *</label>
+                <label for="chemProdStock" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;color:var(--ink);">재고량 (숫자) *</label>
                 <input type="number" id="chemProdStock" class="form-control" step="0.1" min="0" placeholder="500" value="500" required style="width:100%;padding:8px 10px;font-weight:700;">
               </div>
               <div>
-                <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;color:var(--ink);">단위 *</label>
+                <label for="chemProdUnit" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;color:var(--ink);">단위 *</label>
                 <select id="chemProdUnit" class="form-control" style="width:100%;padding:8px 10px;">
                   <option value="mL">mL</option>
                   <option value="L">L</option>
@@ -1155,22 +1175,22 @@
 
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
               <div>
-                <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;color:var(--ink);">보관 위치 *</label>
+                <label for="chemProdLocation" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;color:var(--ink);">보관 위치 *</label>
                 <input type="text" id="chemProdLocation" class="form-control" placeholder="예: N센터 86291호 산시약장 A-01" value="N센터 86291호" required style="width:100%;padding:8px 10px;">
               </div>
               <div>
-                <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;color:var(--ink);">관리 담당자 *</label>
+                <label for="chemProdHandler" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;color:var(--ink);">관리 담당자 *</label>
                 <input type="text" id="chemProdHandler" class="form-control" placeholder="예: 이강민" value="이강민" required style="width:100%;padding:8px 10px;">
               </div>
             </div>
 
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
               <div>
-                <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;color:var(--ink);">입고일자</label>
+                <label for="chemProdInDate" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;color:var(--ink);">입고일자</label>
                 <input type="date" id="chemProdInDate" class="form-control" style="width:100%;padding:8px 10px;">
               </div>
               <div>
-                <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;color:var(--ink);">유효기간 (만료일)</label>
+                <label for="chemProdExpDate" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;color:var(--ink);">유효기간 (만료일)</label>
                 <input type="date" id="chemProdExpDate" class="form-control" style="width:100%;padding:8px 10px;">
               </div>
             </div>
@@ -1195,7 +1215,7 @@
 
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px;">
                 <div>
-                  <label style="display:block;font-size:11.5px;font-weight:600;margin-bottom:4px;color:var(--ink-light);">위험물 구분</label>
+                  <label for="chemProdHazard" style="display:block;font-size:11.5px;font-weight:600;margin-bottom:4px;color:var(--ink-light);">위험물 구분</label>
                   <select id="chemProdHazard" class="form-control" style="width:100%;padding:6px 8px;font-size:12px;">
                     <option value="D">D (독성/부식성 위험물)</option>
                     <option value="F">F (인화성 액체/고체)</option>
@@ -1203,7 +1223,7 @@
                   </select>
                 </div>
                 <div>
-                  <label style="display:block;font-size:11.5px;font-weight:600;margin-bottom:4px;color:var(--ink-light);">상태</label>
+                  <label for="chemProdStatus" style="display:block;font-size:11.5px;font-weight:600;margin-bottom:4px;color:var(--ink-light);">상태</label>
                   <select id="chemProdStatus" class="form-control" style="width:100%;padding:6px 8px;font-size:12px;">
                     <option value="입고">입고 (사용 가능)</option>
                     <option value="대기">대기</option>
@@ -1245,7 +1265,7 @@
               <div class="search-input-box eq-search-box">
                 <span class="search-input-icon">🔍</span>
                 <input id="eqSearchInput" placeholder="장비명, 코드, 모델, 위치, 규격 검색">
-                <button id="btnClearEqSearch" class="btn-clear-search hidden" type="button">✕</button>
+                <button id="btnClearEqSearch" class="btn-clear-search hidden" type="button" aria-label="장비 검색어 지우기">✕</button>
               </div>
             </div>
 
@@ -1433,10 +1453,10 @@
         <details class="xrd-notice" id="xrdNotice">
           <summary>⚠️ HR-XRD 사용 주의사항 (Notice &amp; SOP)</summary>
           <ul>
-            <li>The equipment can <b>only</b> be used with the Superuser's permission after training and confirmation.</li>
-            <li>After use: set X-ray power to minimum (<b>NOT off</b>) and set initial positions (θ/2θ = ZERO etc).</li>
-            <li>Full (max.) power: <b>45 kV / 200 mA</b></li>
-            <li>Low (min.) power: <b>20 kV / 10 mA</b></li>
+            <li>장비 교육 이수 및 담당자(Superuser) 승인 완료 후에만 사용할 수 있습니다.</li>
+            <li>사용 종료 후: X-선 출력을 최저(<b>전원 차단 금지</b>)로 설정하고 각 축을 초기 위치(θ/2θ = ZERO 등)로 복귀시키세요.</li>
+            <li>최대 가동 출력 (Full): <b>45 kV / 200 mA</b></li>
+            <li>대기 최저 출력 (Low): <b>20 kV / 10 mA</b></li>
           </ul>
         </details>
 
@@ -1466,15 +1486,15 @@
           <form id="xrdForm" class="mode-start">
             <!-- 1. Session -->
             <div class="xrd-sec">
-              <h2>Session</h2>
+              <h2>1. 측정 세션</h2>
               <div class="xrd-grid xrd-session-grid">
-                <label class="xrd-session-col-res">Reservation no. (SESS)
-                  <input name="reservation_no" maxlength="30" inputmode="numeric" placeholder="e.g. 255236">
+                <label class="xrd-session-col-res">SESS 예약번호 (선택)
+                  <input name="reservation_no" maxlength="30" inputmode="numeric" placeholder="예: 255236">
                 </label>
-                <label class="xrd-session-col-date">Date *
+                <label class="xrd-session-col-date">사용일 *
                   <input name="used_on" type="date" required>
                 </label>
-                <label class="xrd-session-col-start">Start *
+                <label class="xrd-session-col-start">시작 시간 *
                   <select name="start_time" required>
                     <option value="00:00">00:00</option>
                     <option value="00:30">00:30</option>
@@ -1526,7 +1546,7 @@
                     <option value="23:30">23:30</option>
                   </select>
                 </label>
-                <label class="xrd-session-col-end xrd-fin">End *
+                <label class="xrd-session-col-end xrd-fin">종료 시간 *
                   <select name="end_time" required>
                     <option value="00:00">00:00</option>
                     <option value="00:30">00:30</option>
@@ -1599,10 +1619,10 @@
 
             <!-- 2. User -->
             <div class="xrd-sec" id="xrdUserSec">
-              <h2>User</h2>
+              <h2>2. 사용자 정보</h2>
               <div class="xrd-user-compact-bar hidden" id="xrdUserCompactBar">
                 <div class="xrd-user-compact-left">
-                  <span class="xrd-user-compact-label">OPERATOR</span>
+                  <span class="xrd-user-compact-label">사용자</span>
                   <span class="xrd-user-compact-name" id="xrdCompactName"></span>
                   <span class="xrd-user-compact-meta" id="xrdCompactMeta"></span>
                   <span class="xrd-user-compact-tag">자동 연동</span>
@@ -1610,14 +1630,14 @@
                 <button type="button" class="xrd-user-toggle-btn" id="btnToggleXrdUserEdit">수정</button>
               </div>
               <div class="xrd-grid xrd-c3" id="xrdUserInputsGrid">
-                <label>User name *
-                  <input name="user_name" required maxlength="100" placeholder="Full name, e.g. Kang-Min Lee">
+                <label>사용자 성명 *
+                  <input name="user_name" required maxlength="100" placeholder="예: 이강민">
                 </label>
-                <label>Adviser *
-                  <input name="professor" required maxlength="100" placeholder="Professor, e.g. Prof. Hyeon Suk Shin">
+                <label>지도교수 *
+                  <input name="professor" required maxlength="100" placeholder="예: 신현석 교수님">
                 </label>
-                <label>Affiliation *
-                  <input name="affiliation" required maxlength="100" placeholder="Department, e.g. 2DQH">
+                <label>소속 (연구실) *
+                  <input name="affiliation" required maxlength="100" placeholder="예: 2DQH">
                 </label>
               </div>
               <p class="xrd-hint" id="xrdProfileHint">사용자 정보를 입력하면 다음 번에 자동으로 채워집니다.</p>
@@ -1625,18 +1645,18 @@
 
             <!-- 3. Readings -->
             <div class="xrd-sec">
-              <h2>Readings</h2>
+              <h2>3. 장비 상태 수치</h2>
               <div class="xrd-grid xrd-c2">
                 <div class="xrd-field">
-                  <span class="xrd-gl">Chiller temp. [°C] *</span>
+                  <span class="xrd-gl">칠러 온도 (Chiller temp.) [°C] *</span>
                   <div class="xrd-pair">
-                    <label class="xrd-mini">Start
+                    <label class="xrd-mini">시작
                       <div class="xrd-input-wrap">
                         <input name="chiller_start" type="number" inputmode="decimal" step="0.1" min="0" max="60" required placeholder="22">
                         <span class="xrd-unit">°C</span>
                       </div>
                     </label>
-                    <label class="xrd-mini xrd-fin">End
+                    <label class="xrd-mini xrd-fin">종료
                       <div class="xrd-input-wrap">
                         <input name="chiller_end" type="number" inputmode="decimal" step="0.1" min="0" max="60" placeholder="22">
                         <span class="xrd-unit">°C</span>
@@ -1645,15 +1665,15 @@
                   </div>
                 </div>
                 <div class="xrd-field">
-                  <span class="xrd-gl">Vacuum level [mV] *</span>
+                  <span class="xrd-gl">진공도 (Vacuum level) [mV] *</span>
                   <div class="xrd-pair">
-                    <label class="xrd-mini">Start
+                    <label class="xrd-mini">시작
                       <div class="xrd-input-wrap">
                         <input name="vacuum_start" type="number" inputmode="numeric" step="1" min="0" required placeholder="90">
                         <span class="xrd-unit">mV</span>
                       </div>
                     </label>
-                    <label class="xrd-mini xrd-fin">End
+                    <label class="xrd-mini xrd-fin">종료
                       <div class="xrd-input-wrap">
                         <input name="vacuum_end" type="number" inputmode="numeric" step="1" min="0" placeholder="180">
                         <span class="xrd-unit">mV</span>
@@ -1662,31 +1682,31 @@
                   </div>
                 </div>
               </div>
-              <p class="xrd-hint warn hidden" id="xrdChillerHint">⚠️ Chiller temp. is outside the recommended range (20–24 °C, ±2 °C of 22 °C).</p>
+              <p class="xrd-hint warn hidden" id="xrdChillerHint">⚠️ 칠러 온도가 권장 범위(20~24 °C, 22 °C 기준 ±2 °C)를 벗어났습니다.</p>
             </div>
 
             <!-- 4. Checks -->
             <div class="xrd-sec xrd-fin">
-              <h2>Checks &amp; Alignment</h2>
+              <h2>4. 점검 및 정렬</h2>
               <div class="xrd-row">
-                <span class="xrd-rl">X-ray Power</span>
+                <span class="xrd-rl">X-선 출력</span>
                 <div class="xrd-chips">
-                  <button type="button" class="xrd-chip" data-chk="xray_max_ok">Set max. while using</button>
-                  <button type="button" class="xrd-chip" id="xrdMinBtn" data-chk="xray_min_ok" disabled>Set min. after use*</button>
+                  <button type="button" class="xrd-chip" data-chk="xray_max_ok">사용 중 최대 출력 설정</button>
+                  <button type="button" class="xrd-chip" id="xrdMinBtn" data-chk="xray_min_ok" disabled>사용 후 최저 출력 복귀*</button>
                 </div>
               </div>
-              <p class="xrd-hint" id="xrdMinHint">Only if you finish outside 10:00–17:00.</p>
+              <p class="xrd-hint" id="xrdMinHint">10:00~17:00 외 시간대 종료 시에만 적용됩니다.</p>
 
               <div class="xrd-row">
-                <span class="xrd-rl">Position</span>
+                <span class="xrd-rl">축 위치</span>
                 <div class="xrd-chips">
-                  <button type="button" class="xrd-chip" data-chk="position_ok">Set initial after use</button>
+                  <button type="button" class="xrd-chip" data-chk="position_ok">사용 후 초기 위치 복귀</button>
                 </div>
               </div>
-              <p class="xrd-hint">Required, or note an issue in Memo / Issue below.</p>
+              <p class="xrd-hint">필수 확인 항목입니다. 이상 시 아래 메모란에 기록하세요.</p>
 
               <div class="xrd-row">
-                <span class="xrd-rl">Align.</span>
+                <span class="xrd-rl">광학 정렬</span>
                 <div class="xrd-chips">
                   <button type="button" class="xrd-chip" data-align="BB">BB</button>
                   <button type="button" class="xrd-chip on" data-align="PB">PB</button>
@@ -1694,28 +1714,28 @@
               </div>
 
               <div class="xrd-row">
-                <span class="xrd-rl">Scan type *</span>
+                <span class="xrd-rl">스캔 방식 *</span>
                 <div class="xrd-chips" id="xrdScanChips">
-                  <button type="button" class="xrd-chip" data-scan="θ/2θ">θ/2θ</button>
-                  <button type="button" class="xrd-chip" data-scan="2θ/ω">2θ/ω</button>
-                  <button type="button" class="xrd-chip" data-scan="2θ">2θ</button>
-                  <button type="button" class="xrd-chip" data-scan="ω">ω</button>
-                  <button type="button" class="xrd-chip" data-scan="χ">χ</button>
-                  <button type="button" class="xrd-chip" data-scan="φ">φ</button>
+                  <button type="button" class="xrd-chip" data-scan="θ/2θ" aria-label="스캔 방식 θ/2θ">θ/2θ</button>
+                  <button type="button" class="xrd-chip" data-scan="2θ/ω" aria-label="스캔 방식 2θ/ω">2θ/ω</button>
+                  <button type="button" class="xrd-chip" data-scan="2θ" aria-label="스캔 방식 2θ">2θ</button>
+                  <button type="button" class="xrd-chip" data-scan="ω" aria-label="스캔 방식 오메가">ω</button>
+                  <button type="button" class="xrd-chip" data-scan="χ" aria-label="스캔 방식 카이">χ</button>
+                  <button type="button" class="xrd-chip" data-scan="φ" aria-label="스캔 방식 파이">φ</button>
                 </div>
               </div>
-              <input name="scan_other" id="xrdScanOther" maxlength="60" placeholder="etc. (e.g. XRR, GIXRD, RSM)" style="margin-top:8px;">
-              <p class="xrd-hint" style="margin-top:8px;">* Please read the <button type="button" class="text-btn" id="xrdOpenNotice" style="color:#2457d6;font-weight:700;padding:0;text-decoration:underline;background:none;border:0;cursor:pointer;">Notice</button> at the top of this page.</p>
+              <input name="scan_other" id="xrdScanOther" aria-label="기타 스캔 방식 입력" maxlength="60" placeholder="기타 스캔 (예: XRR, GIXRD, RSM)" style="margin-top:8px;">
+              <p class="xrd-hint" style="margin-top:8px;">* 상단의 <button type="button" class="text-btn" id="xrdOpenNotice" style="color:#2457d6;font-weight:700;padding:0;text-decoration:underline;background:none;border:0;cursor:pointer;">사용 주의사항</button>을 꼭 확인해주세요.</p>
             </div>
 
             <!-- 5. Sample -->
             <div class="xrd-sec xrd-fin">
-              <h2>Sample</h2>
+              <h2>5. 시료 정보</h2>
               <div class="xrd-grid xrd-c2">
-                <label class="xrd-full">Sample information
-                  <input name="sample_name" maxlength="200" placeholder="e.g. MoS2 Thin film">
+                <label class="xrd-full">시료명 및 정보
+                  <input name="sample_name" maxlength="200" placeholder="예: MoS2 박막 시료">
                 </label>
-                <label>Number of sample
+                <label>시료 수량
                   <select name="sample_count" required>
                     <option value="1" selected>1</option>
                     <option value="2">2</option>
@@ -1726,15 +1746,15 @@
                     <option value="7">7</option>
                     <option value="8">8</option>
                     <option value="9">9</option>
-                    <option value="10">10 or more</option>
+                    <option value="10">10개 이상</option>
                   </select>
                 </label>
               </div>
               <details class="xrd-more" id="xrdMoreBox">
-                <summary>Add description (optional)</summary>
+                <summary>상세 측정 정보 추가 (선택)</summary>
                 <div style="margin-top:10px;">
-                  <label>Measurement inform.
-                    <input name="meas_info" maxlength="200" placeholder="e.g. φ-scan, in-plane measurement">
+                  <label>측정 세부 내용
+                    <input name="meas_info" maxlength="200" placeholder="예: φ-scan, in-plane 측정">
                   </label>
                 </div>
               </details>
@@ -1742,13 +1762,13 @@
 
             <!-- 6. Memo / Issue -->
             <div class="xrd-sec xrd-fin">
-              <h2>Memo / Issue</h2>
-              <textarea name="memo" rows="2" maxlength="500" placeholder="Anything unusual? (optional)"></textarea>
+              <h2>6. 메모 / 특이사항</h2>
+              <textarea name="memo" rows="2" maxlength="500" placeholder="특이사항이나 이상 증상이 있다면 기록하세요 (선택)"></textarea>
             </div>
 
             <div class="xrd-actions">
               <button class="btn primary" id="xrdSaveBtn" type="submit" style="background:#2457d6;border-color:#2457d6;font-weight:700;white-space:nowrap;word-break:keep-all;">⚡ 측정 세션 시작</button>
-              <button class="btn hidden" id="xrdCancelEditBtn" type="button">Cancel edit</button>
+              <button class="btn hidden" id="xrdCancelEditBtn" type="button">수정 취소</button>
             </div>
           </form>
         </section>
@@ -1786,8 +1806,8 @@
                 <div class="toolbar" style="margin-top:12px;margin-bottom:12px;">
                   <div class="search-input-box" style="flex:1;">
                     <span class="search-input-icon">🔍</span>
-                    <input id="xrdSearch" placeholder="Search sample, user, adviser, affiliation, scan type...">
-                    <button id="btnClearXrdSearch" class="btn-clear-search hidden" type="button">✕</button>
+                    <input id="xrdSearch" aria-label="이전 로그북 검색" placeholder="시료명, 사용자, 지도교수, 소속, 스캔 방식 검색...">
+                    <button id="btnClearXrdSearch" class="btn-clear-search hidden" type="button" aria-label="로그북 검색어 지우기">✕</button>
                   </div>
                 </div>
                 <div class="table-wrap" id="xrdRows" aria-live="polite"></div>
@@ -1948,7 +1968,7 @@
           </div>
           <div class="help-card-body">
             <ul class="help-card-list">
-              <li><b>연구장비 개별 독립 테이블</b>: HR-XRD, Cs-TEM, AFM, Raman, FT-IR, E-beam, ALD, Co-sputter, UHV-sputter, Wire Bonder, XPS의 고유 장비 파라미터 맞춤 기록</li>
+              <li><b>연구장비 포털 (총 37대 통합 운용)</b>: HR-XRD, Cs-TEM, AFM, Raman, FT-IR, E-beam, ALD, Co-sputter, UHV-sputter, Wire Bonder, XPS 등 핵심 분석·증착 장비 37종의 고유 물리 파라미터 맞춤 기록 및 SESS AQT 예약 실시간 연계</li>
               <li><b>월간 가동 캘린더</b>: 이전달/다음달 이동 및 날짜 배지 클릭 시 해당 일자의 사용자명, 시료명, 측정 시간 상세 조회</li>
               <li><b>실시간 가동 피드</b>: 최근 사용 로그를 최신순으로 탐색하고, 돋보기(🔍)로 연구원 성명이나 시료 검색 가능</li>
             </ul>
@@ -2018,7 +2038,7 @@
         <div class="faq-accordion-list" id="faqAccordionList">
 
           <div class="faq-accordion-item">
-            <button type="button" class="faq-accordion-question">
+            <button type="button" class="faq-accordion-question" aria-expanded="false">
               <span class="faq-q-badge">Q1</span>
               <span class="faq-q-text">HR-XRD, Wire Bonder, XPS 등 연구장비를 사용하려면 어떻게 시작하고 기록하나요?</span>
               <span class="faq-accordion-chevron">▼</span>
@@ -2030,7 +2050,7 @@
           </div>
 
           <div class="faq-accordion-item">
-            <button type="button" class="faq-accordion-question">
+            <button type="button" class="faq-accordion-question" aria-expanded="false">
               <span class="faq-q-badge">Q2</span>
               <span class="faq-q-text">측정 내용이나 파라미터를 잘못 입력했을 때 수정이나 삭제는 어떻게 하나요?</span>
               <span class="faq-accordion-chevron">▼</span>
@@ -2042,7 +2062,7 @@
           </div>
 
           <div class="faq-accordion-item">
-            <button type="button" class="faq-accordion-question">
+            <button type="button" class="faq-accordion-question" aria-expanded="false">
               <span class="faq-q-badge">Q3</span>
               <span class="faq-q-text">특별관리물질(황산, 벤젠, DMF 등) 사용 후 취급일지 작성 및 잔여량은 어떻게 관리되나요?</span>
               <span class="faq-accordion-chevron">▼</span>
@@ -2054,7 +2074,7 @@
           </div>
 
           <div class="faq-accordion-item">
-            <button type="button" class="faq-accordion-question">
+            <button type="button" class="faq-accordion-question" aria-expanded="false">
               <span class="faq-q-badge">Q4</span>
               <span class="faq-q-text">이전 사용자가 시약을 언제 얼마나 썼고, 현재 재고가 얼마나 남았는지 어떻게 확인하나요?</span>
               <span class="faq-accordion-chevron">▼</span>
@@ -2066,7 +2086,7 @@
           </div>
 
           <div class="faq-accordion-item">
-            <button type="button" class="faq-accordion-question">
+            <button type="button" class="faq-accordion-question" aria-expanded="false">
               <span class="faq-q-badge">Q5</span>
               <span class="faq-q-text">법정 특별관리물질 고지문(A4)과 취급일지 공식 엑셀은 어떻게 추출하나요? (관리자 전용)</span>
               <span class="faq-accordion-chevron">▼</span>
@@ -2079,7 +2099,7 @@
           </div>
 
           <div class="faq-accordion-item">
-            <button type="button" class="faq-accordion-question">
+            <button type="button" class="faq-accordion-question" aria-expanded="false">
               <span class="faq-q-badge">Q6</span>
               <span class="faq-q-text">연구실 공용 비품(토크렌치, 광학 마운트, 디지털 캘리퍼스 등) 대여 신청 및 반납 절차는?</span>
               <span class="faq-accordion-chevron">▼</span>
@@ -2091,7 +2111,7 @@
           </div>
 
           <div class="faq-accordion-item">
-            <button type="button" class="faq-accordion-question">
+            <button type="button" class="faq-accordion-question" aria-expanded="false">
               <span class="faq-q-badge">Q7</span>
               <span class="faq-q-text">장비 본체나 시약장에 부착된 QR 코드는 어떻게 활용하나요?</span>
               <span class="faq-accordion-chevron">▼</span>
@@ -2103,7 +2123,7 @@
           </div>
 
           <div class="faq-accordion-item">
-            <button type="button" class="faq-accordion-question">
+            <button type="button" class="faq-accordion-question" aria-expanded="false">
               <span class="faq-q-badge">Q8</span>
               <span class="faq-q-text">비로그인 상태와 관리자 로그인 상태는 어떤 기능 권한 차이가 있나요?</span>
               <span class="faq-accordion-chevron">▼</span>
@@ -2177,7 +2197,7 @@
         <h2 id="testDriveModalTitle" style="margin:0;">📝 장비 사용 기록 작성</h2>
         <div style="display:flex;align-items:center;gap:8px;">
           <button type="button" class="btn btn-sm admin-only" id="btnTestDriveModalQr" title="장비 본체 부착용 QR 라벨 (관리자 전용)" style="font-weight:700;border:1.5px solid #2563eb;color:#2563eb;padding:3px 10px;font-size:12px;background:#ffffff;border-radius:6px;cursor:pointer;">📱 QR</button>
-          <button class="icon-btn" id="closeTestDriveModal" aria-label="닫기"><span aria-hidden="true">×</span></button>
+          <button type="button" class="icon-btn" id="closeTestDriveModal" aria-label="닫기"><span aria-hidden="true">×</span></button>
         </div>
       </div>
       <form id="testDriveForm">
@@ -2418,7 +2438,7 @@
   <section class="modal" role="dialog" aria-modal="true" style="max-width:420px;width:min(420px,94vw);border-radius:16px;overflow:hidden;background:var(--bg-card,#ffffff);">
     <div class="modal-head" style="padding:14px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
       <h3 style="margin:0;font-size:16px;font-weight:800;">⚙️ 설정 및 가이드</h3>
-      <button type="button" id="btnCloseMobileSettings" class="icon-btn">✕</button>
+      <button type="button" id="btnCloseMobileSettings" class="icon-btn" aria-label="설정 모달 닫기"><span aria-hidden="true">✕</span></button>
     </div>
     <div style="padding:16px;display:flex;flex-direction:column;gap:12px;">
       <div id="mobSetUserBox" style="padding:12px;border-radius:10px;background:var(--bg-subtle,#f8fafc);border:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px;">
@@ -2480,6 +2500,6 @@
 </nav>
 
 <script src="consumables_catalog.js?v=20261111_1350_mobile_ui"></script>
-<script src="app.js?v=20261209_1720"></script>
+<script src="app.js?v=20261210_step3"></script>
 </body>
 </html>
