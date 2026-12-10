@@ -24,7 +24,13 @@
       ]
     },
     {
-      "source": "/(app.js|index.html)",
+      "source": "/(app.js|style.css|index.html)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
+      ]
+    },
+    {
+      "source": "/(js|styles)/(.*)",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
       ]
