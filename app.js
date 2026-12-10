@@ -1929,7 +1929,7 @@ function isMyLoan(l){
 // 2DQH JPG 로고의 외곽 흰색 배경을 캔버스에서 투명 알파 채널로 변환하여 다크모드/라이트모드 이질감 완전 제거
 function initTransparentLogo(){
   try {
-    const logos = document.querySelectorAll('.brand-img-logo');
+    const logos = Array.from(document.querySelectorAll('img.brand-img-logo'));
     if(!logos.length) return;
     const img = new Image();
     img.src = 'logo_2dqh.jpg';

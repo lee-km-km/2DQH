@@ -127,6 +127,19 @@ button { cursor: pointer; }
   object-fit: contain;
   display: block;
 }
+.brand-svg-logo {
+  overflow: visible;
+  flex-shrink: 0;
+}
+.brand-svg-red { fill: var(--brand-logo-red, #be2e1f); }
+.brand-svg-gray { fill: var(--brand-logo-gray, #858585); }
+.brand-svg-text {
+  fill: var(--brand-logo-ink, #1e293b);
+  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+  font-size: 15.2px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
 .brand-sep {
   display: inline-block;
   width: 1px;
@@ -4772,11 +4785,21 @@ tr.row-overdue:hover {
   }
 }
 
-/* Dark Mode: 2DQH 로고 검은 타이포 가독성 확보 (밝은 캡슐 배경) */
-[data-theme="dark"] .brand-img-logo {
+/* Dark Mode: 2DQH 벡터 로고 컬러 적응 (불투명 흰색 캡슐 배경 제거) */
+[data-theme="dark"] {
+  --brand-logo-red: #f87171;
+  --brand-logo-gray: #94a3b8;
+  --brand-logo-ink: #f1f5f9;
+}
+[data-theme="dark"] .brand-img-logo:not(.brand-svg-logo) {
   background: rgba(255, 255, 255, 0.94) !important;
   padding: 3px 8px;
   border-radius: 6px;
+}
+[data-theme="dark"] .brand-svg-logo {
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
 }
 
 /* Dark Mode: Tables, Wrappers & Empty States (하얀 구분선 & 하얀 배경 완전 제거) */
