@@ -99,6 +99,7 @@
     ['입고', 'In Stock'],
     ['검색', 'Search'],
     ['초기화', 'Reset'],
+    // --- 추가 2 (DB 공지, TestDrive, Chemicals 분해 문구) ---
     ['시스템 안내', 'System'],
     ['도움말 & 이용 가이드', 'Help & User Guide'],
     ['도움말 & 가이드', 'Help & User Guide'],
@@ -432,21 +433,536 @@
     ['특별관리물질', 'Controlled Substance'],
     ['일반 시약', 'General Reagents'],
     ['전체 시약', 'All Chemicals'],
+    ['특별관리', 'Controlled'],
+    ['일반시약', 'General'],
     ['대여 내역이 없습니다.', 'No active loans found.'],
-    ['모든 상태', 'All Statuses']
+    ['모든 상태', 'All Statuses'],
+    // --- HR-XRD 공지 · SOP · 폼 · 퀵종료 (분리 텍스트 노드 포함) ---
+    ['⚠️ HR-XRD 사용 주의사항 (Notice & SOP)', '⚠️ HR-XRD Notice & SOP'],
+    ['[관리자 공지]', '[Admin Notice]'],
+    ['현재 장비 점검 또는 이상 이슈 발생 시 사용이 원활하지 않을 수 있습니다.', 'Equipment may currently be undergoing maintenance or troubleshooting.'],
+    ['(XRD실/담당자)으로 먼저 확인 후 이용 바랍니다.', '(XRD Lab Manager) before beginning use.'],
+    ['사용 종료 후: X-선 출력을 최저(', 'After use: set X-ray power to minimum ('],
+    ['전원 차단 금지', 'do NOT power off main unit'],
+    [')로 설정하고 각 축을 초기 위치(θ/2θ = ZERO 등)로 복귀시키세요.', ') and return all axes to initial positions (e.g. θ/2θ = ZERO).'],
+    ['사용 종료 후 X-선 출력을 최저(20 kV / 10 mA)로 복귀하고 전원 차단 금지. 칠러 온도 20~24°C 확인 필수.', 'After use, return X-ray power to minimum (20 kV / 10 mA); do NOT turn off power. Verify chiller temp (20–24°C).'],
+    ['⚡ 측정 세션 시작', '⚡ Start Session'],
+    ['📝 완료 일지 직접 작성', '📝 Write Full Log'],
+    ['측정 세션 시작', 'Start Session'],
+    ['완료 일지 작성 →', 'Write Full Log →'],
+    ['완료 일지 직접 입력', 'Direct Full Logbook Entry'],
+    ['← 시작 모드로 복귀', '← Back to Start Mode'],
+    ['📝 로그북 등록', '📝 Submit Logbook'],
+    ['✅ 측정 종료 및 일지 저장', '✅ End Session & Save Log'],
+    ['💾 수정 사항 저장', '💾 Save Changes'],
+    ['Duration (가동 시간):', 'Duration:'],
+    ['자동 연동', 'Auto-linked'],
+    ['* 상단의', '* Please review the'],
+    ['을 꼭 확인해주세요.', 'above before use.'],
+    ['예: 255236', 'e.g. 255236'],
+    ['예: MoS2 박막 시료', 'e.g. MoS2 thin film sample'],
+    ['예: φ-scan, in-plane 측정', 'e.g. φ-scan, in-plane measurement'],
+    ['특이사항이나 이상 증상이 있다면 기록하세요 (선택)', 'Note any issues or anomalies (optional)'],
+    ['▶ 사용 시작이 로그북에 기록되었습니다.', '▶ Session start recorded in logbook.'],
+    ['직전 세팅·점검 자동 적용됨', 'Previous settings & SOP checks auto-applied'],
+    ['· Optics(PB/BB)와 스캔 방식만 바꿔 저장하세요', '· Adjust only Optics (PB/BB) or Scan Axis and save'],
+    ['· 바뀐 모드/옵션만 탭해서 바로 저장하세요', '· Tap only changed modes/options and save'],
+    ['↺ 기본값 초기화', '↺ Reset Preset'],
+    ['💡 이전 설정 자동 불러옴', '💡 Previous Settings Auto-Loaded'],
+    ['· 고정 수치와 SOP 점검은 자동 유지됩니다.', '· Fixed readings & SOP checks are auto-kept.'],
+    ['자주 바뀌는 항목만 1탭으로 고르고 종료', 'Tap only changed items and finish'],
+    ['첫 기록 시 입력한 기본 설정·점검값은', 'Baseline readings & checks entered on your 1st run are'],
+    ['되어, 다음부터는 자주 바꾸는 항목만 1탭으로 수정해 종료할 수 있습니다.', 'so next time you only tap what changed and finish.'],
+    ['자동 저장', 'Auto-Saved'],
+    ['1탭 전환', '1-Tap Switch'],
+    ['1탭 선택', '1-Tap Select'],
+    ['1탭 선택 · 직접 추가', '1-Tap Select · Add New'],
+    ['자주 변경', 'Frequently Changed'],
+    ['수량 (개) *', 'Qty (pcs) *'],
+    ['횟수 (회) *', 'Runs *'],
+    ['📐 Scan Axis (스캔 축 · 복수 선택)', '📐 Scan Axis (Multi-select)'],
+    ['기타 스캔 축 직접 입력 (예: XRR, GIXRD, RSM)', 'Custom scan axis (e.g. XRR, GIXRD, RSM)'],
+    ['⚙️ 고정 수치 · SOP 점검 · 메모 ▾', '⚙️ Fixed Readings · SOP · Memo ▾'],
+    ['⚙️ 고정 수치 · SOP 점검 수정 ▾', '⚙️ Edit Fixed Readings & SOP Checks ▾'],
+    ['메모 / 특이사항 입력 ▾', 'Memo / Notes ▾'],
+    ['Chiller 22→22°C · Vac 90→180mV · SOP 자동완료', 'Chiller & Vac saved · SOP Auto-Checked'],
+    ['✅ 반복 SOP 점검 (자동 유지)', '✅ Routine SOP Checks (Auto-Kept)'],
+    ['✅ SOP 안전 점검 (자동 유지 · 필요 시 해제)', '✅ SOP Safety Checklist (Auto-Kept · Uncheck if Needed)'],
+    ['사용 중 최대 출력 설정 (45 kV / 200 mA)', 'Set Max Power While Using (45 kV / 200 mA)'],
+    ['사용 후 초기 각도(ZERO) 복귀 확인', 'Verify Axes Returned to ZERO After Use'],
+    ['사용 후 최저 출력(20 kV / 10 mA) 복귀 (시간외 필수)', 'Return to Low Power (20 kV / 10 mA) After Use (After-Hours Req.)'],
+    ['사용 후 최저 출력(20 kV / 10 mA) 복귀 (해당 시)', 'Return to Low Power (20 kV / 10 mA) After Use (If Applicable)'],
+    ['특이사항이 없으면 비워두세요', 'Leave blank if no issues'],
+    ['✓ 선택값 그대로 저장 후 종료', '✓ Save Current Selection & Finish'],
+    ['✓ 기본 설정 저장 후 사용 종료', '✓ Save Defaults & End Session'],
+    ['⚙️ 양식 수정', '⚙️ Customize'],
+    ['⚙️ 양식 맞춤 설정', '⚙️ Customize Form'],
+    ['+ 모드 추가', '+ Add Mode'],
+    ['새 모드 이름 입력 (예: Anneal 300C)', 'New mode name (e.g. Anneal 300C)'],
+    ['새 모드 입력 (예: Anneal 300C)', 'New mode name (e.g. Anneal 300C)'],
+    ['새 모드 입력 후 추가 (예: 532nm Map, Annealing)', 'Enter new mode (e.g. 532nm Map, Annealing)'],
+    ['예: MoS2/hBN, SiO2 wafer (선택)', 'e.g. MoS2/hBN, SiO2 wafer (optional)'],
+    ['e.g. WS2 monolayer on SiO2 (선택)', 'e.g. WS2 monolayer on SiO2 (optional)'],
+    ['측정 상태 및 특이사항 입력', 'Measurement conditions or notes'],
+    ['비고 / 특이사항 (Memo)', 'Notes / Issues (Memo)'],
+    ['최근 시료:', 'Recent:'],
+    ['최근:', 'Recent:'],
+    // --- 워크스페이스 · 커스터마이저 · 상세모달 UI ---
+    ['디지털 로그북 가동 중', 'Digital Logbook Active'],
+    ['정상 운영 중', 'Operational'],
+    ['점검(비활용)', 'Under Inspection'],
+    ['전담 오퍼레이터 의뢰', 'Dedicated Operator Required'],
+    ['전담/승인 사용자 전용', 'Approved Users Only'],
+    ['공동지원 / LHe 확인', 'Joint Support / Check LHe'],
+    ['점검 중 (사용제한)', 'Maintenance (Restricted)'],
+    ['로그북 연동 준비 중 (SESS 규격 대기)', 'Logbook Ready (Pending SESS Spec)'],
+    ['⏱️ 누적 가동 시간', '⏱️ Total Runtime'],
+    ['📋 작성 완료 일지', '📋 Completed Logs'],
+    ['⚡ 현재 상태', '⚡ Current Status'],
+    ['🗓️ 미작성 예약/확인', '🗓️ Unlogged Bookings'],
+    ['🧩 입력 방식:', '🧩 Input Mode:'],
+    ['📊 측정 수치:', '📊 Readings:'],
+    ['⚙️ 공정 옵션:', '⚙️ Process Options:'],
+    ['✅ 안전 SOP:', '✅ Safety SOP:'],
+    ['기본 추천 양식', 'Default Template'],
+    ['내 맞춤 양식 적용중', 'Personal Custom Template Active'],
+    ['연구실 공통 맞춤 양식', 'Lab Shared Template Active'],
+    ['내 맞춤 양식', 'Personal Custom Template'],
+    ['연구실 공통 양식(DB)', 'Lab Shared Template (DB)'],
+    ['추천 기본 양식', 'Default Recommended Template'],
+    ['입니다. 연구실 실정에 맞게 자유롭게 고쳐 쓰세요.', '— customize fields & units below for your lab.'],
+    ['시료 수량 / 횟수 방식', 'Count Mode & Sample Label'],
+    ['1. 수량 / 횟수 · 시료명 방식', '1. Count Mode & Sample Label'],
+    ['🧪 시료 개수 (개)', '🧪 Sample Count (pcs)'],
+    ['🔁 작업/측정 횟수 (회)', '🔁 Run / Cycle Count'],
+    ['🚫 수량/횟수 입력 없음', '🚫 No Count Field'],
+    ['매번 수량/횟수 1로 초기화 (권장)', 'Reset count to 1 each run (Recommended)'],
+    ['시료/작업명 필수 입력', 'Require Sample/Task Name'],
+    ['2. 자주 바꾸는 모드·스캔 버튼 (1탭 칩)', '2. Frequent Mode / Scan Buttons (1-Tap Chips)'],
+    ['3. 추가 1탭 옵션 그룹 (예: 렌즈 배율, 파장, 가스)', '3. Extra 1-Tap Option Groups (e.g. Lens, Wavelength, Gas)'],
+    ['+ 그룹 추가', '+ Add Group'],
+    ['4. 반복·고정 수치 항목 (안 쓰면 삭제 가능)', '4. Baseline / Fixed Readings (Optional)'],
+    ['+ 수치 추가', '+ Add Reading'],
+    ['5. 반복 SOP 점검 체크리스트', '5. Routine SOP Safety Checklist'],
+    ['+ 점검 추가', '+ Add Check'],
+    ['↺ 추천 기본값 복원', '↺ Reset to Default'],
+    ['💾 내 화면에만 적용', '💾 Apply to My View'],
+    ['💾 내 계정에 맞춤 저장', '💾 Save to My Account'],
+    ['🌐 전체 연구원 공통 저장 (DB)', '🌐 Save Globally for Lab (DB)'],
+    ['입력칸 이름 (예: 시료명, 공정 타겟)', 'Field label (e.g. Sample Name, Target)'],
+    ['옵션명 (예: 대물렌즈)', 'Option group (e.g. Objective)'],
+    ['선택지 (쉼표 구분: 10×, 50×, 100×)', 'Choices (comma-separated: 10×, 50×, 100×)'],
+    ['항목명 (예: 온도)', 'Reading name (e.g. Temp)'],
+    ['단위 (°C)', 'Unit (°C)'],
+    ['기본값', 'Default'],
+    ['점검 문구 (예: 사용 후 셔터 차단)', 'Check item (e.g. Close shutter after use)'],
+    ['📝 상세 로그북 직접 작성', '📝 Write Detailed Logbook'],
+    ['📝 의뢰/사용 메모 작성', '📝 Write Request / Memo'],
+    ['🔄 새로고침', '🔄 Refresh'],
+    ['저장 테이블:', 'Table:'],
+    ['일시 / 구분', 'Date / Type'],
+    ['사용자 / 지도교수', 'User / Advisor'],
+    ['시료 / 공정목적', 'Sample / Purpose'],
+    ['기본 세션 정보', 'Basic Session Info'],
+    ['측정 날짜', 'Date'],
+    ['가동 시간(분)', 'Duration (min)'],
+    ['소속 연구실', 'Affiliation'],
+    ['지도교수', 'Advisor'],
+    ['샘플 및 공정 정보', 'Sample & Process Info'],
+    ['시료명 / 설명', 'Sample / Description'],
+    ['시료명 / 공정 내용', 'Sample / Process Note'],
+    ['샘플 수량', 'Sample Qty'],
+    ['작업/측정 횟수', 'Run / Cycle Count'],
+    ['🔬 측정 / 스캔 모드', '🔬 Measurement / Scan Mode'],
+    ['이 장비의', 'Customize'],
+    ['수량/횟수 단위 · 모드 버튼 · 고정 수치/SOP', 'Count Unit, Mode Buttons & Fixed SOP'],
+    ['를 연구실에 맞게 직접 편집할 수 있습니다.', 'directly to match your lab workflow.'],
+    ['아직', 'No records logged in'],
+    ['에 등록된 사용 기록이 없습니다.', 'yet.'],
+    ['[▶ 사용 시작]', '[▶ Start Use]'],
+    ['[📝 상세 로그북 직접 작성]', '[📝 Write Detailed Logbook]'],
+    ['으로 첫 기록을 남겨보세요.', 'above to record the first session.'],
+    // --- 37개 장비 DB 공지 · 위치 · 담당자 · 스펙 · 카탈로그 ---
+    ['연구장비 목록', 'Equipment Catalog'],
+    ['Tier 1 · 예약', 'Tier 1 · Booking'],
+    ['Tier 1 · 로그북', 'Tier 1 · Logbook'],
+    ['Tier 2 · 간이로그북', 'Tier 2 · Quick Log'],
+    ['Tier 3 · 의뢰/안내', 'Tier 3 · Operator'],
+    ['구조분석', 'Structural'],
+    ['광학·표면', 'Optical & Surface'],
+    ['광학·분광', 'Optical & Spec'],
+    ['박막·증착', 'Deposition & Fab'],
+    ['소자공정·패키징', 'Device & Packaging'],
+    ['표면·전자구조', 'Surface & XPS'],
+    ['표면·형상', 'Surface & SPM'],
+    ['물성·전기', 'Electrical & Cryo'],
+    ['HR-XRD (고분해능 X선 회절분석기)', 'HR-XRD (High-Resolution X-Ray Diffractometer)'],
+    ['Cs-TEM (수차보정 투과전자현미경)', 'Cs-TEM (Aberration-Corrected TEM)'],
+    ['TEM 2 (200 kV 투과전자현미경)', 'TEM 2 (200 kV Transmission Electron Microscope)'],
+    ['P-XRD (분말 X선 회절분석기)', 'P-XRD (Powder X-Ray Diffractometer)'],
+    ['AFM (원자간력현미경)', 'AFM (Atomic Force Microscope)'],
+    ['OM (Zeiss 고정밀 광학현미경)', 'OM (Zeiss High-Precision Optical Microscope)'],
+    ['UV-Vis (자외선-가시광선 분광광도계)', 'UV-Vis (UV-Visible Spectrophotometer)'],
+    ['FT-IR (적외선 분광기)', 'FT-IR (Fourier-Transform Infrared Spectrometer)'],
+    ['Vacuum FT-IR (진공 적외선 분광기)', 'Vacuum FT-IR Spectrometer'],
+    ['RAMAN (라만 분광기)', 'RAMAN (Micro-Raman Spectrometer)'],
+    ['Laser Raman (마이크로 라만 분광기)', 'Laser Raman (Micro-Raman Spectrometer)'],
+    ['Witec Raman (공초점 라만 현미경)', 'Witec Raman (Confocal Raman Microscope)'],
+    ['Ultra low Raman (초저주파 라만 분광기)', 'Ultra-Low Frequency Raman Spectrometer'],
+    ['Portable laser (포터블 광학 레이저 셋업)', 'Portable Optical Laser Setup'],
+    ['EL (전기발광 측정 시스템)', 'EL (Electroluminescence System)'],
+    ['TRPL 2 (시간분해 광발광 분광기)', 'TRPL 2 (Time-Resolved PL Spectrometer)'],
+    ['Femto 2 (펨토초 초고속 레이저 시스템)', 'Femto 2 (Femtosecond Ultrafast Laser System)'],
+    ['TAS 2 (과도흡수 분광기)', 'TAS 2 (Transient Absorption Spectrometer)'],
+    ['THz 1 (테라헤르츠 시간영역 분광기)', 'THz 1 (THz Time-Domain Spectrometer)'],
+    ['THz 2 (테라헤르츠 분광/이미징 시스템)', 'THz 2 (THz Spectroscopy & Imaging System)'],
+    ['XPS (X선 광전자 분광기)', 'XPS (X-Ray Photoelectron Spectrometer)'],
+    ['Alpha-step (단차 측정기 / 프로파일러)', 'Alpha-Step (Stylus Surface Profiler)'],
+    ['Park AFM (고분해능 원자간력현미경)', 'Park AFM (High-Resolution AFM)'],
+    ['Seiko AFM (다기능 주사탐침현미경)', 'Seiko AFM (Multi-Mode SPM)'],
+    ['STM (STheM 나노열·주사터널링현미경)', 'STM (SThM Scanning Thermal / Tunneling Microscope)'],
+    ['STM (LT-STM 극저온 주사터널링현미경)', 'STM (LT-STM Low-Temperature STM)'],
+    ['STM (VT-STM 가변온도 주사터널링현미경)', 'STM (VT-STM Variable-Temperature STM)'],
+    ['Wire Bonder (초음파 와이어본더 / 나노와이어본더)', 'Wire Bonder (Ultrasonic Wedge / Ball Bonder)'],
+    ['E-beam Evaporator (전자빔 진공 증착기)', 'E-beam Evaporator (Electron-Beam Vacuum Evaporator)'],
+    ['E-beam Sputter (전자빔 스퍼터/증착기)', 'E-beam Evaporator / Sputter System'],
+    ['Thermal ALD (원자층 박막 증착기)', 'Thermal ALD (Atomic Layer Deposition)'],
+    ['ALD (원자층 증착기)', 'ALD (Atomic Layer Deposition)'],
+    ['Multi-Cathode Sputter (다원 동시 스퍼터링 시스템)', 'Multi-Cathode Co-Sputtering System'],
+    ['Co-sputter (동시 스퍼터링 시스템)', 'Co-Sputtering System'],
+    ['UHV Sputter (초고진공 마그네트론 스퍼터)', 'UHV Sputter (Ultra-High Vacuum Magnetron Sputterer)'],
+    ['UHV Sputter (초고진공 스퍼터링 시스템)', 'UHV Magnetron Sputtering System'],
+    ['PLD (펄스 레이저 증착기)', 'PLD (Pulsed Laser Deposition)'],
+    ['Organic thermal evaporator (유기/금속 열증착기)', 'Organic / Metal Thermal Evaporator'],
+    ['6-probe (다중탐침 전기측정 스테이션)', '6-Probe Electrical Measurement Station'],
+    ['Hall measurement (홀 효과 전하수송 측정기)', 'Hall Effect Transport Measurement System'],
+    ['Probe station (반도체 프로브 스테이션)', 'Semiconductor Probe Station'],
+    ['PPMS-9T (물성측정시스템 9 Tesla)', 'PPMS-9T (9T Physical Property Measurement System)'],
+    ['PPMS-14T (초고자기장 물성측정시스템 14 Tesla)', 'PPMS-14T (14T Physical Property Measurement System)'],
+    // --- 위치 · 담당자 · 연락처 ---
+    ['N센터 C동 지하 86013호 (XRD실)', 'N-Center C-Bldg B1 Rm 86013 (XRD Lab)'],
+    ['N센터 C동 지하 86012호 (무진동 전현실)', 'N-Center C-Bldg B1 Rm 86012 (TEM Lab)'],
+    ['N센터 C동 86275호 (SPM 표면분석실)', 'N-Center C-Bldg Rm 86275 (SPM Lab)'],
+    ['N센터 C동 86275호 (라만 분광분석실)', 'N-Center C-Bldg Rm 86275 (Raman Lab)'],
+    ['N센터 C동 86275호 (적외선 분광분석실)', 'N-Center C-Bldg Rm 86275 (FT-IR Lab)'],
+    ['N센터 C동 86275호 (표면분석실 / AQT 첨단기기센터)', 'N-Center C-Bldg Rm 86275 (XPS Lab / AQT)'],
+    ['N센터 C동 86275호 (표면분석실)', 'N-Center C-Bldg Rm 86275 (Surface Lab)'],
+    ['제1종합연구관 지하 81105호 (양자팹 클린룸)', 'Research Complex 1 B1 Rm 81105 (Quantum Fab Cleanroom)'],
+    ['제1종합연구관 지하 81105호 (양자팹 클린룸 패키징실)', 'Research Complex 1 B1 Rm 81105 (Fab Packaging Room)'],
+    ['제1종합연구관 지하 81105호 (양자팹 패키징실)', 'Research Complex 1 B1 Rm 81105 (Fab Packaging Room)'],
+    ['제1종합연구관 클린룸', 'Research Complex 1 Cleanroom'],
+    ['N센터 AQT 구조분석실', 'N-Center AQT Structural Analysis Lab'],
+    ['N센터 AQT 전자현미경실', 'N-Center AQT Electron Microscopy Lab'],
+    ['N센터 C동 광학실', 'N-Center C-Bldg Optics Lab'],
+    ['N센터 C동 분광실', 'N-Center C-Bldg Spectroscopy Lab'],
+    ['N센터 AQT 라만실', 'N-Center AQT Raman Lab'],
+    ['N센터 AQT 초저주파 라만실', 'N-Center AQT Ultra-Low Raman Lab'],
+    ['N센터 광학측정실', 'N-Center Optical Measurement Lab'],
+    ['N센터 초고속분광실', 'N-Center Ultrafast Spectroscopy Lab'],
+    ['N센터 테라헤르츠 분광실', 'N-Center THz Spectroscopy Lab'],
+    ['N센터 표면형상실', 'N-Center Surface Profilometry Lab'],
+    ['N센터 SPM실', 'N-Center SPM Lab'],
+    ['N센터 극초고진공 STM실', 'N-Center UHV STM Lab'],
+    ['N센터 극저온 STM실', 'N-Center LT-STM Lab'],
+    ['N센터 물성·전기측정실', 'N-Center Electrical & Transport Lab'],
+    ['N센터 저온물성실', 'N-Center Cryogenic Property Lab'],
+    ['성균관대 양자기술첨단기기센터 (AQT)', 'SKKU Quantum Tech Center (AQT)'],
+    ['이강민 연구원 / 신현석 교수님', 'Kangmin Lee / Prof. Hyunseok Shin'],
+    ['031-299-6576 (XRD실)', '031-299-6576 (XRD Lab)'],
+    ['031-299-6512 (AQT 행정실)', '031-299-6512 (AQT Office)'],
+    ['031-299-6512 (AQT 행정실/분석지원)', '031-299-6512 (AQT Support)'],
+    ['031-299-6512 (AQT 행정실/표면분석지원)', '031-299-6512 (AQT Surface Support)'],
+    ['031-299-6512 (AQT 클린룸지원)', '031-299-6512 (AQT Cleanroom Support)'],
+    ['AQT 전담 오퍼레이터', 'AQT Dedicated Operator'],
+    ['AQT 구조분석 담당자', 'AQT Structural Lab Staff'],
+    ['AQT TEM 담당자', 'AQT TEM Lab Staff'],
+    ['2DQH / AQT 광학 담당자', '2DQH / AQT Optics Staff'],
+    ['AQT 광학 담당자', 'AQT Optics Staff'],
+    ['AQT 표면분석 담당자', 'AQT Surface Analysis Staff'],
+    ['AQT STM 전담 담당자', 'AQT STM Staff'],
+    ['AQT 박막증착 담당자', 'AQT Thin-Film Fab Staff'],
+    ['AQT 물성측정 담당자', 'AQT Transport Lab Staff'],
+    ['AQT 저온물성 전담자', 'AQT Cryogenic Lab Staff'],
+    ['SESS TEM 전담 엔지니어 / AQT 첨단기기센터', 'SESS TEM Engineer / AQT Center'],
+    ['SESS 표면분석 엔지니어 / AQT 첨단기기센터', 'SESS Surface Analysis Engineer / AQT'],
+    ['SESS 광학분광 엔지니어 / AQT 첨단기기센터', 'SESS Optical Spectroscopy Engineer / AQT'],
+    ['SESS 분광분석 엔지니어 / AQT 첨단기기센터', 'SESS Spectroscopy Engineer / AQT'],
+    ['SESS 클린룸 박막공정 엔지니어 / AQT 첨단기기센터', 'SESS Cleanroom Thin-Film Engineer / AQT'],
+    ['SESS 클린룸 공정 엔지니어 / AQT 첨단기기센터', 'SESS Cleanroom Process Engineer / AQT'],
+    ['SESS 스퍼터 전담 엔지니어 / AQT 첨단기기센터', 'SESS Sputter Engineer / AQT'],
+    ['SESS 초고진공 박막 오퍼레이터 / AQT 첨단기기센터', 'SESS UHV Film Operator / AQT'],
+    ['SESS 소자공정 엔지니어 / AQT 첨단기기센터', 'SESS Device Fab Engineer / AQT'],
+    ['🏛️ SESS 전담 오퍼레이터 지원 · 의뢰 안내', '🏛️ SESS Dedicated Operator & Service Guide'],
+    ['🏛️ SESS 공식 장비 연동 · 이용 요금 안내', '🏛️ SESS-Linked Equipment & Fee Schedule'],
+    ['서비스 구분:', 'Service Mode:'],
+    ['전담 오퍼레이터 / 측정지원', 'Dedicated Operator / Measurement Support'],
+    ['· 문의처:', '· Contact:'],
+    // --- 장비 스펙 & 37종 DB 공지 전문 ---
+    ['9 kW 회전양극 Cu-Kα, PB/BB Dual-optical, In-plane 5축 고니오미터, 박막/단결정 정밀구조 분석', '9 kW Rotating Anode Cu-Kα, PB/BB Dual Optics, In-plane 5-Axis Goniometer for Thin Films & Single Crystals'],
+    ['Vertex 70v 진공형 FT-IR (Bruker Optics, Germany)', 'Vertex 70v Vacuum FT-IR (Bruker Optics, Germany)'],
+    ['< 2 hPa 고진공 광학 챔버, 4000~400 cm⁻¹, Diamond ATR / Transmission, 대기 수분·CO2 간섭 배제 고순도 분광', '< 2 hPa Vacuum Optics Chamber, 4000–400 cm⁻¹, Diamond ATR / Transmission (H₂O & CO₂ Interference-Free)'],
+    ['532 nm / 633 nm / 785 nm 3파장 레이저, 100~4000 cm⁻¹, 초미세 고속 라만 2D/3D 이미징 매핑', '532/633/785 nm Triple-Laser, 100–4000 cm⁻¹, High-Speed 2D/3D Confocal Raman Imaging & Mapping'],
+    ['Al/Au 와이어 웨지/볼 본딩 (0.7~2.0 mil), 초음파 파워 0~10 W, 접촉압력 10~150 gf, 마이크로/나노소자 전극 패키징', 'Al/Au Wire Wedge/Ball Bonding (0.7–2.0 mil), 0–10 W Ultrasonic Power, 10–150 gf Force for Micro/Nano Devices'],
+    ['최대 8인치 웨이퍼 대응, 4 Source Line (Al₂O₃, HfO₂, TiO₂, ZnO 전구체), 초정밀 원자단위 절연막 증착', 'Up to 8-inch Wafer, 4 Precursor Lines (Al₂O₃, HfO₂, TiO₂, ZnO), Atomic-Scale Dielectric Thin Films'],
+    ['Micro-focused Monochromated Al-Kα, 0.45 eV FWHM 분해능, Dual flood gun 전하중화, XPS/UPS/ARXPS/Depth profiling, 원자 백분율 및 화학 결합 상태 분석', 'Micro-focused Al-Kα (0.45 eV FWHM), Dual Flood Gun Neutralization, XPS/UPS/ARXPS/Depth Profiling'],
+    ['80~300 kV Cold-FEG, Double Cs Corrector, Sub-0.05 nm 분해능, Dual SDD EDS, 원자단위 격자·화학분석', '80–300 kV Cold-FEG, Double Cs Corrector, <0.05 nm Resolution, Dual SDD EDS Atomic/Chemical Analysis'],
+    ['PeakForce QNM, ScanAsyst, Contact/Tapping Mode, 90×90 ㎛ 스캐너, 원자 스케일 표면 토포그래피 및 물성', 'PeakForce QNM, ScanAsyst, Contact/Tapping, 90×90 μm Scanner for Atomic-Scale Topography & Properties'],
+    ['6-Pocket 전자빔 건, 로드락 고진공 챔버 (<2×10⁻⁶ Torr), 고순도 금속(Ti, Au, Cr, Ni, Pt) 정밀 박막 증착', '6-Pocket E-Beam Gun, Loadlock HV (<2×10⁻⁶ Torr) for High-Purity Metal Deposition (Ti, Au, Cr, Ni, Pt)'],
+    ['3-Cathode Gun (DC 1.5 kW 2기, RF 600 W 1기), Ar/O₂/N₂ MFCs, 기판 가열/회전, 다성분계 합금·화합물 박막', '3-Cathode Gun (2× DC 1.5 kW, 1× RF 600 W), Ar/O₂/N₂ MFCs, Heated/Rotating Stage for Alloy & Compound Films'],
+    ['기저진공 < 5.0×10⁻⁸ Torr, Cryopump (<15K), 로드락 이송계, 초고순도 양자소재/자성 2D 박막 전용', 'Base Vacuum <5×10⁻⁸ Torr, Cryopump (<15 K), Loadlock Transfer for Ultra-Pure Quantum & 2D Magnetic Films'],
+    ['분말/박막 시료 홀더 오염 및 X-선 차폐 도어 인터록을 확인한 뒤 스캔하세요.', 'Verify powder/thin-film holder cleanliness and X-ray shielding door interlock before scanning.'],
+    ['Cs-TEM은 전담 오퍼레이터 측정지원 장비입니다. SESS 예약 및 시편 그리드 사전 협의 필수.', 'Cs-TEM is operator-assisted. SESS booking and prior TEM grid consultation are required.'],
+    ['액체질소 콜드트랩 충전 및 200 kV 컬럼 진공도(<4×10⁻⁵ Pa) 확인 후 사용하세요.', 'Fill LN₂ cold trap and verify 200 kV column vacuum (<4×10⁻⁵ Pa) before operation.'],
+    ['고배율 대물렌즈(50×/100×) 전환 시 시료 충돌 주의. 사용 후 광원 밝기 최소화 및 더스트 커버 덮기.', 'Avoid objective collision when switching to 50×/100×. Dim light and cover microscope after use.'],
+    ['측정 전 램프 예열(15분) 및 Baseline/Dark 보정을 먼저 수행하세요.', 'Allow 15 min lamp warm-up and perform Baseline/Dark calibration prior to measurement.'],
+    ['ATR 크리스탈은 IPA로만 부드럽게 세척하며, 측정 전 Background 스캔 및 진공/퍼지 상태를 확인하세요.', 'Clean ATR crystal gently with IPA only; run Background scan and verify vacuum/purge before use.'],
+    ['레이저 안전 고글 착용 필수! 520.7 cm⁻¹ Si 피크 교정 후 사용하고 종료 시 레이저 셔터를 반드시 차단하세요.', 'Wear laser safety goggles! Calibrate at 520.7 cm⁻¹ Si peak and close laser shutter after use.'],
+    ['공초점 매핑 시 레이저 파워 과다로 2D 시료가 손상되지 않도록 ND 필터를 먼저 확인하세요.', 'Check ND filters before confocal mapping to prevent laser damage to 2D samples.'],
+    ['Ultra-low frequency 노치 필터 정렬이 민감하므로 광학 부품 임의 조정을 금지합니다.', 'Do not adjust optics arbitrarily; ultra-low frequency notch filters are alignment-sensitive.'],
+    ['Class 3B/4 레이저 반사광 차단 커튼 및 보호안경 착용 후 가동하세요.', 'Close safety curtains and wear protective eyewear before operating Class 3B/4 lasers.'],
+    ['현재 점검(비활용) 상태입니다. 사용 가능 여부와 일정은 담당자에게 사전 문의하세요.', 'Currently under inspection (inactive). Contact staff in advance regarding availability.'],
+    ['펄스 레이저 반복률 및 TCSPC 검출기 카운트율(과포화 주의)을 확인하며 측정하세요.', 'Monitor pulsed laser repetition rate and TCSPC detector count rate to prevent saturation.'],
+    ['펨토초 레이저 빔라인 경로 내 이물질/손 접근 금지. 셔터 및 칠러 상태 확인 필수.', 'Keep clear of femtosecond beam path. Verify shutter interlock and chiller status.'],
+    ['Pump-Probe 지연 스테이지 원점 및 백색광 연속 스펙트럼 안정성을 확인하세요.', 'Verify delay stage home position and white-light continuum stability before measurement.'],
+    ['THz 경로 내 수분 흡수 방지를 위해 드라이에어/질소 퍼지 습도를 확인하세요.', 'Verify dry-air/N₂ purge humidity along THz beam path to minimize water absorption.'],
+    ['THz 이미징 스캔 전 이미터 바이어스 및 락인 앰프 위상을 점검하세요.', 'Check emitter bias and lock-in amplifier phase prior to THz imaging scan.'],
+    ['초고진공(<5×10⁻¹⁰ mbar) 인터록, 시료 홀더 접지 및 듀얼 플러드 건 상태를 반드시 점검하세요.', 'Verify UHV interlock (<5×10⁻¹⁰ mbar), sample holder ground, and dual flood gun status.'],
+    ['캔틸레버 팁 체결 후 Laser Sum 확인 및 공진 주파수 튜닝 필수. 사용 후 Z-스테이지를 안전 높이로 복귀(Park)하세요.', 'Verify Laser Sum and tune cantilever resonance before scanning; park Z-stage safely afterward.'],
+    ['스타일러스 접촉 하중(mg)이 시료 박막을 손상시키지 않는지 확인하고 측정 후 팁을 상승 위치로 두세요.', 'Verify stylus force (mg) will not damage film; raise stylus position after scan.'],
+    ['비접촉 스캔 시 Setpoint·Gain 안정화 후 Approach하고 사용 후 헤드 커버를 닫아주세요.', 'Stabilize setpoint/gain before approach and close head cover after use.'],
+    ['KPFM/EFM 전도성 팁 사용 시 전기적 과전압 인가에 주의하세요.', 'Avoid applying excessive bias when using conductive KPFM/EFM probes.'],
+    ['UHV 시료 이송 및 나노탐침 접근 전 진동 제진대 상태와 전담자 입회 여부를 확인하세요.', 'Confirm vibration isolator status and operator presence before UHV transfer or tip approach.'],
+    ['저온 크라이오스탯 헬륨/질소 잔량 및 UHV 진공 인터록 확인 후 운영합니다.', 'Verify LHe/LN₂ cryostat level and UHV interlock before operation.'],
+    ['가변 온도 스캔 시 열드리프트 안정화 및 탐침 Crash 방지 규정을 준수하세요.', 'Allow thermal drift stabilization and follow tip-crash prevention rules during VT scans.'],
+    ['와이어 피딩/웨지 팁 정렬 확인 후 더미 패드에 테스트 본딩을 수행하고 스테이지 히터를 꺼두세요.', 'Check wire feed & wedge alignment on dummy pad; turn off stage heater after bonding.'],
+    ['냉각수 유량 및 로드락 고진공(<2×10⁻⁶ Torr) 확인 필수. 종료 후 충분히 냉각한 뒤 벤트/이송하세요.', 'Verify cooling water flow & loadlock vacuum (<2×10⁻⁶ Torr); cool fully before venting/unloading.'],
+    ['전구체 가열 온도 및 배기 스크러버 정상 가동을 확인하고 공정 종료 후 N₂ 퍼지를 완료하세요.', 'Check precursor heating & scrubber status; perform N₂ purge after deposition.'],
+    ['RF 반사 전력(<2W) 임피던스 매칭 및 기판 회전 확인. 공정 후 타겟 냉각 시간을 준수하세요.', 'Confirm RF reflected power (<2W) matching and substrate rotation; allow target cool-down after run.'],
+    ['엑시머 레이저 고글 착용 및 O₂ 분압/히터 승온 속도 규정을 확인하세요.', 'Wear excimer laser goggles and verify O₂ partial pressure & heater ramp rate limits.'],
+    ['유기물 크루시블 오염 교차 방지 및 QCM 크리스탈 수명 잔량을 확인하세요.', 'Avoid crucible cross-contamination and check remaining QCM crystal lifetime.'],
+    ['UHV 초고진공(<5×10⁻⁸ Torr) 유지 및 크라이오 펌프(<15K) 관리 장비로 오퍼레이터와 일정 조율 필수.', 'UHV (<5×10⁻⁸ Torr) & cryopump (<15 K) maintained; coordinate schedule with operator.'],
+    ['미세 탐침 바늘 휨 주의! 컨택 시 Z축을 미세 이송하며 측정 후 프로브를 상승시키세요.', 'Avoid bending fine probe tips; step Z-axis gently and lift probes after measurement.'],
+    ['Van der Pauw 4단자 I-V 오믹 컨택 확인 후 자기장 인가를 진행하세요.', 'Verify 4-point Van der Pauw ohmic I-V contact before applying magnetic field.'],
+    ['고전압/고전류 컴플라이언스 한계를 설정해 소자 절연파괴를 방지하세요.', 'Set voltage/current compliance limits to avoid device dielectric breakdown.'],
+    ['초전도 자석(9T) Quench 방지 및 액체헬륨(LHe) 잔량 확인 필수. 퍽(Puck) 장착 전 오퍼레이터 확인 바랍니다.', 'Check LHe level & magnet quench limits (9T); consult operator before loading sample puck.'],
+    ['초전도 자석(14T) 고자기장 측정 및 극저온 퍽 체결 전 담당 엔지니어 협의 필수.', 'Consult engineer before 14T high-field runs or cryogenic puck installation.'],
+    // --- 장비 스키마 항목(수치/옵션/체크) & 기타 모듈 UI ---
+    ['조명 밝기 (Light Intensity)', 'Light Intensity'],
+    ['사용 대물렌즈 배율', 'Objective Lens'],
+    ['관찰 모드', 'Contrast Mode'],
+    ['고배율 대물렌즈 시료 충돌 없음 확인 (Objective Clear)', 'No high-mag objective collision (Objective Clear)'],
+    ['사용 종료 후 광원 OFF 및 더스트 커버 닫기 (Cover Closed)', 'Light turned off & dust cover closed (Cover Closed)'],
+    ['시작 파장 (Start λ)', 'Start Wavelength (λ)'],
+    ['종료 파장 (End λ)', 'End Wavelength (λ)'],
+    ['측정 모드', 'Measurement Mode'],
+    ['Baseline / Dark 참조 보정 완료 (Baseline OK)', 'Baseline / Dark reference calibrated (Baseline OK)'],
+    ['큐벳/시료 챔버 오염 제거 및 덮개 닫음 (Chamber Clean)', 'Cuvette/chamber cleaned & cover closed (Chamber Clean)'],
+    ['초음파 파워 (Ultrasonic Power)', 'Ultrasonic Power'],
+    ['본딩 가압력 (Bonding Force)', 'Bonding Force'],
+    ['스테이지 히터 온도 (Stage Temp)', 'Stage Temp'],
+    ['와이어 재질 규격', 'Wire Spec'],
+    ['본딩 모드', 'Bonding Mode'],
+    ['분석실 기본 진공도', 'Main Chamber Base Vacuum'],
+    ['칠러 냉각수 온도', 'Chiller Cooling Temp'],
+    ['X선 소스 파워', 'X-Ray Source Power'],
+    ['통과 에너지 (Pass Energy)', 'Pass Energy'],
+    ['X선 빔 스팟 크기', 'X-Ray Spot Size'],
+    ['분석 모드 (Analyzer Mode)', 'Analyzer Mode'],
+    ['최저 목표 온도', 'Min Target Temp'],
+    ['최대 자기장', 'Max Magnetic Field'],
+    ['측정 퍽/옵션', 'Measurement Puck / Option'],
+    ['N₂ purge gas flow confirmed (퍼지 가스 흐름 확인)', 'N₂ purge gas flow confirmed'],
+    ['Background reference scanned (백그라운드 측정)', 'Background reference scanned'],
+    ['ATR crystal cleaned with IPA (크리스탈 세척)', 'ATR crystal cleaned with IPA'],
+    ['520.7 cm⁻¹ Si calibration verified (Si 피크 교정)', '520.7 cm⁻¹ Si calibration verified'],
+    ['Laser safety shutter closed (안전 셔터 차단)', 'Laser safety shutter closed'],
+    ['Precursor heating stabilized (전구체 가열 안정화)', 'Precursor heating stabilized'],
+    ['Exhaust pump & scrubber verified (배기 스크러버 점검)', 'Exhaust pump & scrubber verified'],
+    ['Post-process N₂ purge completed (종료 후 질소 퍼지)', 'Post-process N₂ purge completed'],
+    ['와이어 피딩 및 텐션 상태 정상 확인 (Wire Feed OK)', 'Wire feed & tension verified (Wire Feed OK)'],
+    ['웨지 본딩 팁 상태 및 광학 현미경 정렬 정상 (Tip Clean & Aligned)', 'Wedge tip clean & microscope aligned (Tip Clean & Aligned)'],
+    ['테스트 패드 본딩 및 접촉 저항 검증 완료 (Bonding Check OK)', 'Test pad bond & contact check passed (Bonding Check OK)'],
+    ['진공 인터록 및 진입 게이트 밸브 확인 (Vacuum Interlock OK)', 'Vacuum interlock & gate valve verified (Vacuum Interlock OK)'],
+    ['전하 중화 듀얼 플러드 건(Dual Flood Gun) 작동 확인', 'Charge-neutralizer dual flood gun verified'],
+    ['시료 홀더 접지 및 전기적 도통 상태 검증 (Ground OK)', 'Sample holder grounded & verified (Ground OK)'],
+    ['액체헬륨(LHe) 잔량 및 14T 자석 인터록 확인 (LHe & Magnet OK)', 'LHe level & 14T magnet interlock verified (LHe & Magnet OK)'],
+    ['종료 후 자기장 0T(Persistent 해제) 및 300K Vent 확인', 'Post-run 0T persistent reset & 300K vent verified'],
+    // --- 포털 · 메일 · 비품 · 소모품 · 시약 · 도움말 ---
+    ['장비명, 코드, 모델, 위치, 규격 검색', 'Search equipment name, code, model, location, or spec'],
+    ['장비명, 코드, 모델, 위치, 규격 검색...', 'Search equipment, code, model, location, spec...'],
+    ['📝 장비 사용 기록 작성', '📝 Write Equipment Usage Log'],
+    ['✓ 사용 기록 저장', '✓ Save Usage Log'],
+    ['📖 장비 로그북', '📖 Equipment Logbook'],
+    ['장비 본체 부착용 QR 라벨', 'Instrument Body QR Label'],
+    ['💾 이미지 저장', '💾 Save Image'],
+    ['시약장 부착용 취급일지 QR', 'Chemical Cabinet Log QR'],
+    ['비품 대여 직통 QR 라벨', 'Equipment Loan Direct QR'],
+    ['보내기', 'Send'],
+    ['⚡ 양식 항목 입력창 접기', '⚡ Collapse Auto-Fill Fields'],
+    ['발신:', 'From:'],
+    ['받는사람', 'To'],
+    ['참조', 'CC'],
+    ['제목', 'Subject'],
+    ['중요', 'Priority'],
+    ['⚡ 양식 자동입력 항목 (수정 시 아래 메일 제목·본문이 즉시 자동 완성됩니다)', '⚡ Auto-Fill Fields (Editing updates email subject & body below)'],
+    ['📎 파일첨부', '📎 Attach File'],
+    ['🖼️ 본문에 사진 넣기', '🖼️ Insert Image'],
+    ['이차원양자헤테로구조체연구단(2DQH) / 기술원', 'IBS Center for 2D Quantum Heterostructures (2DQH)'],
+    ['🌙 다크 / ☀️ 라이트', '🌙 Dark / ☀️ Light'],
+    ['행정원 클릭 또는 이름/이메일 입력 후 Enter', 'Click admin staff or type name/email & press Enter'],
+    ['이름 또는 이메일 입력 (우상인, 김덕수, 박현웅 등 자동완성)', 'Enter name or email (auto-suggest)'],
+    ['메일 제목을 입력하세요', 'Enter email subject'],
+    ['관리번호 / 식별번호', 'Asset ID / Serial'],
+    ['품명 / 식별번호', 'Item Name / ID'],
+    ['현재 대여자', 'Current Borrower'],
+    ['품명, 이니셜(m=멀티미터), 위치 검색...', 'Search item, initial, or location...'],
+    ['⭐ 자주찾는 소모품', '⭐ Frequent Consumables'],
+    ['연구실 핵심 일상 소모품', 'Essential Daily Lab Supplies'],
+    ['소모품명, 모델명, 제조사, 위치 검색...', 'Search consumable, model, mfr, location...'],
+    ['📊 표', '📊 Table'],
+    ['⚠️ D (유해위험)', '⚠️ D (Hazardous)'],
+    ['🔥 F (인화성)', '🔥 F (Flammable)'],
+    ['🧪 일반시약', '🧪 General'],
+    ['📋 MSDS 요약', '📋 MSDS Summary'],
+    ['안전확인', 'Safety Verified'],
+    ['⚗️ 특별관리물질 (산안법 제439조)', '⚗️ Controlled Substance (OSHA Art. 439)'],
+    ['⭐ 특별관리물질 (산안법 제439조)', '⭐ Controlled Substance (OSHA Art. 439)'],
+    ['🧪 화학물질·시약 등록', '🧪 Add Chemical / Reagent'],
+    ['품명 (공식명칭) *', 'Official Chemical Name *'],
+    ['한글명', 'Korean Name'],
+    ['CAS 번호 *', 'CAS No. *'],
+    ['(PubChem 자동조회)', '(Auto-fetched via PubChem)'],
+    ['관리번호/코드', 'Code / Asset ID'],
+    ['잔량 (숫자) *', 'Remaining Qty *'],
+    ['단위 *', 'Unit *'],
+    ['입고일자', 'Received Date'],
+    ['유효기간 (만료일)', 'Expiration Date'],
+    ['⚖️ 법정 분류 및 유해성 구분', '⚖️ Regulatory & Hazard Classification'],
+    ['변이원성', 'Mutagenicity'],
+    ['위험물 구분', 'Hazard Class'],
+    ['D (독성/부식성 위험물)', 'D (Toxic / Corrosive Hazard)'],
+    ['F (인화성 액체/고체)', 'F (Flammable Liquid / Solid)'],
+    ['등록 완료', 'Submit Entry'],
+    ['전기·전자', 'Electronics'],
+    ['안전용품', 'Safety Gear'],
+    ['연구장비', 'Equipment'],
+    ['완료', 'Done'],
+    ['저장됨', 'Saved'],
+    ['사용자', 'User'],
+    ['상단', 'Use'],
+    ['또는', 'or'],
+    ['작업', 'Actions'],
+    ['💡 현재', '💡 Currently using'],
+    ['⚠️ 긴급 공지 / Notice', '⚠️ Urgent Notice'],
+    ['Memo / Issue (특이사항)', 'Memo / Issue'],
+    ['2DQH (연구단 소속/교내/에너지과학과)', '2DQH (Center / SKKU / Dept. of Energy Science)'],
+    ['구조·전자현미경', 'Structural & EM'],
+    ['광학·분광 분석', 'Optical & Spectroscopy'],
+    ['표면·SPM / XPS', 'Surface · SPM & XPS'],
+    ['박막증착·소자공정', 'Deposition & Fabrication'],
+    ['물성·전기 측정', 'Electrical & Cryogenic'],
+    ['PPMS-14T (초고자기장 물성측정시스템 14 Tesla)', 'PPMS-14T (14T Physical Property Measurement System)'],
+    ['SOP 안전 점검 (자동 유지 · 필요 시 해제)', 'SOP Safety Checks (Auto-Kept · Uncheck if Needed)'],
+    ['Ultrasonic Wedge (웨지 본딩)', 'Ultrasonic Wedge'],
+    ['Thermosonic Ball (볼 본딩)', 'Thermosonic Ball'],
+    ['비품명 / 식별번호', 'Item Name / ID'],
+    ['비품명, 이니셜(m=멀티미터), 위치 검색...', 'Search item name, initial, or location...'],
+    ['종 (글러브·와이퍼·테이프 등 위치 안내)', 'items (gloves, wipers, tape, etc. locations)'],
+    ['소모품명, 모델명, 제조사, 보관위치 검색...', 'Search consumable, model, manufacturer, storage...'],
+    ['아직', 'No logs recorded in'],
+    ['에 등록된 사용 기록이 없습니다.', 'yet.'],
+    ['으로 첫 기록을 남겨보세요.', 'above to record the first session.'],
+    ['N-Center Rm 86291 연구실 안전관리 재고 등록 및 수정', 'Add / Edit Chemical Safety Inventory (N-Center Rm 86291)'],
+    ['제품명 (공식명칭) *', 'Official Product Name *'],
+    ['재고량 (숫자) *', 'Stock Qty *'],
+    ['제품명 (예: Benzene, Sulfuric acid)', 'Product Name (e.g. Benzene, Sulfuric acid)'],
+    ['CAS No. (예: 71-43-2)', 'CAS No. (e.g. 71-43-2)'],
+    ['CAT No. (예: 258105)', 'CAT No. (e.g. 258105)'],
+    ['제조사 (Sigma, Thermo 등)', 'Manufacturer (Sigma, Thermo, etc.)'],
+    ['작업자 성명 입력', 'Enter handler name'],
+    ['작업 목적 구체적 기재', 'Describe experimental purpose in detail'],
+    ['예: Sulfuric acid(ACS reagent, 95.0-98.0%)', 'e.g. Sulfuric acid (ACS reagent, 95.0-98.0%)'],
+    ['예: 황산', 'e.g. Sulfuric acid'],
+    ['예: Sigma-Aldrich, Thermo Fisher', 'e.g. Sigma-Aldrich, Thermo Fisher'],
+    ['예: 7664-93-9', 'e.g. 7664-93-9'],
+    ['예: 258105', 'e.g. 258105'],
+    ['예: P-01', 'e.g. P-01'],
+    ['예: 1/1 또는 1병', 'e.g. 1/1 or 1 bottle'],
+    ['예: N-Center Rm 86291 산시약장 A-01', 'e.g. N-Center Rm 86291 Acid Cabinet A-01'],
+    ['예: 이강민', 'e.g. Kangmin Lee'],
+    ['첨단 연구장비 전자로그북 운용부터 특별관리물질 취급대장, 비품 대여 시스템까지 완벽 가이드', 'Complete guide to 2DQH Equipment Logbooks, Controlled Substances & Lab Asset Loans'],
+    ['연구원 / 일반 사용자 가이드', 'Researcher / General User Guide'],
+    ['관리자 모드 활성화됨 (최고 권한)', 'Admin Mode Active (Full Privileges)'],
+    ['모든 세션 데이터 삭제, 연구실 안전 점검 대비 법정 서식 및 데이터 엑셀 출력, 고지문 PDF 생성, 장비별 전용 테이블을 직접 확인하고 관리할 수 있습니다.', 'Manage sessions, export safety compliance forms/Excel logs, print A4 notices, and inspect per-equipment tables.'],
+    ['1. 장비 사용 기록 및 취급일지 데이터 정정·삭제', '1. Correct & Delete Equipment Logs and Chemical Records'],
+    ['장비 가동 세션 삭제', 'Delete Equipment Session'],
+    [': 장비 상세 페이지의 최근 가동 기록 또는 가동 피드에서 행 우측의', ': Click the row action on the equipment detail history or feed to'],
+    ['버튼을 누르면 해당 장비의 Supabase 전용 테이블(', 'permanently delete from that instrument\'s Supabase table ('],
+    ['등)에서 즉시 영구 삭제됩니다.', 'etc.).'],
+    [': 관리대장 테이블 우측의', ': Click the row button on the ledger table'],
+    ['버튼으로 잘못 입력된 수불 내역을 정정할 수 있습니다.', 'to edit or correct misentered records.'],
+    ['2. 연구실 안전 점검 대비 법정 서식 및 엑셀 출력', '2. Export Compliance Forms & Excel for Lab Safety Audits'],
+    ['특별관리물질 고지문 추출', 'Generate Controlled Substance Notice'],
+    [': 재고 목록에서 원하는 물질을 체크박스로 선택 후', ': Check target chemicals in the inventory list and click'],
+    ['를 누르면 법정 고지문(관계자 외 출입금지)이 자동 생성되어 즉시 A4 인쇄/PDF 저장이 가능합니다.', 'to auto-generate printable statutory A4 notices (Authorized Personnel Only).'],
+    ['산업안전보건법 제439조 특별관리물질 취급일지 서식', 'OSHA Art. 439 Controlled Substance Log Format'],
+    ['를 눌러 N-Center Rm 86291 연구실 공인 서식의 엑셀 CSV를 즉시 내려받습니다.', 'to download official compliance Excel CSV records for N-Center Rm 86291.'],
+    ['3. 장비별 독립 데이터베이스 테이블 관리 가이드', '3. Per-Equipment Dedicated Database Tables Guide'],
+    ['장비별 독립 테이블 (Table Editor)', 'Dedicated Instrument Tables (Table Editor)'],
+    [': Supabase 콘솔에서', ': Open dedicated tables in Supabase Console'],
+    ['등을 스프레드시트처럼 열어 대량 데이터를 직접 수정하거나 필터링할 수 있습니다.', 'like a spreadsheet to inspect, filter, or bulk-edit records.'],
+    ['통합 뷰 (view_equipment_sessions)', 'Unified View (view_equipment_logs_unified / sessions)'],
+    [': 개별 테이블의 모든 데이터가 자동으로', ': All individual instrument tables are'],
+    ['가상 뷰로 실시간 집계되어 웹앱 화면에 고속 렌더링됩니다.', 'aggregated in real time for fast dashboard rendering.'],
+    ['연구실 비치 시약', 'Lab Chemicals'],
+    ['처음', 'First'],
+    ['끝', 'Last'],
+    ['N센터 86291호 독극물함 D-01', 'N-Center Rm 86291 Toxic Cabinet D-01'],
+    ['N센터 86291호 인화성시약장 F-01', 'N-Center Rm 86291 Flammable Cabinet F-01'],
+    ['N센터 86291호 산시약장 A-01', 'N-Center Rm 86291 Acid Cabinet A-01'],
+    ['N센터 86291호 연구실 안전관리 재고 등록 및 수정', 'Add / Edit Chemical Safety Inventory (N-Center Rm 86291)'],
+    ['예: N센터 86291호 산시약장 A-01', 'e.g. N-Center Rm 86291 Acid Cabinet A-01'],
+    ['특별관리물질 고지문 추출', 'Export Controlled Substance Notice'],
+    ['를 눌러 N센터 86291호 연구실 공인 서식의 엑셀 CSV를 즉시 내려받습니다.', 'to download official compliance Excel CSV for N-Center Rm 86291.'],
+    ['사용일지 운영 중', 'Logbook Active'],
+    ['일반 연구원 이용 안내', 'Researcher Guide'],
+    ['담당 기술원 · 관리자 안내', 'Technician / Admin Guide'],
+    ['담당 기술원 · 관리자 기능 안내', 'Technician / Admin Operations Manual'],
+    ['연구장비 예약·사용일지 작성부터 공용 비품 대여, 소모품·시약 관리까지 홈페이지 기능을 한눈에 확인하세요.', 'Overview of equipment booking, logbooks, shared assets, consumables & chemicals.'],
+    ['성균관대 SESS · 2DQH 연구장비', 'SKKU SESS & 2DQH Equipment'],
+    ['SESS 예약 연동', 'SESS Synced'],
+    ['전체 장비 37종', 'All 37 Instruments'],
+    ['장비 사용·예약', 'Equipment & Booking'],
+    ['연구장비 사용·예약', 'Equipment & Booking'],
+    ['장비 사용 통계', 'Equipment Usage Stats'],
+    ['안내 · 설정', 'Guide & Settings'],
+    ['이용 안내 · Q&A', 'Guide & FAQ'],
+    ['비품 및 소모품 관리', 'Inventory & Supply'],
+    ['공용 비품 & 소모품 실시간 현황', 'Shared Equipment & Supplies Status'],
+    ['SESS 연동 장비 예약 및 사용일지', 'SESS Equipment Booking & Logbook'],
+    ['📋 이전 사용일지 검색 및 기록 (클릭하여 펼치기)', '📋 Search Previous Logbooks (Click to Expand)'],
+    ['전체 보기', 'Show All']
   ];
-  KO_EN_PHRASES.sort(function(a, b){ return b[0].length - a[0].length; });
 
-  const KO_EN_RULES = KO_EN_PHRASES.map(function(pair){
+  const KO_EN_PHRASE_RULES = [];
+  const KO_EN_WORD_RULES = [];
+  KO_EN_PHRASES.sort(function(a, b){ return b[0].length - a[0].length; });
+  KO_EN_PHRASES.forEach(function(pair){
     const ko = pair[0];
     const en = pair[1];
     const esc = ko.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const pre = /^[가-힣]/.test(ko) ? '(?<![가-힣])' : '';
     const post = /[가-힣]$/.test(ko) ? '(?![가-힣])' : '';
-    return { ko: ko, en: en, re: new RegExp(pre + esc + post, 'g') };
+    const rule = { ko: ko, en: en, re: new RegExp(pre + esc + post, 'g') };
+    // Short bare words without spaces/punctuation only apply when no leftover Korean creates Konglish!
+    if(!/[\s:()/.·,~+\-]/.test(ko) && /^[가-힣]+$/.test(ko) && ko.length <= 6){
+      KO_EN_WORD_RULES.push(rule);
+    } else {
+      KO_EN_PHRASE_RULES.push(rule);
+    }
   });
 
-  const AUTO_EN_CACHE_KEY = 'labstock_en_auto_cache_v1';
+  const AUTO_EN_CACHE_KEY = 'labstock_en_auto_cache_v2';
   const autoEnCache = (function(){
     try {
       const c = JSON.parse(localStorage.getItem(AUTO_EN_CACHE_KEY) || '{}');
@@ -456,31 +972,80 @@
   const pendingAutoTexts = new Set();
   let autoTransTimer = null;
 
+  function translateDynamicPattern(t){
+    let m;
+    if((m = t.match(/^(.+?)\s+전용 로그북$/))) return m[1].trim() + ' Logbook';
+    if((m = t.match(/^(.+?)\s+사용일지$/))) return m[1].trim() + ' Logbook';
+    if((m = t.match(/^(.+?)\s+안내$/))) return m[1].trim() + ' Guide';
+    if((m = t.match(/^([A-Za-z0-9\-()\s.]+)\s+사용 기록 작성$/))) return 'New ' + m[1].trim() + ' Usage Log';
+    if((m = t.match(/^📝\s*([A-Za-z0-9\-()\s.]+)\s+사용 기록 작성$/))) return '📝 New ' + m[1].trim() + ' Usage Log';
+    if((m = t.match(/^📋\s*([A-Za-z0-9\-()\s.]+)\s+전용 사용일지\s*\((\d+)건\)$/))) return '📋 ' + m[1].trim() + ' Usage Logbook (' + m[2] + ')';
+    if((m = t.match(/^⏹\s*([A-Za-z0-9\-()\s.]+)\s+사용 종료\s*·\s*(?:초간편 로그북|일지 등록)$/))) return '⏹ End ' + m[1].trim() + ' · Save Log';
+    if((m = t.match(/^⚙️\s*([A-Za-z0-9\-()\s.]+)\s+로그북 양식 직접 수정$/))) return '⚙️ Customize ' + m[1].trim() + ' Logbook Form';
+    if((m = t.match(/^🧪\s*([A-Za-z0-9\-()\s.]+)\s+전용 측정 파라미터\s*·\s*SOP 체크항목\s*\((\d+)\s*수치\s*·\s*(\d+)\s*안전점검\)$/))) return '🧪 ' + m[1].trim() + ' Parameters · SOP Checks (' + m[2] + ' readings · ' + m[3] + ' checks)';
+    if((m = t.match(/^✅\s*([A-Za-z0-9\-()\s.]+)\s+반복 SOP 점검\s*\(자동 유지\)$/))) return '✅ Routine ' + m[1].trim() + ' SOP Checks (Auto-kept)';
+    if((m = t.match(/^([A-Za-z0-9\-()\s.]+)\s+시료명,\s*사용자,\s*지도교수,\s*공정\/스캔 모드 검색\.\.\.$/))) return 'Search ' + m[1].trim() + ' samples, users, advisors, modes...';
+    if((m = t.match(/^🔵 현재 사용 중\s*\((.+?)\s*·\s*(\d{1,2}:\d{2})\s*시작\)$/))) return '🔵 In Use Now (' + m[1] + ' · started ' + m[2] + ')';
+    if((m = t.match(/^🔴 이미 사용 중인 장비\s*\((.+?)\s*·\s*(\d{1,2}:\d{2})\s*시작\)$/))) return '🔴 Equipment Busy (' + m[1] + ' · started ' + m[2] + ')';
+    if((m = t.match(/^측정 파라미터\s*\((.+?)\)$/))) return 'Parameters (' + m[1] + ')';
+    if((m = t.match(/^(.+?)\s+고유 측정 파라미터$/))) return m[1] + ' Parameters';
+    if((m = t.match(/^작성완료\s*\((\d+)\)$/))) return 'Completed (' + m[1] + ')';
+    if((m = t.match(/^미작성 예약\s*\((\d+)\)$/))) return 'Unlogged Bookings (' + m[1] + ')';
+    if((m = t.match(/^↺\s*저장된\s*(.+?)\s*설정을 초기화했습니다\.$/))) return '↺ Reset saved ' + m[1] + ' preset.';
+    if((m = t.match(/^(\d+)\s*개씩$/))) return m[1] + ' / page';
+    if((m = t.match(/^·\s*(\d+)\s*회$/))) return '· ' + m[1] + ' runs';
+    if((m = t.match(/^·\s*(\d+)\s*개$/))) return '· ' + m[1] + ' pcs';
+    if((m = t.match(/^(\d{1,2}:\d{2})\s*~\s*(\d{1,2}:\d{2})\s*\((\d+)분\)$/))) return m[1] + ' ~ ' + m[2] + ' (' + m[3] + ' min)';
+    if((m = t.match(/^🧪 시료 개수\s*\(([^)]*)\)\s*·\s*(.+)$/))) return '🧪 Sample Count (' + m[1].replace('개', 'pcs') + ') · ' + applyDictAndCache(m[2]);
+    if((m = t.match(/^🔁 횟수 입력\s*\(([^)]*)\)\s*·\s*(.+)$/))) return '🔁 Run Count (' + m[1].replace('회', 'runs') + ') · ' + applyDictAndCache(m[2]);
+    if((m = t.match(/^🚫 수량\/횟수 입력 안 함\s*·\s*(.+)$/))) return '🚫 No Count Input · ' + applyDictAndCache(m[1]);
+    if((m = t.match(/^(.+?)\s*·\s*SOP\s*자동완료$/))) return applyDictAndCache(m[1]) + ' · SOP Auto-Checked';
+    return null;
+  }
+
   function applyDictAndCache(str){
     const rawTrim = String(str || '').trim();
+    if(!rawTrim || !/[가-힣]/.test(rawTrim)) return str;
     if(rawTrim === '표') return str.replace('표', 'Table');
     if(rawTrim === '단위') return str.replace('단위', 'Unit');
     if(rawTrim === '총') return str.replace('총', 'Total');
     if(rawTrim === '건') return str.replace('건', 'items');
-    if(rawTrim && autoEnCache[rawTrim]){
-      return str.replace(rawTrim, autoEnCache[rawTrim]);
-    }
+    if(autoEnCache[rawTrim]) return str.replace(rawTrim, autoEnCache[rawTrim]);
+
+    // 1. Multi-word / full-sentence phrases FIRST so inner names/fragments translate cleanly before pattern wrapping!
     let txt = str;
-    txt = txt.replace(/총\s*(\d+)\s*건/g, 'Total $1 items');
-    txt = txt.replace(/(\d+)\s*건\s*가동/g, '$1 active');
-    txt = txt.replace(/(\d+)\s*건/g, '$1 items');
-    txt = txt.replace(/(\d+(?:\.\d+)?)\s*분\s*이상/g, '$1+ min');
-    txt = txt.replace(/(\d+(?:\.\d+)?)\s*시간\s*이상/g, '$1+ hr');
-    txt = txt.replace(/(\d+)\s*개\s*이상/g, '$1+ pcs');
-    txt = txt.replace(/(\d+)\s*개/g, '$1 pcs');
-    for(let i = 0; i < KO_EN_RULES.length; i++){
-      const rule = KO_EN_RULES[i];
+    for(let i = 0; i < KO_EN_PHRASE_RULES.length; i++){
+      const rule = KO_EN_PHRASE_RULES[i];
       if(txt.indexOf(rule.ko) >= 0) txt = txt.replace(rule.re, rule.en);
     }
-    const postTrim = txt.trim();
-    if(postTrim && autoEnCache[postTrim]){
-      txt = txt.replace(postTrim, autoEnCache[postTrim]);
+    const midTrim = txt.trim();
+    if(midTrim && autoEnCache[midTrim]) return txt.replace(midTrim, autoEnCache[midTrim]);
+    if(!/[가-힣]/.test(txt)) return txt;
+
+    // 2. Dynamic template patterns (Logbook, Guide, Parameters, SOP summaries, active banners, counts)
+    const dynPost = translateDynamicPattern(midTrim);
+    if(dynPost !== null){
+      const outDyn = txt.replace(midTrim, dynPost);
+      if(!/[가-힣]/.test(outDyn)) return outDyn;
+      txt = outDyn;
     }
+
+    // 3. Single-word & unit rules ONLY apply if doing so leaves ZERO Hangul (never creates "사용 End 후" or "or more 증상"!)
+    let cand = txt;
+    cand = cand.replace(/총\s*(\d+)\s*건/g, 'Total $1 items');
+    cand = cand.replace(/(\d+)\s*건\s*가동/g, '$1 active');
+    cand = cand.replace(/(\d+)\s*건/g, '$1 items');
+    cand = cand.replace(/(\d+(?:\.\d+)?)\s*분\s*이상/g, '$1+ min');
+    cand = cand.replace(/(\d+(?:\.\d+)?)\s*분/g, '$1 min');
+    cand = cand.replace(/(\d+(?:\.\d+)?)\s*시간\s*이상/g, '$1+ hr');
+    cand = cand.replace(/(\d+)\s*개\s*이상/g, '$1+ pcs');
+    cand = cand.replace(/(\d+)\s*개/g, '$1 pcs');
+    cand = cand.replace(/(\d+)\s*회/g, '$1 runs');
+    for(let j = 0; j < KO_EN_WORD_RULES.length; j++){
+      const wRule = KO_EN_WORD_RULES[j];
+      if(cand.indexOf(wRule.ko) >= 0) cand = cand.replace(wRule.re, wRule.en);
+    }
+    if(!/[가-힣]/.test(cand)) return cand;
     return txt;
   }
 
@@ -593,51 +1158,62 @@
     setTxt('#sidebarNavInventory span:last-child', '비품', 'Equipment');
     setTxt('#sidebarNavConsumables span:last-child', '소모품', 'Consumables');
     setTxt('#sidebarNavChemicals span:last-child', '시약', 'Chemicals');
-    setTxt('#sidebarNavCatalog span:last-child', '연구장비 포털', 'Equipment Portal');
-    setTxt('#sidebarNavAnalytics span:last-child', '장비 운영 통계', 'Equipment Analytics');
+    setTxt('#sidebarNavCatalog span:last-child', '연구장비 사용·예약', 'Equipment & Booking');
+    setTxt('#sidebarNavAnalytics span:last-child', '장비 사용 통계', 'Equipment Usage Stats');
     setTxt('#sidebarNavDashboard span:last-child', '비품 통계', 'Asset Stats');
     setTxt('#sidebarNavAdmin span:last-child', '관리자 메뉴', 'Admin Menu');
-    setTxt('#sidebarNavHelp span:last-child', '도움말', 'Help & Guide');
+    setTxt('#sidebarNavHelp span:last-child', '이용 안내 · Q&A', 'Guide & FAQ');
     setTxt('#sidebarNavSettings span:last-child', '설정', 'Settings');
     setTxt('#loginBtn', '로그인 / 회원가입', 'Login / Sign Up');
     setTxt('#logoutBtn', '로그아웃', 'Logout');
-    setTxt('#btnTopSwitchLogbook .mod-label', '연구장비', 'Reservation');
+    setTxt('#btnTopSwitchLogbook .mod-label', '연구장비', 'Equipment');
     setTxt('#btnTopSwitchInventory .mod-label', '비품·소모품', 'Inventory');
     setTxt('#view-inventory .page-head h1', '비품', 'Equipment');
     setTxt('#view-consumables .page-head h1', '소모품', 'Consumables');
     setTxt('#view-chemicals .page-head h1', '특수물질 & 시약', 'Chemicals & Reagents');
     if(typeof currentHubView !== 'undefined' && currentHubView === 'analytics'){
-      setTxt('#view-logbook .page-head h1', '📊 장비 운영 통계', '📊 Equipment Analytics');
+      setTxt('#view-logbook .page-head h1', '📊 장비 사용 통계', '📊 Equipment Usage Stats');
       setTxt('#equipmentTotalBadge', '관리자 통합 통계', 'Admin Analytics');
     } else {
-      setTxt('#view-logbook .page-head h1', '🔬 연구장비 운영 포털', '🔬 Equipment Portal');
-      setTxt('#equipmentTotalBadge', '연구장비 목록', 'Equipment List');
+      setTxt('#view-logbook .page-head h1', '🔬 연구장비', '🔬 Research Equipment');
+      setTxt('#equipmentTotalBadge', '전체 장비 37종', 'All 37 Instruments');
     }
-    setTxt('#view-help .help-hero-title', '📖 IBS 2DQH 연구포털 & 전자로그북 도움말', '📖 IBS 2DQH Research Portal & Logbook Guide');
+    setTxt('#view-help .help-hero-title', '📖 2DQH 연구실 이용 안내', '📖 2DQH Lab Operations Guide');
     const deskLangBtn = $('btnToggleLangDesktop');
     if(deskLangBtn){
       deskLangBtn.textContent = isEn ? '🌐 한국어' : '🌐 EN';
       deskLangBtn.setAttribute('aria-pressed', isEn ? 'true' : 'false');
     }
     setTxt('#mobileSettingsModalBackdrop .modal-head h3', '⚙️ 설정 및 가이드', '⚙️ Settings & Guide');
-    setTxt('#btnMobSetHelp span:first-child', '📖 도움말 & 이용 가이드', '📖 Help & User Guide');
+    setTxt('#btnMobSetHelp span:first-child', '📖 이용 안내 · Q&A', '📖 Guide & FAQ');
     setTxt('#btnMobSetMail span:first-child', '✉️ 업무 메일 발송 (관리자)', '✉️ Lab Mail (Admin)');
+    if(typeof setPortalModule === 'function' && typeof localStorage !== 'undefined'){
+      try {
+        const curMod = localStorage.getItem('labstock_active_portal_module') || 'lims';
+        setPortalModule(curMod, { switchView: false });
+      } catch(_) {}
+    }
     if(typeof renderQuickEquipTwoBtnBar === 'function' && typeof currentSelectedEquipment !== 'undefined'){
       renderQuickEquipTwoBtnBar(currentSelectedEquipment);
     }
-    translateDomTexts(isEn);
-
-    const bKo = $('btnMobLangKo'), bEn = $('btnMobLangEn');
-    if(bKo){ bKo.classList.toggle('is-active-lang', !isEn); bKo.style.background = !isEn ? '#2563eb' : ''; bKo.style.color = !isEn ? '#fff' : ''; }
-    if(bEn){ bEn.classList.toggle('is-active-lang', isEn); bEn.style.background = isEn ? '#2563eb' : ''; bEn.style.color = isEn ? '#fff' : ''; }
     if(typeof renderEquipmentPortalGrid === 'function') renderEquipmentPortalGrid();
     if(typeof currentHubView !== 'undefined' && currentHubView === 'analytics' && typeof renderEquipmentAnalyticsDashboard === 'function'){
       renderEquipmentAnalyticsDashboard();
     }
     if(typeof renderXrdLogs === 'function') renderXrdLogs();
+    if(window.LabEquipmentEngine && typeof currentSelectedEquipment !== 'undefined' && currentSelectedEquipment !== 'EQ-XRD-01'){
+      window.LabEquipmentEngine.renderDynamicWorkspace(currentSelectedEquipment);
+    }
     if(typeof renderGenbaroBookingPanel === 'function' && typeof currentSelectedEquipment !== 'undefined'){
       renderGenbaroBookingPanel(currentSelectedEquipment);
     }
+    if(typeof render291InventoryTable === 'function' && document.getElementById('view-chemicals') && !document.getElementById('view-chemicals').classList.contains('hidden')){
+      render291InventoryTable();
+    }
+    translateDomTexts(isEn);
+    const bKo = $('btnMobLangKo'), bEn = $('btnMobLangEn');
+    if(bKo){ bKo.classList.toggle('is-active-lang', !isEn); bKo.style.background = !isEn ? '#2563eb' : ''; bKo.style.color = !isEn ? '#fff' : ''; }
+    if(bEn){ bEn.classList.toggle('is-active-lang', isEn); bEn.style.background = isEn ? '#2563eb' : ''; bEn.style.color = isEn ? '#fff' : ''; }
   }
 
   window.openMobileSettingsModal = function(){

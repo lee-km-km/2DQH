@@ -2,7 +2,27 @@
 // [캘린더형 날짜 선택 캘린더 & 30분 단위 예약 타임슬롯 (핵심 4종 장비)]
 // ==========================================================================
 (function initGenbaroBookingModule(){
-  const TARGET_IDS = ['EQ-XRD-01', 'EQ-OM-ZEISS', 'EQ-UVVIS-01', 'EQ-FTIR-01'];
+  const DEFAULT_BOOKING_IDS = ['EQ-XRD-01', 'EQ-OM-ZEISS', 'EQ-UVVIS-01', 'EQ-FTIR-01'];
+  window.getBookingEnabledEqIds = function(){
+    const set = new Set();
+    if(window.LabEquipmentEngine && typeof window.LabEquipmentEngine.getConfigMap === 'function'){
+      const cm = window.LabEquipmentEngine.getConfigMap();
+      const presets = window.LabEquipmentEngine.PRESET_PROFILES || {};
+      const allIds = Array.from(new Set(Object.keys(presets).concat(Object.keys(cm))));
+      allIds.forEach(function(id){
+        const cfg = cm[id];
+        if(cfg && typeof cfg.booking_enabled === 'boolean'){
+          if(cfg.booking_enabled) set.add(id);
+        } else if((presets[id] && presets[id].booking) || DEFAULT_BOOKING_IDS.indexOf(id) >= 0){
+          set.add(id);
+        }
+      });
+    } else {
+      DEFAULT_BOOKING_IDS.forEach(function(id){ set.add(id); });
+    }
+    return Array.from(set);
+  };
+  const TARGET_IDS = DEFAULT_BOOKING_IDS;
   const BOOKING_KEY = 'labstock_equip_bookings_v1';
   const TIME_SLOTS = [
     '08:00','08:30','09:00','09:30','10:00','10:30','11:00','11:30',
@@ -166,7 +186,7 @@
   const syncedUnloggedKeys = new Set();
   window.syncUnloggedBookingsToSupabase = async function(targetEqId){
     if(typeof db === 'undefined' || !db || typeof window.getUnloggedBookingLogs !== 'function') return;
-    const targets = targetEqId ? [targetEqId] : ['EQ-XRD-01', 'EQ-OM-ZEISS', 'EQ-UVVIS-01', 'EQ-FTIR-01'];
+    const targets = targetEqId ? [targetEqId] : (typeof window.getBookingEnabledEqIds === 'function' ? window.getBookingEnabledEqIds() : TARGET_IDS);
     for(let i = 0; i < targets.length; i++){
       const eqId = targets[i];
       if(eqId === 'EQ-XRD-01' && typeof xrdLogs !== 'undefined' && Array.isArray(xrdLogs)){
@@ -194,7 +214,7 @@
             scan_type: '',
             sample_name: '',
             meas_info: '',
-            sample_count: null,
+            sample_count: 1,
             affiliation: '',
             user_name: u.user_name || '',
             professor: '',
@@ -211,9 +231,12 @@
         }
       } else if(typeof equipmentSessions !== 'undefined' && Array.isArray(equipmentSessions)){
         const eqObj = (researchEquipments || []).find(function(e){ return e.id === eqId; }) || { id: eqId, code: eqId };
+        const eqTable = (window.LabEquipmentEngine && typeof window.LabEquipmentEngine.getTableName === 'function')
+          ? window.LabEquipmentEngine.getTableName(eqId)
+          : 'equipment_sessions';
         const existingForEq = equipmentSessions.filter(function(s){
-          return s.equipment_code !== 'BOOKING' && s.equipment_code !== 'ACTIVE_USE' && s.equipment_code !== 'VIP_CONFIG' && s.equipment_code !== 'SESS_MONTH_CACHE' &&
-            (s.equipment_id === eqId || s.equipment_code === eqObj.code);
+          return s.equipment_code !== 'BOOKING' && s.equipment_code !== 'ACTIVE_USE' && s.equipment_code !== 'VIP_CONFIG' && s.equipment_code !== 'SESS_MONTH_CACHE' && s.equipment_code !== 'SESS_PORTAL_META' &&
+            (s.equipment_id === eqId || s.equipment_code === eqObj.code || s.source_table === eqTable);
         });
         const unlogged = window.getUnloggedBookingLogs(eqId, existingForEq);
         for(let j = 0; j < unlogged.length; j++){
@@ -224,6 +247,7 @@
           const payload = {
             equipment_id: eqId,
             equipment_code: eqObj.code || eqId,
+            reservation_no: u.reservation_no || '',
             used_on: u.used_on,
             start_time: u.start_time,
             end_time: u.end_time || null,
@@ -232,14 +256,16 @@
             affiliation: '',
             professor: '',
             sample_name: '',
-            sample_count: null,
+            sample_count: 1,
             scan_type: '',
             status: 'unlogged_booking',
+            memo: u.memo || '',
             notes: u.memo || ''
           };
           try {
-            const { data: ins, error: err } = await db.from('equipment_sessions').insert(payload).select();
+            const { data: ins, error: err } = await db.from(eqTable).insert(payload).select();
             if(!err && ins && ins[0]){
+              ins[0].source_table = eqTable;
               equipmentSessions.unshift(ins[0]);
               try { localStorage.setItem('labstock_equipment_sessions', JSON.stringify(equipmentSessions)); } catch(_) {}
             }
@@ -480,20 +506,20 @@
         }
       }
     } else if(typeof equipmentSessions !== 'undefined' && Array.isArray(equipmentSessions)){
-      const toRemoveIds = [];
+      const toRemove = [];
       for(let i = equipmentSessions.length - 1; i >= 0; i--){
         const row = equipmentSessions[i];
         if(row && row.status === 'unlogged_booking' && (!eqId || row.equipment_id === eqId) && window.isBookingMatchedByRealLog(row, realLog)){
           if(!realLog.reservation_no && row.reservation_no) realLog.reservation_no = row.reservation_no;
-          if(row.id) toRemoveIds.push(row.id);
+          if(row.id) toRemove.push({ id: row.id, table: row.source_table || (window.LabEquipmentEngine ? window.LabEquipmentEngine.getTableName(eqId || row.equipment_id) : 'equipment_sessions') });
           equipmentSessions.splice(i, 1);
         }
       }
-      if(toRemoveIds.length){
+      if(toRemove.length){
         try { localStorage.setItem('labstock_equipment_sessions', JSON.stringify(equipmentSessions)); } catch(_) {}
         if(typeof db !== 'undefined' && db){
-          toRemoveIds.forEach(function(rid){
-            db.from('equipment_sessions').delete().eq('id', rid).then(function(){});
+          toRemove.forEach(function(item){
+            db.from(item.table).delete().eq('id', item.id).then(function(){});
           });
         }
       }
@@ -778,7 +804,8 @@
     if(!hub) return;
 
     let panel = $('genbaroBookingPanel');
-    if(TARGET_IDS.indexOf(eqId) < 0){
+    const enabledIds = (typeof window.getBookingEnabledEqIds === 'function') ? window.getBookingEnabledEqIds() : TARGET_IDS;
+    if(enabledIds.indexOf(eqId) < 0){
       if(panel) panel.style.display = 'none';
       return;
     }
@@ -787,9 +814,15 @@
       panel = document.createElement('section');
       panel.id = 'genbaroBookingPanel';
       panel.className = 'panel genbaro-booking-panel';
+    }
+    const wsBookSlot = $('wsBookingSlot');
+    const isXrd = (eqId === 'EQ-XRD-01');
+    if(!isXrd && wsBookSlot && $('dynamicEquipmentWorkspace') && !$('dynamicEquipmentWorkspace').classList.contains('hidden')){
+      if(panel.parentNode !== wsBookSlot) wsBookSlot.appendChild(panel);
+    } else {
       const twoBtnBar = $('quickEquipTwoBtnBar');
-      if(twoBtnBar) twoBtnBar.insertAdjacentElement('afterend', panel);
-      else hub.appendChild(panel);
+      if(twoBtnBar && panel.previousElementSibling !== twoBtnBar) twoBtnBar.insertAdjacentElement('afterend', panel);
+      else if(!twoBtnBar && panel.parentNode !== hub) hub.appendChild(panel);
     }
     panel.style.display = 'block';
 
@@ -993,9 +1026,11 @@
           toast('종료 시간은 시작 시간보다 뒤여야 합니다.');
           return;
         }
-        if(eqId === 'EQ-XRD-01' && !(typeof window.isHrxrdAfterHoursAllowed === 'function' && window.isHrxrdAfterHoursAllowed(curUser))){
+        const bkCfg = (window.LabEquipmentEngine && typeof window.LabEquipmentEngine.getWorkspaceConfig === 'function') ? window.LabEquipmentEngine.getWorkspaceConfig(eqId) : null;
+        const needAfterHours = bkCfg ? bkCfg.afterHoursRestricted : (eqId === 'EQ-XRD-01');
+        if(needAfterHours && !(typeof window.isHrxrdAfterHoursAllowed === 'function' && window.isHrxrdAfterHoursAllowed(curUser))){
           if(timeToMin(sTm) < 600 || timeToMin(eTm) > 1020){
-            toast('🔒 HRXRD는 10:00~17:00 외 시간대 예약이 지정사용자만 가능합니다.');
+            toast('🔒 ' + (bkCfg ? bkCfg.code : 'HRXRD') + '는 10:00~17:00 외 시간대 예약이 지정사용자만 가능합니다.');
             return;
           }
         }

@@ -17,8 +17,55 @@
   function saveLastLogMap(m){
     try { localStorage.setItem(LAST_LOG_KEY, JSON.stringify(m)); } catch(_) {}
   }
+  function getPresetUserScope(){
+    try {
+      const cu = (typeof getCurrentUser === 'function') ? getCurrentUser() : null;
+      if(cu && cu.username) return String(cu.username).trim().toLowerCase();
+      if(typeof session !== 'undefined' && session && session.user && !session.user.is_anonymous && session.user.id){
+        return String(session.user.id);
+      }
+    } catch(_) {}
+    return 'default';
+  }
+  function getEqLastPreset(eqId){
+    const map = getLastLogMap();
+    const uid = getPresetUserScope();
+    return map[uid + '|' + eqId] || map[eqId] || null;
+  }
+  function saveEqLastPreset(eqId, entry){
+    const map = getLastLogMap();
+    const uid = getPresetUserScope();
+    const old = map[uid + '|' + eqId] || map[eqId] || {};
+    const prevRecents = Array.isArray(old.recentSamples) ? old.recentSamples : [];
+    const curSample = String((entry && entry.sampleName) || '').trim();
+    const nextRecents = curSample
+      ? [curSample].concat(prevRecents.filter(function(x){ return x && x !== curSample; })).slice(0, 4)
+      : prevRecents;
+    const merged = Object.assign({}, old, entry, {
+      recentSamples: nextRecents,
+      updatedAt: Date.now()
+    });
+    map[uid + '|' + eqId] = merged;
+    map[eqId] = merged;
+    saveLastLogMap(map);
+    return merged;
+  }
+  function clearEqLastPreset(eqId){
+    const map = getLastLogMap();
+    const uid = getPresetUserScope();
+    delete map[uid + '|' + eqId];
+    delete map[eqId];
+    saveLastLogMap(map);
+  }
+  if(typeof window !== 'undefined'){
+    window._labEquipLastPreset = {
+      get: getEqLastPreset,
+      save: saveEqLastPreset,
+      clear: clearEqLastPreset
+    };
+  }
 
-  function ensureQuickBar(){
+  function ensureQuickBar(eqId){
     const hub = $('equipmentDetailHub');
     if(!hub) return null;
     let bar = $('quickEquipTwoBtnBar');
@@ -27,9 +74,15 @@
       bar.id = 'quickEquipTwoBtnBar';
       bar.className = 'panel';
       bar.style.cssText = 'margin:12px 0;padding:16px;border-radius:12px;border:1.5px solid var(--border);background:var(--bg-card,#ffffff);';
+    }
+    const wsSlot = $('wsQuickBarSlot');
+    const isXrd = (eqId === 'EQ-XRD-01');
+    if(!isXrd && wsSlot && $('dynamicEquipmentWorkspace') && !$('dynamicEquipmentWorkspace').classList.contains('hidden')){
+      if(bar.parentNode !== wsSlot) wsSlot.appendChild(bar);
+    } else {
       const topbar = hub.querySelector('.eq-detail-topbar');
-      if(topbar) topbar.insertAdjacentElement('afterend', bar);
-      else hub.prepend(bar);
+      if(topbar && bar.previousElementSibling !== topbar) topbar.insertAdjacentElement('afterend', bar);
+      else if(!topbar && bar.parentNode !== hub) hub.prepend(bar);
     }
     return bar;
   }
@@ -153,7 +206,7 @@
 
   window.renderQuickEquipTwoBtnBar = function(eqId){
     eqId = eqId || currentSelectedEquipment || 'EQ-XRD-01';
-    const bar = ensureQuickBar();
+    const bar = ensureQuickBar(eqId);
     if(!bar) return;
 
     const activeMap = getActiveMap();
@@ -163,9 +216,13 @@
     const isBusyByOther = curUse && curUse.user !== myName;
     const curBooking = !curUse ? findCurrentSlotBooking(eqId) : null;
     const isBookedByOther = !!(curBooking && (curBooking.rawUser || curBooking.user) !== myName);
+    const eqCfg = (window.LabEquipmentEngine && typeof window.LabEquipmentEngine.getWorkspaceConfig === 'function')
+      ? window.LabEquipmentEngine.getWorkspaceConfig(eqId)
+      : null;
+    const isRestrictedEq = eqCfg ? eqCfg.afterHoursRestricted : (eqId === 'EQ-XRD-01');
     const nowObj = new Date();
     const nowMin = nowObj.getHours() * 60 + nowObj.getMinutes();
-    const isXrdAfterHoursBlocked = (eqId === 'EQ-XRD-01') && !!curUser && (nowMin < 600 || nowMin >= 1020) && !(typeof window.isHrxrdAfterHoursAllowed === 'function' && window.isHrxrdAfterHoursAllowed(curUser));
+    const isXrdAfterHoursBlocked = isRestrictedEq && !!curUser && (nowMin < 600 || nowMin >= 1020) && !(typeof window.isHrxrdAfterHoursAllowed === 'function' && window.isHrxrdAfterHoursAllowed(curUser));
     const disableStart = !!(curUse || isBookedByOther || isXrdAfterHoursBlocked);
     const isEn = (localStorage.getItem('labstock_lang') === 'en');
 
@@ -199,8 +256,8 @@
       }
       const clickNow = new Date();
       const clickMin = clickNow.getHours() * 60 + clickNow.getMinutes();
-      if(eqId === 'EQ-XRD-01' && (clickMin < 600 || clickMin >= 1020) && !(typeof window.isHrxrdAfterHoursAllowed === 'function' && window.isHrxrdAfterHoursAllowed(curUser))){
-        toast('🔒 HRXRD는 10:00~17:00 외 시간대에 지정사용자만 사용 가능합니다.');
+      if(isRestrictedEq && (clickMin < 600 || clickMin >= 1020) && !(typeof window.isHrxrdAfterHoursAllowed === 'function' && window.isHrxrdAfterHoursAllowed(curUser))){
+        toast('🔒 ' + (eqCfg ? eqCfg.code : 'HRXRD') + '는 10:00~17:00 외 시간대에 지정사용자만 사용 가능합니다.');
         return;
       }
       const map = getActiveMap();
@@ -256,10 +313,12 @@
         if(typeof saveLocalStorage === 'function') saveLocalStorage();
         if(typeof renderXrdLogs === 'function') renderXrdLogs();
       } else if(typeof equipmentSessions !== 'undefined' && Array.isArray(equipmentSessions)){
+        const eqTable = eqCfg ? eqCfg.tableName : ((typeof getEquipmentLogTable === 'function') ? getEquipmentLogTable(eqId) : 'equipment_sessions');
         equipmentSessions.unshift({
           id: logId,
           equipment_id: eqId,
           equipment_code: eqCode,
+          source_table: eqTable,
           used_on: today(),
           start_time: map[eqId].startTimeText,
           end_time: '',
@@ -271,6 +330,9 @@
           notes: '사용 중'
         });
         if(typeof saveLocalStorage === 'function') saveLocalStorage();
+        if(window.LabEquipmentEngine && typeof window.LabEquipmentEngine.renderDynamicWorkspace === 'function'){
+          window.LabEquipmentEngine.renderDynamicWorkspace(eqId);
+        }
         if(typeof renderEquipmentTestSessions === 'function') renderEquipmentTestSessions(eqCode);
       }
 
@@ -293,9 +355,14 @@
     const activeMap = getActiveMap();
     const curUse = activeMap[eqId];
     if(!curUse) return;
-    const lastMap = getLastLogMap();
-    const prev = lastMap[eqId];
-    const isXrd = (eqId === 'EQ-XRD-01');
+    const curUser = typeof getCurrentUser === 'function' ? getCurrentUser() : null;
+    const prev = getEqLastPreset(eqId);
+    const eqCfg = (window.LabEquipmentEngine && typeof window.LabEquipmentEngine.getWorkspaceConfig === 'function')
+      ? window.LabEquipmentEngine.getWorkspaceConfig(eqId)
+      : null;
+    const isXrd = eqCfg ? eqCfg.isXrd : (eqId === 'EQ-XRD-01');
+    const eqCode = (eqCfg && eqCfg.code) || eqId;
+    const schema = (eqCfg && eqCfg.schema) ? eqCfg.schema : ((typeof EQUIPMENT_SCHEMAS !== 'undefined' && EQUIPMENT_SCHEMAS[eqId]) || null);
 
     let modal = $('quickEquipEndBackdrop');
     if(!modal){
@@ -306,53 +373,196 @@
       document.body.appendChild(modal);
     }
 
-    const prevSummary = prev
-      ? (isXrd
-          ? 'Chiller: ' + safe(prev.chillerStart || '22') + '→' + safe(prev.chillerEnd || '22') + '°C · Vacuum: ' + safe(prev.vacuumStart || '90') + '→' + safe(prev.vacuumEnd || '180') + 'mV · ' + safe(prev.align || 'PB') + ' / ' + safe(prev.scanType || '2theta-omega')
-          : '시료: ' + safe(prev.sampleName || '-') + ' · 조건: ' + safe(prev.condition || '-'))
+    const recentSamples = (prev && Array.isArray(prev.recentSamples)) ? prev.recentSamples : [];
+    const recentSampleChipsHtml = recentSamples.length
+      ? '<div class="qe-pill-group" style="margin-top:4px;">' +
+          '<span class="qe-field-sub" style="align-self:center;">최근:</span>' +
+          recentSamples.map(function(s){
+            return '<button type="button" class="qe-pill sm" data-qe-sample-pick="' + safe(s) + '">' + safe(s) + '</button>';
+          }).join('') +
+        '</div>'
       : '';
 
     const prevNotice = prev
-      ? '<div style="padding:10px 12px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;margin-bottom:12px;font-size:13px;color:#1e3a8a;">' +
-          '<b>💡 이전 사용과 동일한 조건으로 로그북을 작성할까요?</b><br>' +
-          '<span style="font-size:12px;color:#3b82f6;">' + prevSummary + '</span>' +
+      ? '<div class="qe-preset-banner">' +
+          '<div><b>💡 이전 설정 자동 불러옴</b> · 고정 수치와 SOP 점검은 자동 유지됩니다. <b>자주 바뀌는 항목만 1탭으로 고르고 종료</b>하세요.</div>' +
+          '<button type="button" class="qe-preset-reset-btn" id="btnResetQuickPreset">↺ 초기화</button>' +
         '</div>'
-      : '<div style="padding:10px 12px;background:#f8fafc;border:1px solid var(--border);border-radius:8px;margin-bottom:12px;font-size:13px;color:var(--ink);">첫 사용입니다. 아래 로그북 항목을 입력해 주세요.</div>';
+      : '<div style="padding:10px 12px;background:var(--bg-subtle,#f8fafc);border:1px solid var(--border);border-radius:10px;margin-bottom:12px;font-size:12.5px;color:var(--ink);">첫 기록 시 입력한 기본 설정·점검값은 <b>자동 저장</b>되어, 다음부터는 자주 바꾸는 항목만 1탭으로 수정해 종료할 수 있습니다.</div>';
 
-    const xrdFieldsHtml = isXrd
-      ? '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">' +
-          '<div><label style="display:block;font-size:12px;font-weight:700;margin-bottom:3px;">Chiller Start (°C)</label><input type="number" step="0.1" id="quickEndChillerStart" value="' + safe(prev ? (prev.chillerStart || '22') : '22') + '" style="width:100%;height:38px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;box-sizing:border-box;"></div>' +
-          '<div><label style="display:block;font-size:12px;font-weight:700;margin-bottom:3px;">Chiller End (°C)</label><input type="number" step="0.1" id="quickEndChillerEnd" value="' + safe(prev ? (prev.chillerEnd || '22') : '22') + '" style="width:100%;height:38px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;box-sizing:border-box;"></div>' +
-          '<div><label style="display:block;font-size:12px;font-weight:700;margin-bottom:3px;">Vacuum Start (mV)</label><input type="number" id="quickEndVacStart" value="' + safe(prev ? (prev.vacuumStart || '90') : '90') + '" style="width:100%;height:38px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;box-sizing:border-box;"></div>' +
-          '<div><label style="display:block;font-size:12px;font-weight:700;margin-bottom:3px;">Vacuum End (mV)</label><input type="number" id="quickEndVacEnd" value="' + safe(prev ? (prev.vacuumEnd || '180') : '180') + '" style="width:100%;height:38px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;box-sizing:border-box;"></div>' +
+    let frequentHtml = '';
+    let staticFieldsHtml = '';
+    let staticSummaryText = '';
+
+    if(isXrd){
+      const curAlign = (prev && prev.align) ? prev.align : 'PB';
+      const curScanStr = (prev && prev.scanType) ? prev.scanType : '2θ/ω';
+      const xrdAxes = ['θ/2θ', '2θ/ω', '2θ', 'ω', 'χ', 'φ'];
+      const curAxesList = String(curScanStr).split(',').map(function(x){ return x.trim(); }).filter(Boolean);
+      const customScanVal = curAxesList.filter(function(x){ return xrdAxes.indexOf(x) < 0; }).join(', ');
+
+      frequentHtml +=
+        '<div class="qe-field-block">' +
+          '<div class="qe-field-label"><span>🎯 광학 정렬 (Optics)</span><span class="qe-field-sub">1탭 전환</span></div>' +
+          '<div class="qe-pill-group">' +
+            '<button type="button" class="qe-pill' + (curAlign === 'PB' ? ' active' : '') + '" data-qe-align="PB">PB (Parallel Beam)</button>' +
+            '<button type="button" class="qe-pill' + (curAlign === 'BB' ? ' active' : '') + '" data-qe-align="BB">BB (Bragg-Brentano)</button>' +
+          '</div>' +
+          '<select id="quickEndAlign" hidden><option value="PB"' + (curAlign === 'PB' ? ' selected' : '') + '>PB</option><option value="BB"' + (curAlign === 'BB' ? ' selected' : '') + '>BB</option></select>' +
         '</div>' +
+        '<div class="qe-field-block">' +
+          '<div class="qe-field-label"><span>📐 Scan Axis (스캔 축 · 복수 선택)</span><span class="qe-field-sub">자주 변경</span></div>' +
+          '<div class="qe-pill-group" id="quickXrdScanChips">' +
+            xrdAxes.map(function(ax){
+              const on = curAxesList.indexOf(ax) >= 0;
+              return '<button type="button" class="qe-pill' + (on ? ' active' : '') + '" data-qe-xrd-scan="' + safe(ax) + '">' + safe(ax) + '</button>';
+            }).join('') +
+          '</div>' +
+          '<input type="text" id="quickEndScanOther" value="' + safe(customScanVal) + '" placeholder="기타 스캔 축 직접 입력 (예: XRR, GIXRD, RSM)" style="width:100%;height:34px;padding:4px 10px;border:1px solid var(--border);border-radius:8px;font-size:12px;box-sizing:border-box;margin-top:2px;">' +
+          '<input type="hidden" id="quickEndScanType" value="' + safe(curScanStr) + '">' +
+        '</div>';
+
+      const cs = prev ? (prev.chillerStart || '22') : '22';
+      const ce = prev ? (prev.chillerEnd || '22') : '22';
+      const vs = prev ? (prev.vacuumStart || '90') : '90';
+      const ve = prev ? (prev.vacuumEnd || '180') : '180';
+      const pChk = (prev && prev.checks) ? prev.checks : { xray_max_ok: true, position_ok: true, xray_min_ok: false };
+      const nowD = new Date();
+      const nowM = nowD.getHours() * 60 + nowD.getMinutes();
+      const isAfterH = (nowM < 600 || nowM >= 1020);
+      if(isAfterH && pChk.xray_min_ok === undefined) pChk.xray_min_ok = true;
+
+      staticSummaryText = 'Chiller ' + cs + '→' + ce + '°C · Vac ' + vs + '→' + ve + 'mV · SOP 자동완료';
+      staticFieldsHtml =
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">' +
-          '<div><label style="display:block;font-size:12px;font-weight:700;margin-bottom:3px;">Align</label><select id="quickEndAlign" style="width:100%;height:38px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;"><option value="PB"' + ((!prev || prev.align === 'PB') ? ' selected' : '') + '>PB</option><option value="BB"' + ((prev && prev.align === 'BB') ? ' selected' : '') + '>BB</option></select></div>' +
-          '<div><label style="display:block;font-size:12px;font-weight:700;margin-bottom:3px;">Scan type</label><input type="text" id="quickEndScanType" value="' + safe(prev ? (prev.scanType || '2theta-omega') : '2theta-omega') + '" style="width:100%;height:38px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;box-sizing:border-box;"></div>' +
-        '</div>'
-      : '<label style="display:block;font-size:13px;font-weight:700;margin-bottom:4px;">측정 조건</label>' +
-        '<input type="text" id="quickEndCond" value="' + safe(prev ? (prev.condition || '') : '') + '" placeholder="예: 파장 532nm, 배율 50x 등" style="width:100%;height:40px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;margin-bottom:10px;box-sizing:border-box;">';
+          '<div><label style="display:block;font-size:12px;font-weight:700;margin-bottom:3px;">Chiller Start (°C)</label><input type="number" step="0.1" id="quickEndChillerStart" value="' + safe(cs) + '" style="width:100%;height:36px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;box-sizing:border-box;"></div>' +
+          '<div><label style="display:block;font-size:12px;font-weight:700;margin-bottom:3px;">Chiller End (°C)</label><input type="number" step="0.1" id="quickEndChillerEnd" value="' + safe(ce) + '" style="width:100%;height:36px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;box-sizing:border-box;"></div>' +
+          '<div><label style="display:block;font-size:12px;font-weight:700;margin-bottom:3px;">Vacuum Start (mV)</label><input type="number" id="quickEndVacStart" value="' + safe(vs) + '" style="width:100%;height:36px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;box-sizing:border-box;"></div>' +
+          '<div><label style="display:block;font-size:12px;font-weight:700;margin-bottom:3px;">Vacuum End (mV)</label><input type="number" id="quickEndVacEnd" value="' + safe(ve) + '" style="width:100%;height:36px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;box-sizing:border-box;"></div>' +
+        '</div>' +
+        '<div style="font-size:12px;font-weight:800;margin:4px 0;">✅ 반복 SOP 점검 (자동 유지)</div>' +
+        '<div class="quick-end-checks">' +
+          '<label class="quick-end-chk-item"><input type="checkbox" data-qe-xrd-chk="xray_max_ok"' + (pChk.xray_max_ok !== false ? ' checked' : '') + '><span>사용 중 최대 출력 설정 (45 kV / 200 mA)</span></label>' +
+          '<label class="quick-end-chk-item"><input type="checkbox" data-qe-xrd-chk="position_ok"' + (pChk.position_ok !== false ? ' checked' : '') + '><span>사용 후 초기 각도(ZERO) 복귀 확인</span></label>' +
+          '<label class="quick-end-chk-item"><input type="checkbox" data-qe-xrd-chk="xray_min_ok"' + ((isAfterH ? pChk.xray_min_ok !== false : !!pChk.xray_min_ok) ? ' checked' : '') + '><span>사용 후 최저 출력(20 kV / 10 mA) 복귀 ' + (isAfterH ? '(시간외 필수)' : '(해당 시)') + '</span></label>' +
+        '</div>';
+    } else if(schema){
+      const prevParams = (prev && prev.parameters) ? prev.parameters : {};
+      if(Array.isArray(schema.options) && schema.options.length){
+        schema.options.forEach(function(opt){
+          const curOpt = prevParams[opt.key] !== undefined ? prevParams[opt.key] : opt.default;
+          frequentHtml +=
+            '<div class="qe-field-block">' +
+              '<div class="qe-field-label"><span>🔧 ' + safe(opt.label) + '</span><span class="qe-field-sub">1탭 선택</span></div>' +
+              '<div class="qe-pill-group">' +
+                (opt.choices || []).map(function(c){
+                  return '<button type="button" class="qe-pill' + (c === curOpt ? ' active' : '') + '" data-qe-opt-chip="' + safe(opt.key) + '" data-qe-opt-val="' + safe(c) + '">' + safe(c) + '</button>';
+                }).join('') +
+              '</div>' +
+              '<select hidden data-qe-opt="' + safe(opt.key) + '">' +
+                (opt.choices || []).map(function(c){ return '<option value="' + safe(c) + '"' + (c === curOpt ? ' selected' : '') + '>' + safe(c) + '</option>'; }).join('') +
+              '</select>' +
+            '</div>';
+        });
+      }
+      if(schema){
+        const stList = Array.isArray(schema.scanTypes) ? schema.scanTypes : [];
+        const curScan = (prev && prev.scanType && stList.indexOf(prev.scanType) >= 0) ? prev.scanType : (stList[0] || '');
+        frequentHtml +=
+          '<div class="qe-field-block">' +
+            '<div class="qe-field-label"><span>🔬 측정 / 공정 모드</span><span class="qe-field-sub">1탭 선택 · 직접 추가</span></div>' +
+            '<div class="qe-pill-group">' +
+              stList.map(function(st){
+                return '<button type="button" class="qe-pill' + (st === curScan ? ' active' : '') + '" data-qe-scan-chip="' + safe(st) + '">' + safe(st) + '</button>';
+              }).join('') +
+              '<button type="button" class="qe-pill sm qe-pill-add" id="btnQeQuickAddScan">+ 모드 추가</button>' +
+            '</div>' +
+            '<div class="qe-inline-add-bar hidden" id="qeInlineAddScanBar">' +
+              '<input type="text" id="qeInlineAddScanInp" placeholder="새 모드 이름 입력 (예: Anneal 300C)">' +
+              '<button type="button" class="btn btn-sm primary" id="btnQeInlineAddScanSave">추가</button>' +
+            '</div>' +
+            '<select hidden id="quickEndScanType">' +
+              stList.map(function(st){ return '<option value="' + safe(st) + '"' + (st === curScan ? ' selected' : '') + '>' + safe(st) + '</option>'; }).join('') +
+            '</select>' +
+          '</div>';
+      }
+
+      const readingBits = [];
+      if(Array.isArray(schema.readings) && schema.readings.length){
+        staticFieldsHtml += '<div class="quick-end-schema-grid">';
+        schema.readings.forEach(function(r){
+          const val = prevParams[r.key] !== undefined ? prevParams[r.key] : (r.placeholder || '');
+          if(val !== '') readingBits.push(r.label.split('(')[0].trim() + ' ' + val + (r.unit ? r.unit : ''));
+          staticFieldsHtml += '<div><label style="display:block;font-size:12px;font-weight:700;margin-bottom:3px;">' + safe(r.label) + (r.unit ? ' (' + safe(r.unit) + ')' : '') + '</label>' +
+            '<input type="number" step="' + safe(r.step || 'any') + '" data-qe-reading="' + safe(r.key) + '" value="' + safe(val) + '" style="width:100%;height:36px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;box-sizing:border-box;"></div>';
+        });
+        staticFieldsHtml += '</div>';
+      }
+      if(Array.isArray(schema.checks) && schema.checks.length){
+        staticFieldsHtml += '<div style="font-size:12px;font-weight:800;margin:6px 0 4px;">✅ ' + safe(eqCode) + ' 반복 SOP 점검 (자동 유지)</div><div class="quick-end-checks">';
+        schema.checks.forEach(function(chk){
+          const isChecked = (prevParams[chk.key] !== undefined) ? !!prevParams[chk.key] : true;
+          staticFieldsHtml += '<label class="quick-end-chk-item"><input type="checkbox" data-qe-chk="' + safe(chk.key) + '"' + (isChecked ? ' checked' : '') + '><span>' + safe(chk.label) + '</span></label>';
+        });
+        staticFieldsHtml += '</div>';
+      }
+      staticSummaryText = (readingBits.length ? readingBits.join(' · ') + ' · ' : '') + (staticFieldsHtml ? 'SOP·메모 확인' : '메모 입력');
+    } else {
+      frequentHtml = '<div class="qe-field-block"><label class="qe-field-label">측정 조건</label>' +
+        '<input type="text" id="quickEndCond" value="' + safe(prev ? (prev.condition || '') : '') + '" placeholder="예: 파장 532nm, 배율 50x 등" style="width:100%;height:38px;padding:6px 10px;border:1px solid var(--border);border-radius:8px;box-sizing:border-box;"></div>';
+      staticSummaryText = '메모 / 특이사항 입력';
+    }
+
+    const countMode = (schema && schema.countMode) || 'samples';
+    const countUnit = (schema && schema.countUnit !== undefined) ? schema.countUnit : (countMode === 'runs' ? '회' : '개');
+    const sampleLabelText = (schema && schema.sampleLabel) || '시료명 / 설명';
+    const curSamplesVal = (schema && schema.resetCountEachTime === false && prev && prev.samples) ? prev.samples : 1;
+    const countFieldHtml = (countMode === 'none')
+      ? '<input type="hidden" id="quickEndSamples" value="1">'
+      : ('<div>' +
+          '<label class="qe-field-label" style="margin-bottom:4px;">' + safe(countMode === 'runs' ? ('횟수 (' + (countUnit || '회') + ') *') : ('수량 (' + (countUnit || '개') + ') *')) + '</label>' +
+          '<div class="qe-stepper">' +
+            '<button type="button" id="btnQeCountMinus" aria-label="수량 감소">−</button>' +
+            '<input type="number" id="quickEndSamples" min="1" value="' + curSamplesVal + '">' +
+            '<button type="button" id="btnQeCountPlus" aria-label="수량 증가">+</button>' +
+          '</div>' +
+        '</div>');
 
     modal.innerHTML =
-      '<section class="modal" role="dialog" aria-modal="true" style="max-width:460px;width:min(460px,94vw);max-height:90dvh;overflow-y:auto;border-radius:14px;background:var(--bg-card,#fff);">' +
-        '<div class="modal-head" style="padding:14px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">' +
-          '<h3 style="margin:0;font-size:16px;font-weight:800;">⏹ 사용 종료 및 로그북 작성</h3>' +
+      '<section class="modal" role="dialog" aria-modal="true" style="max-width:490px;width:min(490px,95vw);max-height:90dvh;overflow-y:auto;border-radius:14px;background:var(--bg-card,#fff);">' +
+        '<div class="modal-head" style="padding:14px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
+          '<h3 style="margin:0;font-size:15.5px;font-weight:800;flex:1;">⏹ ' + safe(eqCode) + ' 사용 종료 · 일지 등록</h3>' +
+          '<button type="button" id="btnQeCustomizeSchema" class="qe-edit-schema-link" title="수량/횟수 단위, 모드 버튼, 항목 수정">⚙️ 양식 수정</button>' +
           '<button type="button" id="btnCloseQuickEnd" class="icon-btn">✕</button>' +
         '</div>' +
         '<div style="padding:16px;">' +
           prevNotice +
-          '<label style="display:block;font-size:13px;font-weight:700;margin-bottom:4px;">시료 개수 *</label>' +
-          '<input type="number" id="quickEndSamples" min="1" value="' + (prev ? (prev.samples || 1) : 1) + '" style="width:100%;height:42px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;margin-bottom:10px;box-sizing:border-box;">' +
-          '<div id="quickEndEditFields" style="display:' + (prev ? 'none' : 'block') + ';">' +
-            '<label style="display:block;font-size:13px;font-weight:700;margin-bottom:4px;">시료명 / 설명</label>' +
-            '<input type="text" id="quickEndSampleName" value="' + safe(prev ? (prev.sampleName || '') : '') + '" placeholder="예: MoS2/hBN, SiO2 wafer" style="width:100%;height:40px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;margin-bottom:10px;box-sizing:border-box;">' +
-            xrdFieldsHtml +
-            '<label style="display:block;font-size:13px;font-weight:700;margin-bottom:4px;">Memo / Issue (특이사항)</label>' +
-            '<textarea id="quickEndDetail" rows="2" placeholder="특이사항이 없으면 비워두세요" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;margin-bottom:10px;box-sizing:border-box;">' + safe(prev ? (prev.detail || '') : '') + '</textarea>' +
+          '<div class="qe-quick-zone">' +
+            '<div class="qe-field-block">' +
+              '<div class="qe-sample-row"' + (countMode === 'none' ? ' style="grid-template-columns:1fr;"' : '') + '>' +
+                '<div>' +
+                  '<label class="qe-field-label" style="margin-bottom:4px;">' + safe(sampleLabelText) + '</label>' +
+                  '<input type="text" id="quickEndSampleName" value="' + safe(prev ? (prev.sampleName || '') : '') + '" placeholder="예: MoS2/hBN, SiO2 wafer (선택)" style="width:100%;height:38px;padding:6px 10px;border:1px solid var(--border);border-radius:8px;box-sizing:border-box;">' +
+                '</div>' +
+                countFieldHtml +
+              '</div>' +
+              recentSampleChipsHtml +
+            '</div>' +
+            frequentHtml +
           '</div>' +
-          '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">' +
-            (prev ? '<button type="button" id="btnQuickEndToggleEdit" class="btn" style="flex:1;min-height:46px;border-radius:8px;">✏️ 내용 수정 후 작성</button>' : '') +
-            '<button type="button" id="btnQuickEndConfirm" class="btn primary" style="flex:1;min-height:46px;background:#059669;border-color:#059669;color:#fff;font-weight:800;border-radius:8px;">' + (prev ? '✓ 예, 동일하게 종료' : '✓ 로그북 저장 후 종료') + '</button>' +
+          '<details class="qe-static-details" id="quickEndStaticDetails"' + (prev ? '' : ' open') + '>' +
+            '<summary>' +
+              '<span>⚙️ ' + (staticFieldsHtml ? '고정 수치 · SOP 점검 · 메모 ▾' : '메모 / 특이사항 입력 ▾') + '</span>' +
+              '<span class="qe-static-summary-tag">' + safe(staticSummaryText) + '</span>' +
+            '</summary>' +
+            '<div class="qe-static-body">' +
+              staticFieldsHtml +
+              '<label style="display:block;font-size:12px;font-weight:700;margin:6px 0 3px;">Memo / Issue (특이사항)</label>' +
+              '<textarea id="quickEndDetail" rows="2" placeholder="특이사항이 없으면 비워두세요" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;box-sizing:border-box;">' + safe(prev ? (prev.detail || '') : '') + '</textarea>' +
+            '</div>' +
+          '</details>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+            '<button type="button" id="btnQuickEndConfirm" class="btn primary" style="flex:1;min-height:48px;background:#059669;border-color:#059669;color:#fff;font-weight:800;font-size:15px;border-radius:10px;">' + (prev ? '✓ 선택값 그대로 저장 후 종료' : '✓ 기본 설정 저장 후 사용 종료') + '</button>' +
           '</div>' +
         '</div>' +
       '</section>';
@@ -360,15 +570,103 @@
     modal.classList.add('open');
 
     $('btnCloseQuickEnd').onclick = function(){ modal.classList.remove('open'); };
-    const toggleBtn = $('btnQuickEndToggleEdit');
-    if(toggleBtn){
-      toggleBtn.onclick = function(){
-        const box = $('quickEndEditFields');
-        if(box) box.style.display = 'block';
-        toggleBtn.style.display = 'none';
-        $('btnQuickEndConfirm').textContent = '✓ 수정 내용으로 종료';
+    const custBtn = $('btnQeCustomizeSchema');
+    if(custBtn && window.LabEquipmentEngine && typeof window.LabEquipmentEngine.openSchemaCustomizer === 'function'){
+      custBtn.onclick = function(){
+        window.LabEquipmentEngine.openSchemaCustomizer(eqId, function(){
+          openQuickEndPopup(eqId);
+        });
       };
     }
+    const btnQuickAdd = $('btnQeQuickAddScan');
+    const inlineAddBar = $('qeInlineAddScanBar');
+    const inlineAddInp = $('qeInlineAddScanInp');
+    const inlineAddSave = $('btnQeInlineAddScanSave');
+    if(btnQuickAdd && inlineAddBar){
+      btnQuickAdd.onclick = function(){
+        inlineAddBar.classList.toggle('hidden');
+        if(!inlineAddBar.classList.contains('hidden') && inlineAddInp) inlineAddInp.focus();
+      };
+    }
+    const commitQuickAddScan = function(){
+      const val = inlineAddInp ? inlineAddInp.value.trim() : '';
+      if(!val) return;
+      if(window.LabEquipmentEngine && typeof window.LabEquipmentEngine.addQuickScanModeToSchema === 'function'){
+        window.LabEquipmentEngine.addQuickScanModeToSchema(eqId, val);
+      }
+      saveEqLastPreset(eqId, Object.assign({}, prev || {}, { scanType: val }));
+      toast('✓ "' + val + '" 모드 버튼을 추가했습니다.');
+      openQuickEndPopup(eqId);
+    };
+    if(inlineAddSave) inlineAddSave.onclick = commitQuickAddScan;
+    if(inlineAddInp) inlineAddInp.onkeydown = function(e){ if(e.key === 'Enter'){ e.preventDefault(); commitQuickAddScan(); } };
+
+    const resetBtn = $('btnResetQuickPreset');
+    if(resetBtn){
+      resetBtn.onclick = function(){
+        clearEqLastPreset(eqId);
+        toast('↺ ' + eqCode + ' 저장된 직전 설정을 초기화했습니다.');
+        openQuickEndPopup(eqId);
+      };
+    }
+
+    const cntMinus = $('btnQeCountMinus');
+    const cntPlus = $('btnQeCountPlus');
+    const cntInp = $('quickEndSamples');
+    if(cntMinus && cntInp) cntMinus.onclick = function(){ cntInp.value = Math.max(1, (parseInt(cntInp.value || '1', 10) || 1) - 1); };
+    if(cntPlus && cntInp) cntPlus.onclick = function(){ cntInp.value = Math.max(1, (parseInt(cntInp.value || '1', 10) || 1) + 1); };
+
+    modal.querySelectorAll('[data-qe-sample-pick]').forEach(function(b){
+      b.onclick = function(){
+        const inp = $('quickEndSampleName');
+        if(inp) inp.value = b.dataset.qeSamplePick;
+      };
+    });
+
+    modal.querySelectorAll('[data-qe-align]').forEach(function(b){
+      b.onclick = function(){
+        modal.querySelectorAll('[data-qe-align]').forEach(function(x){ x.classList.remove('active'); });
+        b.classList.add('active');
+        const sel = $('quickEndAlign');
+        if(sel) sel.value = b.dataset.qeAlign;
+      };
+    });
+
+    function syncQuickXrdScanType(){
+      const activeAxes = Array.from(modal.querySelectorAll('[data-qe-xrd-scan].active')).map(function(x){ return x.dataset.qeXrdScan; });
+      const otherVal = ($('quickEndScanOther') ? $('quickEndScanOther').value : '').trim();
+      if(otherVal) activeAxes.push(otherVal);
+      const hid = $('quickEndScanType');
+      if(hid) hid.value = activeAxes.join(', ') || 'θ/2θ';
+    }
+    modal.querySelectorAll('[data-qe-xrd-scan]').forEach(function(b){
+      b.onclick = function(){
+        b.classList.toggle('active');
+        syncQuickXrdScanType();
+      };
+    });
+    const scanOtherEl = $('quickEndScanOther');
+    if(scanOtherEl) scanOtherEl.oninput = syncQuickXrdScanType;
+
+    modal.querySelectorAll('[data-qe-opt-chip]').forEach(function(b){
+      b.onclick = function(){
+        const optKey = b.dataset.qeOptChip;
+        const optVal = b.dataset.qeOptVal;
+        modal.querySelectorAll('[data-qe-opt-chip="' + optKey + '"]').forEach(function(x){ x.classList.remove('active'); });
+        b.classList.add('active');
+        const sel = modal.querySelector('[data-qe-opt="' + optKey + '"]');
+        if(sel) sel.value = optVal;
+      };
+    });
+
+    modal.querySelectorAll('[data-qe-scan-chip]').forEach(function(b){
+      b.onclick = function(){
+        modal.querySelectorAll('[data-qe-scan-chip]').forEach(function(x){ x.classList.remove('active'); });
+        b.classList.add('active');
+        const sel = $('quickEndScanType');
+        if(sel) sel.value = b.dataset.qeScanChip;
+      };
+    });
 
     $('btnQuickEndConfirm').onclick = function(){
       const samples = Math.max(1, parseInt($('quickEndSamples').value || '1', 10));
@@ -381,41 +679,67 @@
       const vacStart = $('quickEndVacStart') ? $('quickEndVacStart').value : '90';
       const vacEnd = $('quickEndVacEnd') ? $('quickEndVacEnd').value : '180';
       const align = $('quickEndAlign') ? $('quickEndAlign').value : 'PB';
-      const scanType = ($('quickEndScanType') ? $('quickEndScanType').value : '2theta-omega').trim();
+      if(isXrd) syncQuickXrdScanType();
+      const scanType = ($('quickEndScanType') ? $('quickEndScanType').value : (schema && schema.scanTypes ? schema.scanTypes[0] : 'θ/2θ')).trim();
+
+      const xrdChecks = {};
+      modal.querySelectorAll('[data-qe-xrd-chk]').forEach(function(chk){
+        xrdChecks[chk.dataset.qeXrdChk] = !!chk.checked;
+      });
+
+      const dynamicParams = {};
+      modal.querySelectorAll('[data-qe-reading]').forEach(function(inp){
+        if(inp.value !== '') dynamicParams[inp.dataset.qeReading] = parseFloat(inp.value);
+      });
+      modal.querySelectorAll('[data-qe-opt]').forEach(function(sel){
+        dynamicParams[sel.dataset.qeOpt] = sel.value;
+      });
+      modal.querySelectorAll('[data-qe-chk]').forEach(function(chk){
+        dynamicParams[chk.dataset.qeChk] = !!chk.checked;
+      });
 
       const nowMs = Date.now();
       const rawMins = Math.max(1, Math.round((nowMs - (curUse.startMs || nowMs)) / 60000));
       const mins = Math.max(30, Math.ceil(rawMins / 30) * 30);
 
-      const lm = getLastLogMap();
-      lm[eqId] = {
+      saveEqLastPreset(eqId, {
         sampleName: sampleName, samples: samples, condition: cond, detail: detail,
-        chillerStart: chillerStart, chillerEnd: chillerEnd, vacuumStart: vacStart, vacuumEnd: vacEnd, align: align, scanType: scanType
-      };
-      saveLastLogMap(lm);
+        scanType: scanType, parameters: dynamicParams,
+        chillerStart: chillerStart, chillerEnd: chillerEnd, vacuumStart: vacStart, vacuumEnd: vacEnd,
+        align: align, checks: xrdChecks
+      });
 
-      const eqObj = (researchEquipments || []).find(function(e){ return e.id === eqId; });
-      const eqCode = eqObj ? eqObj.code : eqId;
+      const eqTable = (eqCfg && eqCfg.tableName) || ((typeof getEquipmentLogTable === 'function') ? getEquipmentLogTable(eqId) : 'equipment_sessions');
       const nowD = new Date(nowMs);
       const endTimeText = pad(nowD.getHours()) + ':' + pad(nowD.getMinutes());
       const affilStr = curUse.affiliation + ' (' + curUse.is_center + '/' + curUse.campus_type + '/' + curUse.is_energy_dept + ')';
       const noteStr = isXrd
         ? (sampleName ? sampleName + ' | ' : '') + align + ' / ' + scanType + (detail ? ' | ' + detail : '')
-        : (sampleName ? '시료: ' + sampleName + ' | ' : '') + (cond ? '[' + cond + '] ' : '') + detail;
+        : (sampleName ? '시료: ' + sampleName + ' | ' : '') + (scanType ? '[' + scanType + '] ' : '') + (cond ? '[' + cond + '] ' : '') + detail;
 
       if(isXrd && typeof xrdLogs !== 'undefined' && Array.isArray(xrdLogs)){
+        const maxOk = xrdChecks.xray_max_ok !== undefined ? !!xrdChecks.xray_max_ok : true;
+        const posOk = xrdChecks.position_ok !== undefined ? !!xrdChecks.position_ok : true;
+        const minOk = xrdChecks.xray_min_ok !== undefined ? !!xrdChecks.xray_min_ok : false;
         const existing = curUse.logId ? xrdLogs.find(function(l){ return l.id === curUse.logId; }) : null;
+        let targetRef = existing;
         if(existing){
           existing.end_time = endTimeText;
           existing.duration_min = mins;
           existing.sample_count = samples;
+          existing.sample_name = sampleName;
           existing.chiller_start = Number(chillerStart);
           existing.chiller_end = Number(chillerEnd);
           existing.vacuum_start = Number(vacStart);
           existing.vacuum_end = Number(vacEnd);
+          existing.xray_max_ok = maxOk;
+          existing.position_ok = posOk;
+          existing.xray_min_ok = minOk;
+          existing.align = align;
           existing.alignment = align;
           existing.scan_type = scanType;
           existing.status = 'completed';
+          existing.memo = detail;
           existing.notes = noteStr;
         } else {
           const newXrdObj = {
@@ -424,88 +748,120 @@
             start_time: curUse.startTimeText || '',
             end_time: endTimeText,
             duration_min: mins,
+            sample_name: sampleName,
             sample_count: samples,
             chiller_start: Number(chillerStart),
             chiller_end: Number(chillerEnd),
             vacuum_start: Number(vacStart),
             vacuum_end: Number(vacEnd),
+            xray_max_ok: maxOk,
+            position_ok: posOk,
+            xray_min_ok: minOk,
+            align: align,
             alignment: align,
             scan_type: scanType,
             user_name: curUse.user,
             affiliation: affilStr,
             status: 'completed',
+            memo: detail,
             notes: noteStr
           };
           if(typeof window.dedupeUnloggedBookingsForRealLog === 'function'){
             window.dedupeUnloggedBookingsForRealLog('EQ-XRD-01', newXrdObj);
           }
           xrdLogs.unshift(newXrdObj);
+          targetRef = newXrdObj;
         }
         if(typeof db !== 'undefined' && db){
           db.from('xrd_logs').insert({
             used_on: today(),
-            start_time: curUse.startTimeText || '',
+            start_time: curUse.startTimeText || '10:00',
             end_time: endTimeText,
             duration_min: mins,
+            sample_name: sampleName,
             sample_count: samples,
             chiller_start: Number(chillerStart),
             chiller_end: Number(chillerEnd),
             vacuum_start: Number(vacStart),
             vacuum_end: Number(vacEnd),
-            alignment: align,
+            xray_max_ok: maxOk,
+            position_ok: posOk,
+            xray_min_ok: minOk,
+            align: align,
             scan_type: scanType,
             user_name: curUse.user,
             affiliation: affilStr,
-            status: 'completed',
-            notes: noteStr
-          }).then(function(r){ if(r && r.error) console.warn('xrd_logs insert:', r.error.message); });
+            status: 'done',
+            memo: noteStr
+          }).select().then(function(r){
+            if(r && r.error) console.warn('xrd_logs insert:', r.error.message);
+            else if(r && r.data && r.data[0] && targetRef){
+              targetRef.id = r.data[0].id;
+              if(typeof saveLocalStorage === 'function') saveLocalStorage();
+            }
+          });
         }
         if(typeof saveLocalStorage === 'function') saveLocalStorage();
         if(typeof renderXrdLogs === 'function') renderXrdLogs();
       } else if(typeof equipmentSessions !== 'undefined' && Array.isArray(equipmentSessions)){
         const existing = curUse.logId ? equipmentSessions.find(function(s){ return s.id === curUse.logId; }) : null;
+        let targetRef = existing;
+        const sesData = {
+          id: 'SES-' + nowMs,
+          equipment_id: eqId,
+          equipment_code: eqCode,
+          source_table: eqTable,
+          used_on: today(),
+          start_time: curUse.startTimeText || '10:00',
+          end_time: endTimeText,
+          duration_min: mins,
+          sample_name: sampleName,
+          sample_count: samples,
+          scan_type: scanType,
+          parameters: dynamicParams,
+          user_name: curUse.user,
+          affiliation: affilStr,
+          professor: curUser ? (curUser.advisor || '') : '',
+          status: 'completed',
+          memo: detail || noteStr,
+          notes: noteStr
+        };
         if(existing){
-          existing.end_time = endTimeText;
-          existing.duration_min = mins;
-          existing.sample_count = samples;
-          existing.status = 'completed';
-          existing.notes = noteStr;
+          Object.assign(existing, sesData, { id: existing.id });
         } else {
-          const newSesObj = {
-            id: 'SES-' + nowMs,
-            equipment_id: eqId,
-            equipment_code: eqCode,
-            used_on: today(),
-            start_time: curUse.startTimeText || '',
-            end_time: endTimeText,
-            duration_min: mins,
-            sample_count: samples,
-            user_name: curUse.user,
-            affiliation: affilStr,
-            status: 'completed',
-            notes: noteStr
-          };
           if(typeof window.dedupeUnloggedBookingsForRealLog === 'function'){
-            window.dedupeUnloggedBookingsForRealLog(eqId, newSesObj);
+            window.dedupeUnloggedBookingsForRealLog(eqId, sesData);
           }
-          equipmentSessions.unshift(newSesObj);
+          equipmentSessions.unshift(sesData);
+          targetRef = sesData;
         }
         if(typeof db !== 'undefined' && db){
-          db.from('equipment_sessions').insert({
-            equipment_id: eqId,
-            equipment_code: eqCode,
-            used_on: today(),
-            start_time: curUse.startTimeText || '',
-            end_time: endTimeText,
-            duration_min: mins,
-            sample_count: samples,
-            user_name: curUse.user,
-            affiliation: affilStr,
-            status: 'completed',
-            notes: noteStr
-          }).then(function(r){ if(r && r.error) console.warn('equipment_sessions insert:', r.error.message); });
+          const dbPayload = (typeof buildEquipmentSpecificPayload === 'function')
+            ? buildEquipmentSpecificPayload(eqTable, sesData)
+            : {
+                equipment_id: eqId, equipment_code: eqCode, used_on: sesData.used_on,
+                start_time: sesData.start_time, end_time: sesData.end_time, duration_min: mins,
+                sample_name: sampleName, sample_count: samples, scan_type: scanType,
+                parameters: dynamicParams, user_name: curUse.user, affiliation: affilStr,
+                professor: sesData.professor, status: 'completed', memo: sesData.memo, notes: noteStr
+              };
+          db.from(eqTable).insert(dbPayload).select().then(function(r){
+            if(r && r.error){
+              console.warn(eqTable + ' insert:', r.error.message);
+            } else if(r && r.data && r.data[0] && targetRef){
+              targetRef.id = r.data[0].id;
+              targetRef.source_table = eqTable;
+              if(typeof saveLocalStorage === 'function') saveLocalStorage();
+              if(window.LabEquipmentEngine && typeof window.LabEquipmentEngine.renderDynamicWorkspace === 'function'){
+                window.LabEquipmentEngine.renderDynamicWorkspace(eqId);
+              }
+            }
+          });
         }
         if(typeof saveLocalStorage === 'function') saveLocalStorage();
+        if(window.LabEquipmentEngine && typeof window.LabEquipmentEngine.renderDynamicWorkspace === 'function'){
+          window.LabEquipmentEngine.renderDynamicWorkspace(eqId);
+        }
         if(typeof renderEquipmentTestSessions === 'function') renderEquipmentTestSessions(eqCode);
       }
 
