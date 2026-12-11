@@ -1143,6 +1143,13 @@ async function refreshAdminState(){
 
   if(!admin){
     try { localStorage.removeItem('labstock_is_admin'); } catch(_){}
+    try {
+      const curU = (typeof getCurrentUser === 'function') ? getCurrentUser() : null;
+      if(curU && (curU.role === 'admin' || (curU.username && (curU.username.toLowerCase() === '2dqh' || curU.username.toLowerCase() === 'admin')))){
+        localStorage.removeItem('labstock_current_user');
+        window.__hadStaleAdminSession = true;
+      }
+    } catch(_){}
   }
 
   setAdminUI();
@@ -9039,11 +9046,12 @@ function openModal(mode, id){
     }
 
     parts.push('<div class="auth-login-brand-banner" style="margin-bottom:12px;">');
-    parts.push('  <span class="auth-login-brand-icon">⚙️</span>');
+    parts.push('  <span class="auth-login-brand-icon">' + (isAdmin() ? '👑' : '⚙️') + '</span>');
     parts.push('  <div class="auth-login-brand-text">');
-    parts.push('    <span class="auth-login-brand-title">회원정보 수정 (Edit Profile)</span>');
+    parts.push('    <span class="auth-login-brand-title">' + (isAdmin() ? '관리자 회원정보 (Admin)' : '회원정보 수정 (Edit Profile)') + '</span>');
     parts.push('    <span class="auth-login-brand-sub">본인 확인을 위해 현재 비밀번호를 입력해주세요.</span>');
     parts.push('  </div>');
+    parts.push('  <button type="button" class="btn btn-sm" id="btnProfileModalLogout" style="margin-left:auto;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;font-weight:700;white-space:nowrap;">🚪 로그아웃</button>');
     parts.push('</div>');
 
     parts.push('<label class="field">User ID (아이디)<input name="username" value="' + safe(curU.username || '') + '" readonly style="background:var(--bg-subtle,#f1f5f9);color:var(--ink-light,#64748b);cursor:not-allowed;font-weight:600;"></label>');
@@ -9096,6 +9104,7 @@ function openModal(mode, id){
     parts.push('</div>');
 
     parts.push('<label class="field">User ID / Email (아이디 또는 이메일) *<input name="username" required placeholder="User ID or Email" autocomplete="username"></label>');
+    parts.push('<p style="margin:6px 0 0;font-size:11.5px;color:var(--ink-light,#64748b);line-height:1.4;">💡 일반 연구원: 개인 아이디 · 관리자(기술원): <b>2DQH</b> 또는 <b>admin</b> 입력</p>');
     parts.push('<label class="field" style="margin-top:10px">Password (비밀번호) *<input name="password" type="password" required autocomplete="current-password" placeholder="Password"></label>');
 
     parts.push('<div style="display:flex;justify-content:flex-end;align-items:center;margin-top:10px;">');
@@ -9108,6 +9117,16 @@ function openModal(mode, id){
   }
 
   $('modalBody').innerHTML = parts.join('');
+
+  if(mode === 'profile'){
+    const profLogoutBtn = $('btnProfileModalLogout');
+    if(profLogoutBtn){
+      profLogoutBtn.addEventListener('click', function(){
+        closeModal();
+        if(typeof handleLogout === 'function') handleLogout();
+      });
+    }
+  }
 
   if(mode === 'borrow'){
     const btnToggleBorrow = $('modalBody').querySelector('#btnToggleBorrowUserEdit');
@@ -9894,7 +9913,10 @@ async function saveForm(e){
         return;
       }
 
-      // D. 신규 아이디인 경우 간편 자동 연동
+      // D. 신규 아이디인 경우 간편 자동 연동 (이메일 오입력은 차단하여 관리자 오타 시 일반계정 전환 방지)
+      if(inputId.includes('@')){
+        throw new Error('등록되지 않은 이메일입니다. 관리자는 2DQH / 2dqh2024@gmail.com 으로 로그인하세요.');
+      }
       const autoUser = {
         username: inputId,
         password: inputPass,
@@ -10374,66 +10396,73 @@ function exportHistoryCsv(){
 // [관리자 로그아웃 처리]
 // ==========================================
 async function handleLogout(){
+  session = null;
+  admin = false;
+
+  // 1. 사용자 세션 및 로컬스토리지 캐시 즉시 삭제
+  if(typeof setCurrentUser === 'function'){
+    setCurrentUser(null);
+  } else {
+    try { localStorage.removeItem('labstock_current_user'); } catch(_){}
+  }
+
+  try {
+    localStorage.removeItem('labstock_is_admin');
+    localStorage.removeItem('xrd_user_name');
+    localStorage.removeItem('xrd_affiliation');
+    localStorage.removeItem('xrd_professor');
+    localStorage.removeItem('labstock_last_borrower_name');
+    localStorage.removeItem('labstock_last_borrower_affil');
+    localStorage.removeItem('labstock_last_borrower_advisor');
+    if(document.documentElement) document.documentElement.classList.remove('is-admin', 'is-logged-in');
+    if(document.body) document.body.classList.remove('is-admin');
+  } catch(e){}
+
+  // 2. 폼 입력값 초기화
+  try {
+    const f = $('xrdForm');
+    if(f){
+      if(f.user_name) f.user_name.value = '';
+      if(f.professor) f.professor.value = '';
+      if(f.affiliation) f.affiliation.value = '';
+    }
+    if($('modalChemHandler')) $('modalChemHandler').value = '';
+  } catch(e){}
+
+  // 3. UI 상태 즉시 갱신 (네트워크 지연 없이 0ms 로그아웃 반영)
+  if(typeof setAdminUI === 'function') setAdminUI();
+  if(typeof updateUserUI === 'function') updateUserUI();
+
+  // 4. 관리자 전용 화면에 머물고 있을 경우 즉시 비품 현황으로 복귀
+  const currentView = document.querySelector('.view.active');
+  if(currentView && (currentView.id === 'view-history' || currentView.id === 'view-dashboard' || currentView.classList.contains('admin-only'))){
+    showView('inventory');
+  }
+
+  closeMobileDrawer();
+  toast('로그아웃되었습니다.');
+  render();
+
+  // 5. Supabase Auth 서버 세션 및 토큰 정리 (최대 800ms 대기)
   try {
     if(db && db.auth){
-      await db.auth.signOut().catch(function(e){ console.warn('Supabase signOut error:', e); });
+      const signOutPromise = db.auth.signOut().catch(function(e){ console.warn('Supabase signOut error:', e); });
+      await Promise.race([
+        signOutPromise,
+        new Promise(function(resolve){ setTimeout(resolve, 800); })
+      ]);
     }
   } catch(err){
     console.warn('SignOut exception:', err);
   } finally {
-    session = null;
-    admin = false;
-
-    // 1. 사용자 세션 및 로컬스토리지 캐시 완전 삭제
-    if(typeof setCurrentUser === 'function'){
-      setCurrentUser(null);
-    } else {
-      try { localStorage.removeItem('labstock_current_user'); } catch(_){}
-    }
-
     try {
-      localStorage.removeItem('labstock_is_admin');
-      localStorage.removeItem('xrd_user_name');
-      localStorage.removeItem('xrd_affiliation');
-      localStorage.removeItem('xrd_professor');
-      localStorage.removeItem('labstock_last_borrower_name');
-      localStorage.removeItem('labstock_last_borrower_affil');
-      localStorage.removeItem('labstock_last_borrower_advisor');
-
       for(let i = localStorage.length - 1; i >= 0; i--){
         const key = localStorage.key(i);
         if(key && (key.startsWith('sb-') || key.includes('auth-token') || key === 'supabase.auth.token')){
           localStorage.removeItem(key);
         }
       }
-      if(document.documentElement) document.documentElement.classList.remove('is-admin');
-      if(document.body) document.body.classList.remove('is-admin');
-    } catch(e){}
-
-    // 2. 폼 입력값 초기화
-    try {
-      const f = $('xrdForm');
-      if(f){
-        if(f.user_name) f.user_name.value = '';
-        if(f.professor) f.professor.value = '';
-        if(f.affiliation) f.affiliation.value = '';
-      }
-      if($('modalChemHandler')) $('modalChemHandler').value = '';
-    } catch(e){}
-
-    // 3. UI 상태 전면 갱신
-    if(typeof setAdminUI === 'function') setAdminUI();
-    if(typeof updateUserUI === 'function') updateUserUI();
-
-    // 4. 관리자 전용 화면에 머물고 있을 경우 즉시 비품 현황으로 복귀
-    const currentView = document.querySelector('.view.active');
-    if(currentView && (currentView.id === 'view-history' || currentView.id === 'view-dashboard' || currentView.classList.contains('admin-only'))){
-      showView('inventory');
-    }
-
-    closeMobileDrawer();
-    toast('로그아웃되었습니다.');
-    render();
+    } catch(_){}
   }
 }
 
@@ -11261,9 +11290,10 @@ function bindEvents(){
       return;
     }
 
-    const logoutTarget = target.closest('#logoutBtn, #sidebarLogoutBtn');
+    const logoutTarget = target.closest('#logoutBtn, #sidebarLogoutBtn, #sidebarUserLogoutBtn');
     if(logoutTarget){
       e.preventDefault();
+      closeMobileDrawer();
       handleLogout();
       return;
     }
@@ -11291,6 +11321,8 @@ function bindEvents(){
 
       case 'logoutBtn':
       case 'sidebarLogoutBtn':
+      case 'sidebarUserLogoutBtn':
+        closeMobileDrawer();
         handleLogout();
         break;
 
@@ -11577,7 +11609,7 @@ function bindEvents(){
     closeMobileDrawer();
     openModal('login');
   });
-  addEvt('logoutBtn', 'click', handleLogout);
+  // (로그인·로그아웃 클릭은 상단 document 위임 리스너에서 단일 처리하여 이중 호출 방지)
 
   addEvt('userProfileBadge', 'click', function(){
     if(typeof openModal === 'function') openModal('profile');
@@ -11592,7 +11624,6 @@ function bindEvents(){
     closeMobileDrawer();
     if(typeof openModal === 'function') openModal('profile');
   });
-  addEvt('sidebarLogoutBtn', 'click', handleLogout);
 
   addEvt('btnTestDriveEquipment', 'click', function(e){
     e.preventDefault();
@@ -21167,6 +21198,22 @@ async function initApp(){
     console.warn('세션 확인 실패:', err);
   }
   await refreshAdminState();
+  if(window.__hadStaleAdminSession){
+    window.__hadStaleAdminSession = false;
+    toast('관리자 인증 세션이 만료되어 로그아웃되었습니다. 다시 로그인해 주세요.');
+  }
+  if(!window.__authListenerBound && db && db.auth && typeof db.auth.onAuthStateChange === 'function'){
+    window.__authListenerBound = true;
+    db.auth.onAuthStateChange(function(event, nextSession){
+      if(event === 'SIGNED_OUT'){
+        session = null;
+        refreshAdminState();
+      } else if((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && nextSession){
+        session = nextSession;
+        refreshAdminState();
+      }
+    });
+  }
 
   await loadData();
   subscribeRealtime();
@@ -21262,10 +21309,15 @@ function saveRegisteredUsers(list){
 function updateUserUI(){
   const u = getCurrentUser();
   const isAdm = isAdmin();
+  const isLoggedIn = Boolean(u || isAdm);
+
+  try {
+    if(document.documentElement) document.documentElement.classList.toggle('is-logged-in', isLoggedIn);
+  } catch(_) {}
 
   const userOnlyEls = document.querySelectorAll('.user-only');
   userOnlyEls.forEach(function(el){
-    el.classList.toggle('hidden', !(u || isAdm));
+    el.classList.toggle('hidden', !isLoggedIn);
   });
 
   const topBadge = $('userProfileBadge');
@@ -21280,13 +21332,15 @@ function updateUserUI(){
   const sUserSub = $('sidebarUserSub');
   const sAdminProfile = $('sidebarAdminProfile');
 
-  if(u || isAdm){
+  if(isLoggedIn){
     // 로그인 상태
     if(loginBtn) loginBtn.classList.add('hidden');
     if(logoutBtn) logoutBtn.classList.remove('hidden');
 
     if(topBadge){
       topBadge.classList.remove('hidden');
+      const iconEl = topBadge.querySelector('.user-badge-icon');
+      if(iconEl) iconEl.textContent = isAdm ? '👑' : '👤';
       if(topName) topName.textContent = isAdm ? '관리자' : (u ? u.name : '연구원');
       if(topAffil) topAffil.textContent = isAdm ? '(Admin)' : (u && u.affiliation ? '(' + u.affiliation + ')' : '');
     }

@@ -8070,20 +8070,25 @@ body:not(.is-admin) [data-delete-eq-session] {
 
 
 /* ========================================================
-   [Instant Admin Status Sync - Eliminates FOUC on page refresh]
+   [Instant Auth/Admin Status Sync - Eliminates FOUC on page refresh]
    ======================================================== */
+html.is-logged-in #loginBtn,
+html.is-logged-in #sidebarLoginBtn,
 html.is-admin #loginBtn,
 html.is-admin #sidebarLoginBtn {
   display: none !important;
 }
-html.is-admin #logoutBtn {
-  display: inline-flex !important;
+@media (min-width: 769px) {
+  html.is-logged-in #logoutBtn:not(.hidden),
+  html.is-admin #logoutBtn:not(.hidden) {
+    display: inline-flex !important;
+  }
 }
 html.is-admin #sidebarAdminProfile {
   display: flex !important;
 }
 
-html:not(.is-admin) #logoutBtn,
+html:not(.is-logged-in):not(.is-admin) #logoutBtn,
 html:not(.is-admin) #sidebarAdminProfile,
 html:not(.is-admin) .admin-only,
 body:not(.is-admin) .admin-only {

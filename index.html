@@ -25,10 +25,24 @@
           }
         }
         var isAdmin = (localStorage.getItem('labstock_is_admin') === 'true') && hasAdminSbSession;
+        var hasSavedUser = false;
+        try {
+          var rawCu = localStorage.getItem('labstock_current_user');
+          var parsedCu = rawCu ? JSON.parse(rawCu) : null;
+          if(parsedCu && parsedCu.name){
+            var cuRoleAdm = (parsedCu.role === 'admin' || (parsedCu.username && (parsedCu.username.toLowerCase() === '2dqh' || parsedCu.username.toLowerCase() === 'admin')));
+            if(cuRoleAdm && !isAdmin){
+              localStorage.removeItem('labstock_current_user');
+            } else {
+              hasSavedUser = true;
+            }
+          }
+        } catch(_){}
         if(isAdmin){
-          document.documentElement.classList.add('is-admin');
+          document.documentElement.classList.add('is-admin', 'is-logged-in');
         } else {
           localStorage.removeItem('labstock_is_admin');
+          if(hasSavedUser) document.documentElement.classList.add('is-logged-in');
         }
         var h = (window.location.hash || '').replace(/^#\/?/, '').split('?')[0].split('/')[0].trim().toLowerCase();
         var q = new URLSearchParams(window.location.search);
@@ -44,11 +58,11 @@
     })();
   </script>
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-  <link rel="stylesheet" href="style.css?v=20261210_step6">
-  <link rel="stylesheet" href="styles/chemicals.css?v=20261210_step6">
-  <link rel="stylesheet" href="styles/mobile-modals.css?v=20261210_step6">
-  <link rel="stylesheet" href="styles/theme-patches.css?v=20261210_step6">
-  <link rel="stylesheet" href="styles/equipment-workspaces.css?v=20261210_step6">
+  <link rel="stylesheet" href="style.css?v=20261210_step7">
+  <link rel="stylesheet" href="styles/chemicals.css?v=20261210_step7">
+  <link rel="stylesheet" href="styles/mobile-modals.css?v=20261210_step7">
+  <link rel="stylesheet" href="styles/theme-patches.css?v=20261210_step7">
+  <link rel="stylesheet" href="styles/equipment-workspaces.css?v=20261210_step7">
   <script>
     (function(){
       try {
@@ -2532,14 +2546,14 @@
   </button>
 </nav>
 
-<script src="js/equipments-catalog.js?v=20261210_step6"></script>
-<script src="consumables_catalog.js?v=20261210_step6"></script>
-<script src="app.js?v=20261210_step6"></script>
-<script src="js/equipment-workspaces.js?v=20261210_step6"></script>
-<script src="js/lab-mail.js?v=20261210_step6"></script>
-<script src="js/equip-quick-workflow.js?v=20261210_step6"></script>
-<script src="js/sess-sync.js?v=20261210_step6"></script>
-<script src="js/admin-panels.js?v=20261210_step6"></script>
-<script src="js/i18n-settings.js?v=20261210_step6"></script>
+<script src="js/equipments-catalog.js?v=20261210_step7"></script>
+<script src="consumables_catalog.js?v=20261210_step7"></script>
+<script src="app.js?v=20261210_step7"></script>
+<script src="js/equipment-workspaces.js?v=20261210_step7"></script>
+<script src="js/lab-mail.js?v=20261210_step7"></script>
+<script src="js/equip-quick-workflow.js?v=20261210_step7"></script>
+<script src="js/sess-sync.js?v=20261210_step7"></script>
+<script src="js/admin-panels.js?v=20261210_step7"></script>
+<script src="js/i18n-settings.js?v=20261210_step7"></script>
 </body>
 </html>
