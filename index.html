@@ -58,11 +58,11 @@
     })();
   </script>
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-  <link rel="stylesheet" href="style.css?v=20261210_step7">
-  <link rel="stylesheet" href="styles/chemicals.css?v=20261210_step7">
-  <link rel="stylesheet" href="styles/mobile-modals.css?v=20261210_step7">
-  <link rel="stylesheet" href="styles/theme-patches.css?v=20261210_step7">
-  <link rel="stylesheet" href="styles/equipment-workspaces.css?v=20261210_step7">
+  <link rel="stylesheet" href="style.css?v=20261210_step8">
+  <link rel="stylesheet" href="styles/chemicals.css?v=20261210_step8">
+  <link rel="stylesheet" href="styles/mobile-modals.css?v=20261210_step8">
+  <link rel="stylesheet" href="styles/theme-patches.css?v=20261210_step8">
+  <link rel="stylesheet" href="styles/equipment-workspaces.css?v=20261210_step8">
   <script>
     (function(){
       try {
@@ -1344,8 +1344,8 @@
             </div>
 
             <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--ink-light);border-top:1px dashed var(--border);padding-top:8px;">
-              <span id="eqAnalyticsScopeDesc">전체 연구장비 통합 누적 현황 및 운용 관리 오버뷰</span>
-              <span id="eqAnalyticsPeriodDesc" style="font-weight:600;color:var(--primary);">주간 가동 추이 분석 모드</span>
+              <span id="eqAnalyticsScopeDesc">전체 연구장비 누적 사용 현황 요약</span>
+              <span id="eqAnalyticsPeriodDesc" style="font-weight:600;color:var(--primary);">주간 사용 추이 분석</span>
             </div>
           </div>
 
@@ -1372,7 +1372,7 @@
               <div class="kpi-info">
                 <span class="kpi-label">누적 가동시간</span>
                 <div class="kpi-num" id="kpiRuntimeTotal">0시간</div>
-                <span class="kpi-sub" id="kpiRuntimeSub">평균 세션 0분</span>
+                <span class="kpi-sub" id="kpiRuntimeSub">평균 사용 0분</span>
               </div>
             </div>
             <div class="eq-kpi-card">
@@ -1424,8 +1424,8 @@
             <details>
               <summary class="panel-head" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;cursor:pointer;list-style:none;">
                 <div>
-                  <h3 style="margin:0;font-size:15px;color:var(--ink);" id="eqAnalyticsMainTitle">🔬 연구장비 운용 관리 오버뷰</h3>
-                  <span style="font-size:12px;color:var(--ink-light);" id="eqAnalyticsMainSub">첨단 연구장비 운영 상태 및 가동 실적 (클릭하여 펼치기)</span>
+                  <h3 style="margin:0;font-size:15px;color:var(--ink);" id="eqAnalyticsMainTitle">🔬 전체 연구장비 가동 현황 요약</h3>
+                  <span style="font-size:12px;color:var(--ink-light);" id="eqAnalyticsMainSub">연구장비별 운영 상태 및 사용 실적 (클릭하여 펼치기)</span>
                 </div>
                 <div id="eqAnalyticsPeriodBadge" style="font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px;background:rgba(37,99,235,0.1);color:#2563eb;">2026년 11월</div>
               </summary>
@@ -1461,7 +1461,7 @@
         <!-- 단독 Kiosk 모드 배너 -->
         <div class="logbook-standalone-banner hidden" id="logbookStandaloneBanner">
           <div class="standalone-badge">⚡ 현장 바로입력 모드</div>
-          <span>IBS 2DQH HR-XRD 현장 사용일지 작성 화면입니다. <a href="#inventory" class="text-link">← 비품·소모품 화면으로 이동</a></span>
+          <span>IBS 2DQH 연구장비 현장 사용일지 작성 화면입니다. <a href="#inventory" class="text-link">← 비품·소모품 화면으로 이동</a></span>
         </div>
 
       <!-- HR-XRD 전용 통합 패널 (2DQH-XRD_log 모델) -->
@@ -1502,14 +1502,14 @@
 
             <!-- XRD 세션 기록 패널 -->
             <section class="panel xrd-panel">
-          <!-- 모드 전환 탭 (측정 시작 vs 완료 일지 작성) -->
+          <!-- 모드 전환 탭 (사용 시작 vs 완료 일지 작성) -->
           <div class="xrd-mode-switcher">
-            <button type="button" class="xrd-mode-tab active" id="btnXrdModeStart">⚡ 측정 세션 시작</button>
+            <button type="button" class="xrd-mode-tab active" id="btnXrdModeStart">⚡ 장비 사용 시작</button>
             <button type="button" class="xrd-mode-tab" id="btnXrdModeFull">📝 완료 일지 직접 작성</button>
           </div>
 
           <div class="xrd-modebar hidden" id="xrdModeBar">
-            <b id="xrdModeTitle" style="white-space:nowrap;word-break:keep-all;">측정 세션 시작</b>
+            <b id="xrdModeTitle" style="white-space:nowrap;word-break:keep-all;">장비 사용 시작</b>
             <button type="button" class="text-btn hidden" id="xrdModeLink" style="white-space:nowrap;word-break:keep-all;">완료 일지 작성 →</button>
           </div>
 
@@ -1518,9 +1518,9 @@
               <span>⚡ <strong>직전 세팅·점검 자동 적용됨</strong> · Optics(PB/BB)와 스캔 방식만 바꿔 저장하세요</span>
               <button type="button" class="qe-preset-reset-btn" id="btnResetXrdFormPreset">↺ 기본값 초기화</button>
             </div>
-            <!-- 1. Session -->
+            <!-- 1. Usage Info -->
             <div class="xrd-sec">
-              <h2>1. 측정 세션</h2>
+              <h2>1. 사용 정보</h2>
               <div class="xrd-grid xrd-session-grid">
                 <label class="xrd-session-col-res">SESS 예약번호 (선택)
                   <input name="reservation_no" maxlength="30" inputmode="numeric" placeholder="예: 255236">
@@ -1802,7 +1802,7 @@
             </div>
 
             <div class="xrd-actions">
-              <button class="btn primary" id="xrdSaveBtn" type="submit" style="background:#2457d6;border-color:#2457d6;font-weight:700;white-space:nowrap;word-break:keep-all;">⚡ 측정 세션 시작</button>
+              <button class="btn primary" id="xrdSaveBtn" type="submit" style="background:#2457d6;border-color:#2457d6;font-weight:700;white-space:nowrap;word-break:keep-all;">⚡ 장비 사용 시작</button>
               <button class="btn hidden" id="xrdCancelEditBtn" type="button">수정 취소</button>
             </div>
           </form>
@@ -1818,7 +1818,7 @@
                 <b class="xrd-kpi-val" id="xrdKpiHours">0.0h</b>
               </div>
               <div class="xrd-kpi-card">
-                <span class="xrd-kpi-label">📋 누적 측정 세션</span>
+                <span class="xrd-kpi-label">📋 누적 사용 건수</span>
                 <b class="xrd-kpi-val" id="xrdKpiCount">0건</b>
               </div>
               <div class="xrd-kpi-card">
@@ -1911,9 +1911,9 @@
             </div>
           </div>
 
-          <!-- 연구장비 표준 파라미터 규격서 접이식 패널 -->
+          <!-- 연구장비 표준 입력 항목 미리보기 접이식 패널 -->
           <details class="eq-schema-details" id="eqSchemaDetails" open>
-            <summary style="cursor:pointer;font-weight:700;font-size:13.5px;color:var(--primary);padding:8px 0;">🧪 표준 파라미터 규격 &amp; 측정 지표 미리보기</summary>
+            <summary style="cursor:pointer;font-weight:700;font-size:13.5px;color:var(--primary);padding:8px 0;">🧪 장비별 입력 항목 &amp; 안전 점검 미리보기</summary>
             <div class="eq-schema-content" id="eqSchemaContent" style="margin-top:12px;"></div>
           </details>
 
@@ -1982,7 +1982,7 @@
             <div class="step-num-badge">STEP 02</div>
             <div class="step-icon">⚡</div>
             <h4 class="step-title">사용 시작 → 종료 시 바뀐 항목만 선택</h4>
-            <p class="step-desc"><code>[▶ 사용 시작]</code> 후 끝날 때 <code>[⏹ 사용 종료]</code>(또는 <code>[📝 상세 일지 작성]</code>)를 누릅니다. 첫 기록 이후 고정 수치·SOP 점검은 자동 기억되므로, 광학 정렬(PB/BB)이나 스캔 축 등 바뀐 항목만 탭해 바로 저장하세요.</p>
+            <p class="step-desc"><code>[▶ 사용 시작]</code> 후 끝날 때 <code>[⏹ 사용 종료]</code>(또는 <code>[📝 상세 일지 작성]</code>)를 누릅니다. 첫 기록 이후 고정 수치·SOP 점검은 자동 기억되므로, 장비별로 자주 바뀌는 모드·주요 조건·시료 정보만 탭해 바로 저장하세요.</p>
           </div>
           <div class="roadmap-step-arrow">➔</div>
           <div class="roadmap-step-card">
@@ -2007,7 +2007,7 @@
           <div class="help-card-body">
             <ul class="help-card-list">
               <li><b>24시간 예약 캘린더</b>: 연구실 예약 및 SESS 공식 예약 현황을 날짜·시간대별로 확인하고 바로 예약할 수 있습니다.</li>
-              <li><b>직전 설정 자동 불러오기</b>: 칠러 온도·진공도·반복 SOP 체크는 저장 후 자동 유지되며, 최근 시료명도 1탭으로 불러옵니다.</li>
+              <li><b>직전 설정 자동 불러오기</b>: 장비별 기본 측정값·반복 SOP 체크는 저장 후 자동 유지되며, 최근 시료명도 1탭으로 불러옵니다.</li>
               <li><b>내 화면 맞춤 편집</b>: <code>[⚙️ 양식 수정]</code>으로 시료 개수 vs 횟수 단위, 모드 버튼을 자유롭게 고칠 수 있습니다.</li>
             </ul>
           </div>
@@ -2079,7 +2079,7 @@
             </button>
             <div class="faq-accordion-answer">
               <p>아니요. 처음 한 번만 기본 수치와 SOP 안전점검을 체크해 저장하면 다음부터는 <b>직전 설정이 자동으로 채워진 상태</b>로 열립니다.</p>
-              <p>고정 항목은 접어두었으므로 HR-XRD의 광학 정렬(PB/BB)이나 스캔 축(Scan Axis), 시료명·수량처럼 매번 달라지는 항목만 1탭으로 고르고 저장하면 됩니다.</p>
+              <p>고정 항목은 접어두었으므로 장비별로 매번 달라지는 측정 모드·주요 조건과 시료명·수량(또는 횟수)만 1탭으로 고르고 저장하면 됩니다.</p>
             </div>
           </div>
 
@@ -2098,24 +2098,24 @@
           <div class="faq-accordion-item">
             <button type="button" class="faq-accordion-question" aria-expanded="false">
               <span class="faq-q-badge">Q3</span>
-              <span class="faq-q-text">HR-XRD 시간외(10:00~17:00 외) 사용 제한과 SESS 예약 연동은 어떻게 동작하나요?</span>
+              <span class="faq-q-text">SESS 예약 연동과 시간외(10:00~17:00 외) 사용 제한 장비는 어떻게 이용하나요?</span>
               <span class="faq-accordion-chevron">▼</span>
             </button>
             <div class="faq-accordion-answer">
-              <p>HR-XRD는 안전 관리를 위해 평일 주간 외 시간대(10:00~17:00 외)에는 <b>관리자(기술원)가 지정한 허가 사용자(VIP)만 사용 시작</b>이 가능합니다. 시간외 종료 시에는 <code>사용 후 최저 출력(20 kV / 10 mA) 복귀</code> 점검이 활성화됩니다.</p>
-              <p>성균관대 SESS에 등록된 예약 일정은 24시간 캘린더에 자동 표시되므로 별도 중복 확인 없이 예약 시간대를 확인할 수 있습니다.</p>
+              <p>성균관대 SESS 예약이 연동된 장비는 24시간 캘린더에 예약 일정이 자동 표시되므로 별도 중복 확인 없이 예약 시간대를 확인할 수 있습니다.</p>
+              <p>또한 안전 관리를 위해 시간외 제한이 설정된 장비는 평일 주간 외 시간대(10:00~17:00 외)에 <b>담당 기술원이 허가한 사용자만 사용 시작</b>이 가능하며, 종료 시 안전 대기 복귀 점검이 안내됩니다.</p>
             </div>
           </div>
 
           <div class="faq-accordion-item">
             <button type="button" class="faq-accordion-question" aria-expanded="false">
               <span class="faq-q-badge">Q4</span>
-              <span class="faq-q-text">사용일지나 시약 취급일지를 잘못 입력했을 때 수정·삭제할 수 있나요?</span>
+              <span class="faq-q-text">작성한 사용일지나 비품 대여·시약 취급일지를 잘못 입력했을 때 수정할 수 있나요?</span>
               <span class="faq-accordion-chevron">▼</span>
             </button>
             <div class="faq-accordion-answer">
-              <p>진행 중인 세션이나 본인이 작성한 미완료 기록은 바로 수정·취소할 수 있습니다.</p>
-              <p>이미 <b>완료 저장된 사용일지·취급일지</b>는 연구실 기록 보존을 위해 임의 삭제가 제한되어 있으므로, 오타나 수량 수정이 필요하면 담당 기술원(관리자)에게 요청해 주세요.</p>
+              <p>• <b>연구장비 사용일지</b>: 로그인한 연구원 계정의 이름·아이디와 일치하는 본인 사용일지는 완료 저장 후에도 일지 목록 우측의 <code>[수정]</code> 버튼으로 직접 고칠 수 있습니다. (타인의 일지 수정 및 완료 일지 삭제는 기록 보전을 위해 제한됩니다.)</p>
+              <p>• <b>비품 대여 · 시약 취급일지</b>: 비품 대여 기록은 대여한 계정·브라우저에서 바로 수정·반납할 수 있으며, 완료된 시약 취급일지 정정·삭제가 필요하면 담당 기술원에게 문의해 주세요.</p>
             </div>
           </div>
 
@@ -2143,18 +2143,6 @@
             </div>
           </div>
 
-          <div class="faq-accordion-item">
-            <button type="button" class="faq-accordion-question" aria-expanded="false">
-              <span class="faq-q-badge">Q7</span>
-              <span class="faq-q-text">로그인한 연구원 계정과 담당 기술원(관리자) 계정은 어떤 차이가 있나요?</span>
-              <span class="faq-accordion-chevron">▼</span>
-            </button>
-            <div class="faq-accordion-answer">
-              <p>• <b>일반 연구원</b>: 장비 예약 및 <code>사용 시작/종료</code>, 본인 맞춤 양식 설정, 비품 대여·반납, 소모품 보관 위치 조회, 시약 취급일지 작성 및 이력 열람 기능을 모두 사용할 수 있습니다. (로그인 시 이름·연구실·지도교수가 자동 입력됩니다.)</p>
-              <p>• <b>담당 기술원(관리자)</b>: 위 기능 외에 완료 일지 수정·삭제, 전 연구원 공통 장비 양식·공지 관리, HR-XRD 시간외 사용자 허가, 비품·시약 등록/QR 출력, 법정 서식·엑셀 다운로드, 업무 메일 발송, 운영 통계 조회 권한이 추가로 열립니다.</p>
-            </div>
-          </div>
-
         </div>
       </div>
     </div>
@@ -2173,10 +2161,10 @@
 
       <div class="help-admin-sections-grid">
         <div class="panel help-admin-card">
-          <h4 class="admin-card-title"><span>🛡️</span> 1. 회원 승인 · 권한 · HR-XRD 시간외 허가 (관리자 메뉴)</h4>
+          <h4 class="admin-card-title"><span>🛡️</span> 1. 회원 승인 · 권한 · 시간외 사용 허가 (관리자 메뉴)</h4>
           <div class="admin-card-body">
             <p>• <b>신규 회원 승인 &amp; 관리자 부여</b>: 좌측 <code>[관리자 메뉴]</code>에서 새로 가입한 연구원을 승인하거나, 다른 기술원에게 관리자 권한을 부여·해제합니다.</p>
-            <p>• <b>HR-XRD 시간외 허가자(VIP) 관리</b>: 10:00~17:00 외 시간대에 HR-XRD를 사용할 수 있는 숙련 연구원을 명단에 추가·삭제합니다.</p>
+            <p>• <b>시간외 제한 장비 허가자 관리</b>: 10:00~17:00 외 시간대 제한이 설정된 장비(예: HR-XRD 등)를 사용할 수 있는 숙련 연구원을 명단에 추가·삭제합니다.</p>
             <p>• <b>미작성 SESS 예약 정리</b>: SESS 예약만 남고 실제 사용일지가 작성되지 않은 지난 예약 건을 목록에서 일괄 정리할 수 있습니다.</p>
           </div>
         </div>
@@ -2185,15 +2173,15 @@
           <h4 class="admin-card-title"><span>⚙️</span> 2. 37종 장비 설정 &amp; 전원 공통 양식 편집</h4>
           <div class="admin-card-body">
             <p>• <b>장비별 실시간 운영 설정</b>: <code>[관리자 메뉴 → 연구장비 37종 설정]</code>에서 각 장비의 상태(운영 중/점검 중/의뢰), 예약 캘린더 켜기·끄기, 상단 공지사항 및 문의처를 수정하고 저장할 수 있습니다.</p>
-            <p>• <b>전원 공통 양식(커스터마이저)</b>: 각 행의 <code>[⚙️ 양식]</code> 또는 장비 화면의 <code>[⚙️ 양식 맞춤 설정]</code>에서 시료수/횟수 단위, 모드 버튼, 수치, SOP 점검을 고친 뒤 <code>[🌐 전체 연구원 공통 저장]</code>을 누르면 모든 연구원 화면에 즉시 적용됩니다.</p>
+            <p>• <b>전원 공통 입력 양식 설정</b>: 각 행의 <code>[⚙️ 양식]</code> 또는 장비 화면의 <code>[⚙️ 양식 맞춤 설정]</code>에서 시료수/횟수 단위, 모드 버튼, 수치, SOP 점검을 고친 뒤 <code>[🌐 전체 연구원 공통 저장]</code>을 누르면 모든 연구원 화면에 즉시 적용됩니다.</p>
           </div>
         </div>
 
         <div class="panel help-admin-card">
           <h4 class="admin-card-title"><span>✏️</span> 3. 완료 일지 정정·삭제 &amp; 엑셀 다운로드</h4>
           <div class="admin-card-body">
-            <p>• <b>사용일지 수정·삭제</b>: 일반 사용자는 지울 수 없는 완료된 장비 사용일지·시약 취급일지의 <code>[수정]</code> 및 <code>[삭제]</code> 버튼을 통해 잘못된 기록을 정정합니다.</p>
-            <p>• <b>사용일지 엑셀 출력</b>: 장비별 일지 표 우측 상단의 <code>[📥 사용일지 엑셀 다운로드]</code> 버튼으로 기간별 가동 내역과 파라미터 기록을 내려받을 수 있습니다.</p>
+            <p>• <b>전체 일지 관리 · 수정·삭제</b>: 작성자 본인 외에도 관리자는 모든 장비 사용일지·시약 취급일지의 <code>[수정]</code> 및 <code>[삭제]</code> 버튼을 통해 기록을 정정하거나 삭제할 수 있습니다.</p>
+            <p>• <b>사용일지 엑셀 출력</b>: 장비별 일지 표 우측 상단의 <code>[📥 사용일지 엑셀 다운로드]</code> 버튼으로 기간별 가동 내역과 측정 조건·수치 기록을 내려받을 수 있습니다.</p>
           </div>
         </div>
 
@@ -2546,14 +2534,14 @@
   </button>
 </nav>
 
-<script src="js/equipments-catalog.js?v=20261210_step7"></script>
-<script src="consumables_catalog.js?v=20261210_step7"></script>
-<script src="app.js?v=20261210_step7"></script>
-<script src="js/equipment-workspaces.js?v=20261210_step7"></script>
-<script src="js/lab-mail.js?v=20261210_step7"></script>
-<script src="js/equip-quick-workflow.js?v=20261210_step7"></script>
-<script src="js/sess-sync.js?v=20261210_step7"></script>
-<script src="js/admin-panels.js?v=20261210_step7"></script>
-<script src="js/i18n-settings.js?v=20261210_step7"></script>
+<script src="js/equipments-catalog.js?v=20261210_step8"></script>
+<script src="consumables_catalog.js?v=20261210_step8"></script>
+<script src="app.js?v=20261210_step8"></script>
+<script src="js/equipment-workspaces.js?v=20261210_step8"></script>
+<script src="js/lab-mail.js?v=20261210_step8"></script>
+<script src="js/equip-quick-workflow.js?v=20261210_step8"></script>
+<script src="js/sess-sync.js?v=20261210_step8"></script>
+<script src="js/admin-panels.js?v=20261210_step8"></script>
+<script src="js/i18n-settings.js?v=20261210_step8"></script>
 </body>
 </html>

@@ -1043,7 +1043,7 @@
       '<section class="panel eq-ws-schema-card">' +
         '<div class="eq-ws-section-head">' +
           '<details class="eq-ws-schema-details"' + (cfg.tier === 1 ? ' open' : '') + '>' +
-            '<summary>🧪 ' + safe(cfg.code) + ' 전용 측정 파라미터 · SOP 체크항목 (' +
+            '<summary>🧪 ' + safe(cfg.code) + ' 전용 측정 조건 · SOP 체크항목 (' +
               ((cfg.schema && cfg.schema.readings) ? cfg.schema.readings.length : 0) + ' 수치 · ' +
               ((cfg.schema && cfg.schema.checks) ? cfg.schema.checks.length : 0) + ' 안전점검)' +
             '</summary>' +
@@ -1095,7 +1095,7 @@
         '<th>일시 / 구분</th>' +
         '<th>사용자 / 지도교수</th>' +
         '<th>시료 / 공정목적</th>' +
-        '<th>측정 파라미터 (' + safe(cfg.code) + ')</th>' +
+        '<th>측정 조건 (' + safe(cfg.code) + ')</th>' +
         '<th>상태 / 관리</th>' +
       '</tr></thead><tbody>';
       shownList.forEach(function(s){
@@ -1110,9 +1110,11 @@
           : (s.status === 'in_use' || s.status === 'active'
               ? '<span class="eq-ws-badge inuse">가동 중</span>'
               : '<span class="eq-ws-badge done">완료</span>');
-        const rowAdminBtns = (!isUnlog && typeof isAdmin === 'function' && isAdmin())
-          ? '<button type="button" class="text-btn btn-log-edit" data-edit-eqws-log="' + safe(String(s.id)) + '" data-edit-eqws-id="' + safe(cfg.id) + '" data-edit-eqws-table="' + safe(cfg.tableName) + '" style="margin-left:6px;">수정</button>' +
-            '<button type="button" class="text-btn del btn-log-del" data-del-eqws-log="' + safe(String(s.id)) + '" data-del-eqws-id="' + safe(cfg.id) + '" data-del-eqws-table="' + safe(cfg.tableName) + '" style="color:#dc2626;margin-left:6px;">삭제</button>'
+        const isAdminUser = (typeof isAdmin === 'function' && isAdmin());
+        const canEditRow = !isUnlog && (typeof canEditEquipmentLog === 'function' ? canEditEquipmentLog(s) : isAdminUser);
+        const rowAdminBtns = canEditRow
+          ? '<button type="button" class="text-btn btn-log-edit' + (!isAdminUser ? ' can-self-edit' : '') + '" data-edit-eqws-log="' + safe(String(s.id)) + '" data-edit-eqws-id="' + safe(cfg.id) + '" data-edit-eqws-table="' + safe(cfg.tableName) + '" style="margin-left:6px;">수정</button>' +
+            (isAdminUser ? '<button type="button" class="text-btn del btn-log-del" data-del-eqws-log="' + safe(String(s.id)) + '" data-del-eqws-id="' + safe(cfg.id) + '" data-del-eqws-table="' + safe(cfg.tableName) + '" style="color:#dc2626;margin-left:6px;">삭제</button>' : '')
           : '';
 
         const cntStr = (cfg.schema && cfg.schema.countMode !== 'none' && s.sample_count)
@@ -1122,7 +1124,7 @@
           '<td data-l="일시"><b>' + safe(dt) + '</b> ' + statusBadge + '<div class="eq-ws-cell-sub">' + safe(st) + (et ? ' ~ ' + safe(et) : '') + (durText ? ' (' + durText + ')' : '') + (s.reservation_no ? ' · #' + safe(s.reservation_no) : '') + '</div></td>' +
           '<td data-l="사용자"><b class="no-translate" translate="no">' + safe(s.user_name || '-') + '</b><div class="eq-ws-cell-sub">' + [s.affiliation, s.professor].filter(Boolean).map(safe).join(' · ') + '</div></td>' +
           '<td data-l="시료"><b>' + safe(s.sample_name || '-') + '</b>' + cntStr + '<div class="eq-ws-cell-sub">' + (s.scan_type ? '🔬 ' + safe(s.scan_type) : '') + ((s.memo || s.notes) ? ' · 📝 ' + safe(s.memo || s.notes) : '') + '</div></td>' +
-          '<td data-l="파라미터">' + (chips.length ? '<div class="eq-ws-chip-wrap">' + chips.map(function(c){ return '<span class="eq-ws-param-chip">' + safe(c) + '</span>'; }).join('') + '</div>' : '<span class="eq-ws-cell-sub">—</span>') + '</td>' +
+          '<td data-l="측정 조건">' + (chips.length ? '<div class="eq-ws-chip-wrap">' + chips.map(function(c){ return '<span class="eq-ws-param-chip">' + safe(c) + '</span>'; }).join('') + '</div>' : '<span class="eq-ws-cell-sub">—</span>') + '</td>' +
           '<td data-l="관리">' + (isUnlog ? '<span class="eq-ws-cell-sub">예약반영</span>' : '<span class="eq-ws-badge done">저장됨</span>') + rowAdminBtns + '</td>' +
         '</tr>';
       });
@@ -1199,12 +1201,15 @@
     });
     host.querySelectorAll('[data-edit-eqws-log]').forEach(function(b){
       b.onclick = function(){
-        if(typeof isAdmin === 'function' && !isAdmin()){
-          if(typeof toast === 'function') toast('가동 기록 수정 권한은 관리자에게만 있습니다.');
-          return;
-        }
         const editId = b.dataset.editEqwsLog;
         const targetSess = allLogs.find(function(x){ return !x.is_unlogged_booking && String(x.id) === String(editId); }) || null;
+        const allowed = (typeof canEditEquipmentLog === 'function')
+          ? canEditEquipmentLog(targetSess)
+          : (typeof isAdmin === 'function' && isAdmin());
+        if(!allowed){
+          if(typeof toast === 'function') toast('본인이 작성한 사용일지만 수정할 수 있습니다. (로그인 계정을 확인해 주세요.)');
+          return;
+        }
         if(typeof openEquipmentTestDrive === 'function'){
           openEquipmentTestDrive(cfg.code, targetSess || editId);
         }

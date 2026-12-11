@@ -2032,6 +2032,115 @@ function canManageLoan(l){
   return isAdmin() || isMyLoan(l);
 }
 
+function normalizeLogActorName(v){
+  return String(v || '')
+    .trim()
+    .replace(/\s*(연구원|선임연구원|책임연구원|박사후연구원|박사과정|석사과정|박사|석사|님)$/g, '')
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+}
+
+function getMyEqLogIds(){
+  try {
+    const raw = localStorage.getItem('labstock_my_eq_log_ids');
+    const arr = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(arr) ? arr.map(String) : []);
+  } catch(_) {
+    return new Set();
+  }
+}
+
+function recordMyEqLogId(id, tbl){
+  if(id === undefined || id === null || id === '') return;
+  try {
+    const set = getMyEqLogIds();
+    set.add(String(id));
+    if(tbl) set.add(String(tbl) + ':' + String(id));
+    localStorage.setItem('labstock_my_eq_log_ids', JSON.stringify(Array.from(set).slice(-300)));
+  } catch(_) {}
+}
+
+function isMyEquipmentLog(row){
+  if(!row || row.status === 'unlogged_booking' || row.is_unlogged_booking) return false;
+  const curU = (typeof getCurrentUser === 'function') ? getCurrentUser() : null;
+  if(!curU) return false;
+  if(row.user_id && typeof session !== 'undefined' && session && session.user && row.user_id === session.user.id){
+    return true;
+  }
+  const rowId = row.id != null ? String(row.id) : '';
+  const tbl = row.source_table || '';
+  const myIds = getMyEqLogIds();
+  if(rowId && (myIds.has(rowId) || (tbl && myIds.has(tbl + ':' + rowId))) && !row.user_name){
+    return true;
+  }
+  const rowActor = normalizeLogActorName(row.user_name);
+  if(!rowActor) return false;
+  const curName = normalizeLogActorName(curU.name);
+  const curUser = normalizeLogActorName(curU.username);
+  return Boolean((curName && rowActor === curName) || (curUser && rowActor === curUser));
+}
+
+function canEditEquipmentLog(row){
+  if(!row || row.status === 'unlogged_booking' || row.is_unlogged_booking) return false;
+  if(typeof isAdmin === 'function' && isAdmin()) return true;
+  return isMyEquipmentLog(row);
+}
+
+async function ensureSupabaseAnonSession(){
+  if(!db || isLocalMode) return null;
+  try {
+    const { data } = await db.auth.getSession();
+    if(data && data.session && data.session.user && data.session.user.id){
+      session = data.session;
+      return data.session.user.id;
+    }
+    if(typeof db.auth.signInAnonymously === 'function'){
+      const res = await db.auth.signInAnonymously();
+      if(res && res.data && res.data.session && res.data.session.user && res.data.session.user.id){
+        session = res.data.session;
+        return res.data.session.user.id;
+      }
+    }
+  } catch(_) {}
+  return null;
+}
+
+async function updateEquipmentLogRow(targetTable, rowId, payload, existingRow){
+  if(!db || isLocalMode) return null;
+  const cleanPayload = Object.assign({}, payload, { updated_at: new Date().toISOString() });
+  delete cleanPayload.id;
+  try {
+    const { data: updData, error: updErr } = await db
+      .from(targetTable)
+      .update(cleanPayload)
+      .eq('id', rowId)
+      .select();
+    if(!updErr && Array.isArray(updData) && updData.length > 0){
+      return updData[0];
+    }
+  } catch(_) {}
+
+  if(typeof isAdmin === 'function' && isAdmin()){
+    throw new Error('수정 대상 기록을 DB에서 찾을 수 없거나 관리자 권한 세션이 만료되었습니다.');
+  }
+  const curU = (typeof getCurrentUser === 'function') ? getCurrentUser() : null;
+  if(!curU){
+    throw new Error('본인 사용일지 수정은 연구원 로그인 후 이용할 수 있습니다.');
+  }
+  const actorName = String(curU.name || curU.username || (existingRow && existingRow.user_name) || '').trim();
+  const actorUsername = String(curU.username || '').trim();
+  const { data: rpcOk, error: rpcErr } = await db.rpc('update_own_equipment_log', {
+    p_table: targetTable,
+    p_id: Number(rowId),
+    p_actor_name: actorName,
+    p_actor_username: actorUsername,
+    p_patch: cleanPayload
+  });
+  if(rpcErr) throw rpcErr;
+  if(!rpcOk) throw new Error('본인이 작성한 사용일지만 수정할 수 있습니다.');
+  return Object.assign({}, existingRow || {}, cleanPayload);
+}
+
 // 대여 자율 24시간 연장 (원클릭)
 async function extendLoan(loanId, days = 1){
   const target = loans.find(function(l){ return String(l.id) === String(loanId); });
@@ -3127,15 +3236,15 @@ function showXrdMode(m){
   const modeBar = $('xrdModeBar');
   if(modeBar) modeBar.classList.toggle('hidden', m === 'active');
 
-  const isAdminEdit = Boolean(xrdEditId && !xrdFinishing && typeof isAdmin === 'function' && isAdmin());
+  const isLogEditMode = Boolean(xrdEditId && !xrdFinishing);
   if(f.end_time) f.end_time.required = (m === 'full');
-  if(f.chiller_end) f.chiller_end.required = (m === 'full') && !isAdminEdit;
-  if(f.vacuum_end) f.vacuum_end.required = (m === 'full') && !isAdminEdit;
+  if(f.chiller_end) f.chiller_end.required = (m === 'full') && !isLogEditMode;
+  if(f.vacuum_end) f.vacuum_end.required = (m === 'full') && !isLogEditMode;
   if(f.sample_count) f.sample_count.required = (m === 'full');
 
   const modeTitle = $('xrdModeTitle');
   if(modeTitle){
-    modeTitle.textContent = m === 'start' ? '측정 세션 시작' : (xrdFinishing ? '측정 세션 종료' : (xrdEditId ? '로그북 수정' : '완료 일지 직접 입력'));
+    modeTitle.textContent = m === 'start' ? '장비 사용 시작' : (xrdFinishing ? '사용 종료 · 일지 저장' : (xrdEditId ? '사용일지 수정' : '완료 일지 직접 입력'));
   }
   const modeLink = $('xrdModeLink');
   if(modeLink){
@@ -3149,7 +3258,7 @@ function showXrdMode(m){
 function updateXrdSaveLabel(){
   const btn = $('xrdSaveBtn');
   if(!btn) return;
-  btn.textContent = xrdMode === 'start' ? '⚡ 측정 세션 시작' : (xrdFinishing ? '✅ 측정 종료 및 일지 저장' : (xrdEditId ? '💾 수정 사항 저장' : '📝 로그북 등록'));
+  btn.textContent = xrdMode === 'start' ? '⚡ 장비 사용 시작' : (xrdFinishing ? '✅ 측정 종료 및 일지 저장' : (xrdEditId ? '💾 수정 사항 저장' : '📝 사용일지 등록'));
 }
 
 function readSavedXrdPreset(uid){
@@ -3258,6 +3367,7 @@ function resetXrdForm(){
   const f = $('xrdForm');
   if(!f) return;
   f.reset();
+  if(f.user_name) f.user_name.readOnly = false;
   if(f.used_on) f.used_on.value = today();
 
   const d = new Date(), t = d.getHours() * 60 + (d.getMinutes() < 30 ? 0 : 30);
@@ -3318,14 +3428,14 @@ function renderXrdActive(){
   const tm = l.start_time ? String(l.start_time).slice(0, 5) : '';
   box.innerHTML =
     '<div class="xrd-activecard">' +
-      '<b>● Session in progress (측정 진행 중)</b>' +
+      '<b>● 장비 사용 진행 중 (In progress)</b>' +
       '<div style="margin-top:6px;font-size:14px;color:#1e3a8a;">' +
         '사용자: <b>' + safe(l.user_name) + '</b> (' + safe(l.affiliation || '') + ') · 시작: <b>' + safe(dt) + ' ' + safe(tm) + '</b><br>' +
         'Chiller <b>' + safe(l.chiller_start) + ' °C</b> · Vacuum <b>' + safe(l.vacuum_start) + ' mV</b>' +
       '</div>' +
       '<div class="actions" style="margin-top:12px;display:flex;gap:10px;">' +
-        '<button class="btn primary" type="button" id="btnFinishXrdActive" style="height:40px;padding:0 18px;font-weight:700;">Finish &amp; log (측정 종료 및 기록)</button>' +
-        '<button class="btn" type="button" id="btnCancelXrdActive" style="height:40px;padding:0 14px;">Cancel session (취소)</button>' +
+        '<button class="btn primary" type="button" id="btnFinishXrdActive" style="height:40px;padding:0 18px;font-weight:700;">사용 종료 및 일지 작성</button>' +
+        '<button class="btn" type="button" id="btnCancelXrdActive" style="height:40px;padding:0 14px;">사용 취소</button>' +
       '</div>' +
     '</div>';
 
@@ -3338,7 +3448,7 @@ function renderXrdActive(){
   const cancelBtn = $('btnCancelXrdActive');
   if(cancelBtn){
     cancelBtn.addEventListener('click', function(){
-      if(confirm('진행 중인 세션을 취소(삭제)하시겠습니까?')){
+      if(confirm('진행 중인 장비 사용 기록을 취소(삭제)하시겠습니까?')){
         deleteXrdLog(l.id);
       }
     });
@@ -3496,6 +3606,9 @@ function renderXrdLogs(){
     } else if(isAdmin()){
       html += '<button type="button" class="text-btn btn-log-edit" data-xrd-edit="' + l.id + '" style="margin-right:6px;">수정</button>' +
         '<button type="button" class="text-btn del btn-log-del" data-xrd-del="' + l.id + '" style="color:#dc2626;">삭제</button>';
+    } else if(canEditEquipmentLog(l)){
+      html += '<button type="button" class="text-btn btn-log-edit can-self-edit" data-xrd-edit="' + l.id + '" style="margin-right:6px;">수정</button>' +
+        '<span style="font-size:11.5px;color:#059669;font-weight:600;background:#ecfdf5;padding:2px 7px;border-radius:6px;">완료</span>';
     } else {
       html += '<span style="font-size:11.5px;color:#059669;font-weight:600;background:#ecfdf5;padding:2px 7px;border-radius:6px;">완료</span>';
     }
@@ -3525,8 +3638,8 @@ function finishXrdSession(id){
   const l = xrdLogs.find(function(x){ return String(x.id) === String(id); });
   if(!l) return;
   const isCurrentlyActive = (l.status === 'active');
-  if(!isCurrentlyActive && !isAdmin()){
-    toast('완료된 로그북 기록 수정은 관리자만 가능합니다.');
+  if(!isCurrentlyActive && !canEditEquipmentLog(l)){
+    toast('본인이 작성한 사용일지만 수정할 수 있습니다. (로그인 계정을 확인해 주세요.)');
     return;
   }
   const f = $('xrdForm');
@@ -3538,6 +3651,7 @@ function finishXrdSession(id){
   for(const k of ['reservation_no','used_on','chiller_start','chiller_end','vacuum_start','vacuum_end','sample_name','meas_info','affiliation','user_name','professor','memo']){
     if(f[k]) f[k].value = l[k] ?? '';
   }
+  if(f.user_name) f.user_name.readOnly = (!isCurrentlyActive && !isAdmin());
   if(f.start_time && l.start_time){
     ensureSelectOption(f.start_time, String(l.start_time).slice(0, 5));
   }
@@ -3618,17 +3732,24 @@ async function handleXrdFormSubmit(e){
 
   try {
     const isStartMode = (xrdMode === 'start');
-    const isAdminEdit = Boolean(xrdEditId && !xrdFinishing && typeof isAdmin === 'function' && isAdmin());
+    const existingRow = xrdEditId ? xrdLogs.find(function(x){ return String(x.id) === String(xrdEditId); }) : null;
+    if(xrdEditId && !xrdFinishing && !canEditEquipmentLog(existingRow)){
+      toast('본인이 작성한 사용일지만 수정할 수 있습니다. (로그인 계정을 확인해 주세요.)');
+      if(btn) btn.disabled = false;
+      return;
+    }
+    const isEditMode = Boolean(xrdEditId && !xrdFinishing);
+    const isSelfNonAdminEdit = Boolean(isEditMode && !isAdmin());
     const memoVal = (f.memo ? f.memo.value : '').trim();
 
     if(!isStartMode){
-      if(!isAdminEdit && f.start_time && f.end_time && f.start_time.value === f.end_time.value){
+      if(!isEditMode && f.start_time && f.end_time && f.start_time.value === f.end_time.value){
         alert('종료 시각(End time)은 시작 시각(Start time)과 달라야 합니다.');
         if(btn) btn.disabled = false;
         return;
       }
       const needMin = xrdAfterHours();
-      if(!isAdminEdit){
+      if(!isEditMode){
         if(!xrdChk.xray_max_ok && !memoVal){
           alert('Set max. while using 체크를 확인하거나, 메모(Memo / Issue)에 사유를 기록해주세요.');
           if(btn) btn.disabled = false;
@@ -3652,14 +3773,19 @@ async function handleXrdFormSubmit(e){
       scanList.push(f.scan_other.value.trim());
     }
 
-    if(!isStartMode && !isAdminEdit && scanList.length === 0){
+    if(!isStartMode && !isEditMode && scanList.length === 0){
       alert('스캔 타입(Scan type)을 최소 1개 이상 선택하거나 etc.에 직접 입력해주세요.');
       if(btn) btn.disabled = false;
       return;
     }
 
     const dur = (isStartMode || !f.start_time.value || !f.end_time.value) ? null : minutesBetween(f.start_time.value, f.end_time.value);
-    const existingRow = xrdEditId ? xrdLogs.find(function(x){ return String(x.id) === String(xrdEditId); }) : null;
+    let resolvedUserId = (existingRow && existingRow.user_id !== undefined)
+      ? existingRow.user_id
+      : (session && session.user ? session.user.id : null);
+    if(!xrdEditId && !resolvedUserId){
+      resolvedUserId = await ensureSupabaseAnonSession();
+    }
 
     const logEntry = {
       reservation_no: f.reservation_no ? f.reservation_no.value.trim() : '',
@@ -3681,12 +3807,10 @@ async function handleXrdFormSubmit(e){
       meas_info: f.meas_info ? f.meas_info.value.trim() : '',
       sample_count: f.sample_count ? (parseInt(f.sample_count.value, 10) || 1) : 1,
       affiliation: f.affiliation ? f.affiliation.value.trim() : '2DQH',
-      user_name: f.user_name ? f.user_name.value.trim() : '',
+      user_name: (isSelfNonAdminEdit && existingRow && existingRow.user_name) ? existingRow.user_name : (f.user_name ? f.user_name.value.trim() : ''),
       professor: f.professor ? f.professor.value.trim() : '',
       memo: memoVal,
-      user_id: existingRow && existingRow.user_id !== undefined
-        ? existingRow.user_id
-        : (session && session.user ? session.user.id : null),
+      user_id: resolvedUserId,
       updated_at: new Date().toISOString()
     };
 
@@ -3695,12 +3819,9 @@ async function handleXrdFormSubmit(e){
       let dbUpdateErr = null;
       if(db && !isLocalMode && !String(xrdEditId).startsWith('LOG-')){
         try {
-          const { data: updData, error: updErr } = await db.from('xrd_logs').update(logEntry).eq('id', xrdEditId).select();
-          if(updErr){
-            dbUpdateErr = updErr;
-            console.warn('Supabase xrd_logs update 실패:', updErr);
-          } else if(updData && updData[0] && idx !== -1){
-            xrdLogs[idx] = Object.assign({}, xrdLogs[idx], updData[0]);
+          const updatedRow = await updateEquipmentLogRow('xrd_logs', xrdEditId, logEntry, existingRow);
+          if(updatedRow && idx !== -1){
+            xrdLogs[idx] = Object.assign({}, xrdLogs[idx], updatedRow);
           }
         } catch(err){
           dbUpdateErr = err;
@@ -3731,11 +3852,13 @@ async function handleXrdFormSubmit(e){
           const { data: inserted, error: insertErr } = await db.from('xrd_logs').insert(logEntry).select();
           if(!insertErr && inserted && inserted[0]){
             logEntry.id = inserted[0].id;
+            recordMyEqLogId(logEntry.id, 'xrd_logs');
           }
         } catch(err){
           console.warn('Supabase xrd_logs insert 실패 (로컬 유지):', err);
         }
       }
+      recordMyEqLogId(logEntry.id, 'xrd_logs');
       toast(isStartMode ? '✓ HR-XRD 측정이 시작되었습니다 (진행 중 등록).' : '✓ HR-XRD 사용일지가 등록되었습니다.');
     }
 
@@ -4508,9 +4631,9 @@ function renderEquipmentSchemaPreview(code){
     html += '</div></div>';
   }
 
-  // 2. 프로세스 옵션 (Options)
+  // 2. 주요 선택 옵션 (Options)
   if(schema.options && schema.options.length){
-    html += '<div style="margin-bottom:12px;"><b style="font-size:12px;color:var(--ink-light);display:block;margin-bottom:6px;">⚙️ 프로세스 파라미터 / 가동 옵션 (Options)</b><div class="eq-schema-badge-list">';
+    html += '<div style="margin-bottom:12px;"><b style="font-size:12px;color:var(--ink-light);display:block;margin-bottom:6px;">⚙️ 주요 선택 옵션 (Options)</b><div class="eq-schema-badge-list">';
     schema.options.forEach(function(opt){
       html += '<span class="eq-schema-badge option">🔧 ' + safe(opt.label) + ': <b>' + safe(opt.choices.join(' / ')) + '</b></span>';
     });
@@ -4586,8 +4709,11 @@ function renderEquipmentTestSessions(code){
     html += '    </div>';
     html += '    <div class="eq-test-card-actions">';
     html += '      <span class="eq-badge-status active">가동 완료</span>';
-    if(isAdmin()){
-      html += '      <button type="button" class="text-btn btn-log-edit" data-edit-eq-session="' + safe(String(s.id)) + '" data-edit-eq-code="' + safe(code) + '" title="기록 수정" style="font-size:12px;font-weight:700;padding:2px 6px;cursor:pointer;">수정</button>';
+    const isAdminUser = (typeof isAdmin === 'function' && isAdmin());
+    if(isAdminUser || canEditEquipmentLog(s)){
+      html += '      <button type="button" class="text-btn btn-log-edit' + (!isAdminUser ? ' can-self-edit' : '') + '" data-edit-eq-session="' + safe(String(s.id)) + '" data-edit-eq-code="' + safe(code) + '" title="기록 수정" style="font-size:12px;font-weight:700;padding:2px 6px;cursor:pointer;">수정</button>';
+    }
+    if(isAdminUser){
       html += '      <button type="button" class="btn-clear-search btn-log-del" data-delete-eq-session="' + safe(String(s.id)) + '" title="기록 삭제" style="color:var(--danger,#dc2626);font-size:12px;font-weight:600;padding:2px 6px;cursor:pointer;">✕ 삭제</button>';
     }
     html += '    </div>';
@@ -4641,7 +4767,8 @@ function openEquipmentTestDrive(code, editSessionOrId){
       return String(s.id) === String(editSessionOrId) && (!s.equipment_id || s.equipment_id === targetEq.id);
     }) || null;
   }
-  const isEditSess = Boolean(editSess && typeof isAdmin === 'function' && isAdmin());
+  const isEditSess = Boolean(editSess && canEditEquipmentLog(editSess));
+  const isSelfEditSess = Boolean(isEditSess && !(typeof isAdmin === 'function' && isAdmin()));
 
   const engineSchema = (window.LabEquipmentEngine && typeof window.LabEquipmentEngine.getWorkspaceConfig === 'function')
     ? window.LabEquipmentEngine.getWorkspaceConfig(targetEq).schema
@@ -4691,7 +4818,9 @@ function openEquipmentTestDrive(code, editSessionOrId){
   }
   formHtml += '<div class="qe-preset-banner">';
   if(isEditSess){
-    formHtml += '  <span>✏️ <strong>관리자 로그북 수정 모드</strong> · 일시/사용자/시료/측정 파라미터 수정 후 저장하세요</span>';
+    formHtml += isSelfEditSess
+      ? '  <span>✏️ <strong>본인 사용일지 수정 모드</strong> · 시간·시료·측정 조건·메모를 수정 후 저장하세요</span>'
+      : '  <span>✏️ <strong>관리자 로그북 수정 모드</strong> · 일시·사용자·시료·측정 조건을 수정 후 저장하세요</span>';
   } else if(prev){
     formHtml += '  <span>⚡ <strong>직전 세팅·점검 자동 적용됨</strong> · 바뀐 모드/옵션만 탭해서 바로 저장하세요</span>';
     formHtml += '  <div style="display:flex;gap:6px;flex-wrap:wrap;">';
@@ -4710,7 +4839,7 @@ function openEquipmentTestDrive(code, editSessionOrId){
 
   // 1. 공통 필수 메타데이터 (시간, 사용자, 샘플)
   formHtml += '<div class="param-section-box">';
-  formHtml += '  <h4 class="param-section-title"><span>📅</span> 기본 세션 정보</h4>';
+  formHtml += '  <h4 class="param-section-title"><span>📅</span> 기본 사용 정보</h4>';
   formHtml += '  <div class="xrd-grid modal-session-grid" style="margin-bottom:8px;">';
   formHtml += '    <label class="xrd-mini modal-col-date">측정 날짜<input name="used_on" type="date" value="' + safe(initUsedOn) + '" required></label>';
   formHtml += '    <label class="xrd-mini modal-col-time">시작 시간<input name="start_time" type="time" value="' + safe(initStartTime) + '" required></label>';
@@ -4738,8 +4867,9 @@ function openEquipmentTestDrive(code, editSessionOrId){
     formHtml += '    <label class="xrd-mini">지도교수<input name="professor" value="' + safe(uProfVal) + '" placeholder="e.g. 신현석 교수님"></label>';
     formHtml += '  </div>';
   } else {
+    const userReadOnlyAttr = isSelfEditSess ? ' readonly style="background:var(--bg-subtle,#f1f5f9);color:var(--ink-light,#64748b);"' : '';
     formHtml += '  <div class="xrd-grid xrd-c3" id="modalUserInputsGrid">';
-    formHtml += '    <label class="xrd-mini">사용자 이름<input name="user_name" value="' + safe(uNameVal) + '" placeholder="사용자 성명" required></label>';
+    formHtml += '    <label class="xrd-mini">사용자 이름<input name="user_name" value="' + safe(uNameVal) + '" placeholder="사용자 성명" required' + userReadOnlyAttr + '></label>';
     formHtml += '    <label class="xrd-mini">소속 연구실<input name="affiliation" value="' + safe(uAffilVal) + '" placeholder="e.g. 2DQH"></label>';
     formHtml += '    <label class="xrd-mini">지도교수<input name="professor" value="' + safe(uProfVal) + '" placeholder="e.g. 신현석 교수님"></label>';
     formHtml += '  </div>';
@@ -4815,9 +4945,9 @@ function openEquipmentTestDrive(code, editSessionOrId){
   formHtml += '  </div>';
   formHtml += '</div>';
 
-  // 3. 장비 고유 파라미터 (자주 바꾸는 옵션은 1탭 버튼, 고정 수치/SOP는 접힘)
+  // 3. 장비 전용 측정 조건 (자주 바꾸는 옵션은 1탭 버튼, 고정 수치/SOP는 접힘)
   formHtml += '<div class="param-section-box">';
-  formHtml += '  <h4 class="param-section-title" style="color:#2563eb;"><span>⚡</span> ' + safe(schema.name) + ' 고유 측정 파라미터</h4>';
+  formHtml += '  <h4 class="param-section-title" style="color:#2563eb;"><span>⚡</span> ' + safe(schema.name) + ' 전용 측정 조건</h4>';
 
   if(schema.options && schema.options.length){
     schema.options.forEach(function(opt){
@@ -5025,7 +5155,7 @@ function getEquipmentLogTable(codeOrId){
 
 function buildEquipmentSpecificPayload(eqTable, s){
   const p = s.parameters || {};
-  const curUid = (typeof session !== 'undefined' && session && session.user && !session.user.is_anonymous) ? session.user.id : null;
+  const curUid = (typeof session !== 'undefined' && session && session.user && session.user.id) ? session.user.id : null;
   const base = {
     session_id: s.session_id || (s.id ? ('SESS-' + s.id + '-' + Math.floor(Math.random() * 1000)) : ('SESS-' + Date.now())),
     used_on: s.used_on || today(),
@@ -5226,17 +5356,18 @@ async function handleTestDriveFormSubmit(e){
   const editSourceTable = f.edit_source_table ? f.edit_source_table.value : '';
 
   if(editSessionId){
-    if(!isAdmin()){
-      toast('가동 기록 수정 권한은 관리자에게만 있습니다.');
-      return;
-    }
     const existingIdx = equipmentSessions.findIndex(function(s){
       return String(s.id) === String(editSessionId) && (!s.equipment_id || s.equipment_id === targetEq.id);
     });
-    const existingSess = existingIdx !== -1 ? equipmentSessions[existingIdx] : {};
+    const existingSess = existingIdx !== -1 ? equipmentSessions[existingIdx] : null;
+    if(!canEditEquipmentLog(existingSess)){
+      toast('본인이 작성한 사용일지만 수정할 수 있습니다. (로그인 계정을 확인해 주세요.)');
+      return;
+    }
+    const isSelfNonAdminEdit = !(typeof isAdmin === 'function' && isAdmin());
     const eqTable = editSourceTable || (existingSess && existingSess.source_table) || getEquipmentLogTable(targetEq.id || code);
-    const updatedEntry = Object.assign({}, existingSess, {
-      id: existingSess.id !== undefined ? existingSess.id : editSessionId,
+    const updatedEntry = Object.assign({}, existingSess || {}, {
+      id: (existingSess && existingSess.id !== undefined) ? existingSess.id : editSessionId,
       equipment_id: targetEq.id,
       equipment_code: code,
       source_table: eqTable,
@@ -5245,7 +5376,7 @@ async function handleTestDriveFormSubmit(e){
       end_time: endTime,
       duration_min: durationMin,
       status: (existingSess && existingSess.status === 'completed') ? 'completed' : 'done',
-      user_name: userName,
+      user_name: (isSelfNonAdminEdit && existingSess && existingSess.user_name) ? existingSess.user_name : userName,
       affiliation: affiliation,
       professor: professor,
       sample_name: sampleName,
@@ -5264,18 +5395,13 @@ async function handleTestDriveFormSubmit(e){
         delete updatePayload.session_id;
         if(existingSess && existingSess.user_id !== undefined) updatePayload.user_id = existingSess.user_id;
         updatePayload.updated_at = new Date().toISOString();
-        const { data: updRows, error: updErr } = await db.from(eqTable).update(updatePayload).eq('id', editSessionId).select();
-        if(updErr){
-          console.warn('Supabase ' + eqTable + ' update failed:', updErr);
-          toast('❌ DB 수정 반영 실패: ' + (updErr.message || '권한 또는 형식 오류'));
-          return;
-        }
-        if(updRows && updRows[0]){
-          Object.assign(updatedEntry, updRows[0], { source_table: eqTable });
+        const updRow = await updateEquipmentLogRow(eqTable, editSessionId, updatePayload, existingSess);
+        if(updRow){
+          Object.assign(updatedEntry, updRow, { source_table: eqTable });
         }
       } catch(err){
         console.warn('Supabase session update exception:', err);
-        toast('❌ DB 수정 중 오류가 발생했습니다.');
+        toast('❌ DB 수정 반영 실패: ' + (err && err.message ? err.message : '권한 또는 네트워크 오류'));
         return;
       }
     }
@@ -5342,13 +5468,17 @@ async function handleTestDriveFormSubmit(e){
 
   if(db && !isLocalMode){
     try {
+      const uid = await ensureSupabaseAnonSession();
       const eqTable = resolvedTable;
       const specificPayload = buildEquipmentSpecificPayload(eqTable, sessionEntry);
+      if(uid && !specificPayload.user_id) specificPayload.user_id = uid;
       
       const { data: inserted, error: insertErr } = await db.from(eqTable).insert(specificPayload).select();
       if(!insertErr && inserted && inserted[0]){
         sessionEntry.id = inserted[0].id;
         sessionEntry.session_id = inserted[0].session_id || sessionEntry.session_id;
+        if(inserted[0].user_id) sessionEntry.user_id = inserted[0].user_id;
+        recordMyEqLogId(sessionEntry.id, eqTable);
         try { localStorage.setItem('labstock_equipment_sessions', JSON.stringify(equipmentSessions)); } catch(_) {}
         console.log('Supabase 전용 테이블(' + eqTable + ') 저장 성공:', inserted[0]);
       } else {
@@ -5849,11 +5979,11 @@ function renderEquipmentAnalyticsScopeChips(precomputedSessions){
   const mainDet = document.querySelector('#panelAnalyticsMain details');
   if(mainDet) mainDet.open = !isAll;
   if(isAll){
-    if(descEl) descEl.textContent = '첨단 연구장비 통합 운영 관리 오버뷰';
+    if(descEl) descEl.textContent = '전체 연구장비 누적 사용 현황 요약';
   } else {
     const selectedEq = researchEquipments.find(function(e){ return e.id === selectedAnalyticsEquipmentId; });
     if(descEl && selectedEq) {
-      descEl.textContent = selectedEq.name + ' [' + selectedEq.code + '] 독립 세션 및 ' + periodName;
+      descEl.textContent = selectedEq.name + ' [' + selectedEq.code + '] 사용 내역 및 ' + periodName;
     }
   }
 }
@@ -6264,7 +6394,7 @@ function renderEquipmentAnalyticsDashboard(){
     if(kpiSessionsTotal) kpiSessionsTotal.textContent = periodSessions.length + '건';
     if(kpiSessionsSub) kpiSessionsSub.textContent = periodTag + ' 가동 (누적 ' + targetSessions.length + '건)';
     if(kpiRuntimeTotal) kpiRuntimeTotal.textContent = totalPeriodHours + '시간';
-    if(kpiRuntimeSub) kpiRuntimeSub.textContent = periodSessions.length > 0 ? ('평균 세션 ' + avgMins + '분') : (allTargetHours + 'h 누적');
+    if(kpiRuntimeSub) kpiRuntimeSub.textContent = periodSessions.length > 0 ? ('평균 사용 ' + avgMins + '분') : (allTargetHours + 'h 누적');
     if(kpiUsersTotal) kpiUsersTotal.textContent = totalPeriodSamples + '개 시료';
     const userNames = Array.from(userSet).slice(0, 3).join(', ');
     if(kpiAffilSub) kpiAffilSub.textContent = userNames ? (userNames + (userSet.size > 3 ? ' 외 ' + (userSet.size - 3) + '명' : '')) : (selectedEq.location || '연구실');
@@ -6277,7 +6407,7 @@ function renderEquipmentAnalyticsDashboard(){
 
   if(mainTitleEl){
     if(isAll){
-      mainTitleEl.textContent = '🔬 전체 연구장비 ' + (selectedAnalyticsPeriod === 'week' ? '주간' : (selectedAnalyticsPeriod === 'month' ? '월별' : '연간')) + ' 운용 관리 오버뷰';
+      mainTitleEl.textContent = '🔬 전체 연구장비 ' + (selectedAnalyticsPeriod === 'week' ? '주간' : (selectedAnalyticsPeriod === 'month' ? '월별' : '연간')) + ' 가동 현황 요약';
     } else if(selectedEq){
       mainTitleEl.textContent = '📊 ' + selectedEq.name + ' ' + (selectedAnalyticsPeriod === 'week' ? '주간' : (selectedAnalyticsPeriod === 'month' ? '월별' : '연간')) + ' 가동 통계';
     }
@@ -6462,7 +6592,7 @@ function renderEquipmentAnalyticsOverview(periodSessions, targetSessions, allSes
               '<th>주차 (기간)</th>' +
               '<th style="text-align:right;">가동시간(h)</th>' +
               '<th style="text-align:right;">가동(분)</th>' +
-              '<th style="text-align:center;">세션수</th>' +
+              '<th style="text-align:center;">사용 건수</th>' +
               '<th style="text-align:center;">시료수</th>' +
               '<th>최다 측정처</th>' +
               '<th>주요 사용자</th>' +
@@ -6576,7 +6706,7 @@ function renderEquipmentAnalyticsOverview(periodSessions, targetSessions, allSes
               '<th>월별 (1~12월)</th>' +
               '<th style="text-align:right;">가동시간(h)</th>' +
               '<th style="text-align:right;">가동(분)</th>' +
-              '<th style="text-align:center;">세션수</th>' +
+              '<th style="text-align:center;">사용 건수</th>' +
               '<th style="text-align:center;">시료수</th>' +
               '<th>최다 측정처</th>' +
               '<th>주요 사용자</th>' +
@@ -6686,7 +6816,7 @@ function renderEquipmentAnalyticsOverview(periodSessions, targetSessions, allSes
               '<th>연도 (Year)</th>' +
               '<th style="text-align:right;">총 가동시간(h)</th>' +
               '<th style="text-align:right;">총 가동(분)</th>' +
-              '<th style="text-align:center;">총 세션수</th>' +
+              '<th style="text-align:center;">총 사용 건수</th>' +
               '<th style="text-align:center;">총 시료수</th>' +
               '<th>최다 측정처</th>' +
               '<th>참여 사용자</th>' +
@@ -6807,7 +6937,7 @@ function renderEquipmentAnalyticsOverview(periodSessions, targetSessions, allSes
   });
 
   const periodColName = selectedAnalyticsPeriod === 'week' ? (curWeek.label + ' 가동') : (selectedAnalyticsPeriod === 'month' ? (currentCalendarMonth + '월 가동') : (currentCalendarYear + '년 가동'));
-  const sessionColName = selectedAnalyticsPeriod === 'week' ? '주간 세션' : (selectedAnalyticsPeriod === 'month' ? '월간 세션' : '연간 세션');
+  const sessionColName = selectedAnalyticsPeriod === 'week' ? '주간 사용' : (selectedAnalyticsPeriod === 'month' ? '월간 사용' : '연간 사용');
 
   const rowsHtml = periodStats.map(function(st){
     const eq = st.eq;
@@ -7257,9 +7387,9 @@ function exportAnalyticsSummaryCsv(){
     }
 
     // ====================================================
-    // 4. 개별 가동 세션 상세 내역 (최신 100건)
+    // 4. 개별 사용 이력 상세 내역 (최신 100건)
     // ====================================================
-    lines.push('"[4. ' + periodDesc + ' 개별 가동 세션 상세 로그 (최신순)]"');
+    lines.push('"[4. ' + periodDesc + ' 개별 사용 이력 상세 로그 (최신순)]"');
     lines.push('"사용일자","시작시간","종료시간","장비명","장비코드","사용자","소속/연구실","책임교수","가동시간(분)","측정시료","시료수","측정목적/스캔타입"');
 
     const sortedPeriodSessions = periodSessions.slice().sort(function(a, b){
@@ -7661,7 +7791,7 @@ function renderEquipmentRecentTimeline(allSessions){
           }
         }
       }
-      const paramStr = paramSummary.length ? paramSummary.slice(0, 3).join(', ') : '기본 운영 파라미터';
+      const paramStr = paramSummary.length ? paramSummary.slice(0, 3).join(', ') : '기본 측정 설정';
       const timeStr = (s.start_time || '') + (s.end_time ? ' ~ ' + s.end_time : '');
       const durMins = s.duration_min || 0;
 
@@ -7746,20 +7876,20 @@ function renderEquipmentRecentTimeline(allSessions){
 function exportUnifiedSessionsCsv(){
   const allSessions = getUnifiedEquipmentSessions();
   if(allSessions.length === 0){
-    toast('내보낼 연구장비 세션 데이터가 없습니다.');
+    toast('내보낼 연구장비 사용 기록이 없습니다.');
     return;
   }
   const bom = new Uint8Array([0xEF, 0xBB, 0xBF]);
   const lines = [];
 
   // 1. 문서 헤더
-  lines.push('"[IBS 2DQH 연구단 연구장비 운용 실적 및 통합 세션 로그북]"');
-  lines.push('"내보내기 일시: ' + today() + '","총 등록 장비: ' + researchEquipments.length + '대","총 가동 세션: ' + allSessions.length + '건"');
+  lines.push('"[IBS 2DQH 연구단 연구장비 운용 실적 및 통합 사용일지]"');
+  lines.push('"내보내기 일시: ' + today() + '","총 등록 장비: ' + researchEquipments.length + '대","총 사용 건수: ' + allSessions.length + '건"');
   lines.push('""');
 
   // 2. [섹션 1: 장비별 가동 실적 및 최다 측정처 요약 (어디에서 많이 찍었는지)]
   lines.push('"[1. 연구장비별 가동 실적 및 최다 측정처 요약 (어디에서 많이 찍었는지)]"');
-  lines.push(['연구장비명', '장비코드', '설치위치', '가동상태', '총가동시간(시간)', '총가동시간(분)', '세션건수', '시료수량', '최다측정 소속/연구실(비중)', '최다사용자'].map(c => '"' + c + '"').join(','));
+  lines.push(['연구장비명', '장비코드', '설치위치', '가동상태', '총가동시간(시간)', '총가동시간(분)', '사용건수', '시료수량', '최다측정 소속/연구실(비중)', '최다사용자'].map(c => '"' + c + '"').join(','));
 
   let grandTotalMins = 0;
   let grandTotalSessions = 0;
@@ -7839,8 +7969,8 @@ function exportUnifiedSessionsCsv(){
   lines.push('""');
   lines.push('""');
 
-  // 3. [섹션 2: 연구장비별 세부 가동 세션 내역 (장비별 그룹화)]
-  lines.push('"[2. 연구장비별 세부 가동 세션 내역 (장비별 그룹화)]"');
+  // 3. [섹션 2: 연구장비별 세부 사용 내역 (장비별 그룹화)]
+  lines.push('"[2. 연구장비별 세부 사용 내역 (장비별 그룹화)]"');
 
   researchEquipments.forEach(function(eq){
     const eqSessions = allSessions.filter(function(s){
@@ -8015,7 +8145,7 @@ function selectResearchEquipment(eqId){
     const noticeEl = $('eqStandbyNoticeText');
     if(noticeEl){
       if(isActive){
-        noticeEl.innerHTML = '<b>장비 운영 안내:</b><br>하단의 <b>[📝 장비 사용 기록 작성]</b> 버튼을 통해 측정 파라미터 및 세션 일지를 전산으로 등록할 수 있습니다.';
+        noticeEl.innerHTML = '<b>장비 운영 안내:</b><br>하단의 <b>[📝 장비 사용 기록 작성]</b> 버튼을 통해 장비별 측정 조건과 사용일지를 전산으로 등록할 수 있습니다.';
       } else {
         noticeEl.innerHTML = '<b>장비 사용 안내 (현장 수기 + 전산 보조):</b><br>현장 수기 일지를 병행하며, 필요 시 하단 <b>[📝 장비 사용 기록 작성]</b> 버튼으로 전산 가동 기록을 함께 남길 수 있습니다.';
       }
@@ -8250,7 +8380,7 @@ function exportEquipmentLogsExcel(){
       '시료/공정명 (Sample)',
       '시료수량 (Count)',
       '측정/스캔모드 (Mode)',
-      '장비 파라미터 (Parameters)',
+      '측정 조건 (Conditions)',
       'SOP점검 (Safety Check)',
       '진행상태 (Status)',
       '비고/특이사항 (Memo)'
@@ -10950,8 +11080,11 @@ function bindEvents(){
     }
 
     if(target.dataset.xrdEdit){
-      if(!isAdmin()){
-        toast('로그북 기록 수정은 관리자만 가능합니다.');
+      const editRow = (typeof xrdLogs !== 'undefined' && Array.isArray(xrdLogs))
+        ? xrdLogs.find(function(x){ return String(x.id) === String(target.dataset.xrdEdit); })
+        : null;
+      if(!canEditEquipmentLog(editRow)){
+        toast('본인이 작성한 사용일지만 수정할 수 있습니다. (로그인 계정을 확인해 주세요.)');
         return;
       }
       finishXrdSession(target.dataset.xrdEdit);
@@ -11160,8 +11293,11 @@ function bindEvents(){
 
     if(target.dataset.editEqSession || target.closest('[data-edit-eq-session]')){
       const btn = target.dataset.editEqSession ? target : target.closest('[data-edit-eq-session]');
-      if(!isAdmin()){
-        toast('가동 기록 수정 권한은 관리자에게만 있습니다.');
+      const editSessRow = (typeof equipmentSessions !== 'undefined' && Array.isArray(equipmentSessions))
+        ? equipmentSessions.find(function(x){ return String(x.id) === String(btn.dataset.editEqSession); })
+        : null;
+      if(!canEditEquipmentLog(editSessRow)){
+        toast('본인이 작성한 사용일지만 수정할 수 있습니다. (로그인 계정을 확인해 주세요.)');
         return;
       }
       openEquipmentTestDrive(btn.dataset.editEqCode || currentSelectedEquipment, btn.dataset.editEqSession);
@@ -21258,6 +21394,18 @@ function setCurrentUser(userObj){
   }
   updateUserUI();
   applyCurrentUserToForms();
+  if(typeof renderXrdLogs === 'function') renderXrdLogs();
+  if(typeof currentSelectedEquipment !== 'undefined' && currentSelectedEquipment){
+    if(window.LabEquipmentEngine && typeof window.LabEquipmentEngine.renderDynamicWorkspace === 'function'){
+      window.LabEquipmentEngine.renderDynamicWorkspace(currentSelectedEquipment);
+    }
+    const selEq = (typeof researchEquipments !== 'undefined')
+      ? researchEquipments.find(function(e){ return e.id === currentSelectedEquipment; })
+      : null;
+    if(selEq && typeof renderEquipmentTestSessions === 'function'){
+      renderEquipmentTestSessions(selEq.code);
+    }
+  }
 }
 
 function getRegisteredUsers(){

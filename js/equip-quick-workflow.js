@@ -773,33 +773,42 @@
           targetRef = newXrdObj;
         }
         if(typeof db !== 'undefined' && db){
-          db.from('xrd_logs').insert({
-            used_on: today(),
-            start_time: curUse.startTimeText || '10:00',
-            end_time: endTimeText,
-            duration_min: mins,
-            sample_name: sampleName,
-            sample_count: samples,
-            chiller_start: Number(chillerStart),
-            chiller_end: Number(chillerEnd),
-            vacuum_start: Number(vacStart),
-            vacuum_end: Number(vacEnd),
-            xray_max_ok: maxOk,
-            position_ok: posOk,
-            xray_min_ok: minOk,
-            align: align,
-            scan_type: scanType,
-            user_name: curUse.user,
-            affiliation: affilStr,
-            status: 'done',
-            memo: noteStr
-          }).select().then(function(r){
-            if(r && r.error) console.warn('xrd_logs insert:', r.error.message);
-            else if(r && r.data && r.data[0] && targetRef){
-              targetRef.id = r.data[0].id;
-              if(typeof saveLocalStorage === 'function') saveLocalStorage();
-            }
-          });
+          (async function(){
+            try {
+              const uid = (typeof ensureSupabaseAnonSession === 'function') ? await ensureSupabaseAnonSession() : null;
+              const insPayload = {
+                used_on: today(),
+                start_time: curUse.startTimeText || '10:00',
+                end_time: endTimeText,
+                duration_min: mins,
+                sample_name: sampleName,
+                sample_count: samples,
+                chiller_start: Number(chillerStart),
+                chiller_end: Number(chillerEnd),
+                vacuum_start: Number(vacStart),
+                vacuum_end: Number(vacEnd),
+                xray_max_ok: maxOk,
+                position_ok: posOk,
+                xray_min_ok: minOk,
+                align: align,
+                scan_type: scanType,
+                user_name: curUse.user,
+                affiliation: affilStr,
+                status: 'done',
+                memo: noteStr
+              };
+              if(uid) insPayload.user_id = uid;
+              const r = await db.from('xrd_logs').insert(insPayload).select();
+              if(r && r.error) console.warn('xrd_logs insert:', r.error.message);
+              else if(r && r.data && r.data[0] && targetRef){
+                targetRef.id = r.data[0].id;
+                if(r.data[0].user_id) targetRef.user_id = r.data[0].user_id;
+                if(typeof recordMyEqLogId === 'function') recordMyEqLogId(r.data[0].id, 'xrd_logs');
+                if(typeof saveLocalStorage === 'function') saveLocalStorage();
+                if(typeof renderXrdLogs === 'function') renderXrdLogs();
+              }
+            } catch(err){ console.warn('xrd_logs quick insert:', err); }
+          })();
         }
         if(typeof saveLocalStorage === 'function') saveLocalStorage();
         if(typeof renderXrdLogs === 'function') renderXrdLogs();
@@ -836,27 +845,34 @@
           targetRef = sesData;
         }
         if(typeof db !== 'undefined' && db){
-          const dbPayload = (typeof buildEquipmentSpecificPayload === 'function')
-            ? buildEquipmentSpecificPayload(eqTable, sesData)
-            : {
-                equipment_id: eqId, equipment_code: eqCode, used_on: sesData.used_on,
-                start_time: sesData.start_time, end_time: sesData.end_time, duration_min: mins,
-                sample_name: sampleName, sample_count: samples, scan_type: scanType,
-                parameters: dynamicParams, user_name: curUse.user, affiliation: affilStr,
-                professor: sesData.professor, status: 'completed', memo: sesData.memo, notes: noteStr
-              };
-          db.from(eqTable).insert(dbPayload).select().then(function(r){
-            if(r && r.error){
-              console.warn(eqTable + ' insert:', r.error.message);
-            } else if(r && r.data && r.data[0] && targetRef){
-              targetRef.id = r.data[0].id;
-              targetRef.source_table = eqTable;
-              if(typeof saveLocalStorage === 'function') saveLocalStorage();
-              if(window.LabEquipmentEngine && typeof window.LabEquipmentEngine.renderDynamicWorkspace === 'function'){
-                window.LabEquipmentEngine.renderDynamicWorkspace(eqId);
+          (async function(){
+            try {
+              const uid = (typeof ensureSupabaseAnonSession === 'function') ? await ensureSupabaseAnonSession() : null;
+              const dbPayload = (typeof buildEquipmentSpecificPayload === 'function')
+                ? buildEquipmentSpecificPayload(eqTable, sesData)
+                : {
+                    equipment_id: eqId, equipment_code: eqCode, used_on: sesData.used_on,
+                    start_time: sesData.start_time, end_time: sesData.end_time, duration_min: mins,
+                    sample_name: sampleName, sample_count: samples, scan_type: scanType,
+                    parameters: dynamicParams, user_name: curUse.user, affiliation: affilStr,
+                    professor: sesData.professor, status: 'completed', memo: sesData.memo, notes: noteStr
+                  };
+              if(uid && !dbPayload.user_id) dbPayload.user_id = uid;
+              const r = await db.from(eqTable).insert(dbPayload).select();
+              if(r && r.error){
+                console.warn(eqTable + ' insert:', r.error.message);
+              } else if(r && r.data && r.data[0] && targetRef){
+                targetRef.id = r.data[0].id;
+                targetRef.source_table = eqTable;
+                if(r.data[0].user_id) targetRef.user_id = r.data[0].user_id;
+                if(typeof recordMyEqLogId === 'function') recordMyEqLogId(r.data[0].id, eqTable);
+                if(typeof saveLocalStorage === 'function') saveLocalStorage();
+                if(window.LabEquipmentEngine && typeof window.LabEquipmentEngine.renderDynamicWorkspace === 'function'){
+                  window.LabEquipmentEngine.renderDynamicWorkspace(eqId);
+                }
               }
-            }
-          });
+            } catch(err){ console.warn(eqTable + ' quick insert:', err); }
+          })();
         }
         if(typeof saveLocalStorage === 'function') saveLocalStorage();
         if(window.LabEquipmentEngine && typeof window.LabEquipmentEngine.renderDynamicWorkspace === 'function'){

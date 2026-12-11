@@ -38,7 +38,7 @@ function renderMembersPanelContent(panel, list, isSyncing){
     '<details open>' +
       '<summary style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;cursor:pointer;list-style:none;">' +
         '<div><h3 style="margin:0;font-size:15px;font-weight:800;color:var(--ink);">👥 회원 관리 (' + list.length + '명' + (isSyncing ? ' · 동기화 중...' : '') + ')</h3>' +
-        '<span style="font-size:12px;color:var(--ink-light);">Supabase(user_profiles) 및 웹 가입 회원 조회 · 소속 구분 수정 · HRXRD 시간외 권한</span></div>' +
+        '<span style="font-size:12px;color:var(--ink-light);">Supabase(user_profiles) 및 웹 가입 회원 조회 · 소속 구분 수정 · 시간외 제한 장비 허가</span></div>' +
       '</summary>' +
       '<div class="table-wrap" style="margin-top:12px;overflow-x:auto;-webkit-overflow-scrolling:touch;">' +
         '<table style="width:100%;border-collapse:collapse;font-size:12.5px;">' +
@@ -50,7 +50,7 @@ function renderMembersPanelContent(panel, list, isSyncing){
             '<th style="padding:8px;text-align:left;">연구단</th>' +
             '<th style="padding:8px;text-align:left;">교내/교외</th>' +
             '<th style="padding:8px;text-align:left;">에너지과학과</th>' +
-            '<th style="padding:8px;text-align:center;">HRXRD 시간외</th>' +
+            '<th style="padding:8px;text-align:center;">시간외 사용 허가</th>' +
             '<th style="padding:8px;text-align:center;">관리</th>' +
           '</tr></thead>' +
           '<tbody>' + (rowsHtml || '<tr><td colspan="9" style="text-align:center;padding:18px;color:var(--ink-light);line-height:1.6;">' + emptyMessage + '</td></tr>') + '</tbody>' +
@@ -70,7 +70,7 @@ function renderMembersPanelContent(panel, list, isSyncing){
         ? cur.filter(function(x){ return x.toLowerCase() !== lowerU; })
         : cur.concat([uname]);
       if(typeof window.setHrxrdVipList === 'function') await window.setHrxrdVipList(next);
-      toast(exists ? ('✓ ' + dname + ' 님의 HRXRD 시간외 권한을 해제했습니다.') : ('✓ ' + dname + ' 님을 HRXRD 시간외 지정사용자로 등록했습니다.'));
+      toast(exists ? ('✓ ' + dname + ' 님의 시간외 사용 허가를 해제했습니다.') : ('✓ ' + dname + ' 님을 시간외 사용 허가자로 등록했습니다.'));
       if(typeof renderQuickEquipTwoBtnBar === 'function') renderQuickEquipTwoBtnBar('EQ-XRD-01');
       if(typeof renderGenbaroBookingPanel === 'function') renderGenbaroBookingPanel('EQ-XRD-01');
       renderAdminMembersPanel();
@@ -628,7 +628,7 @@ window.renderAdminEquipmentConfigsPanel = function(){
             location: baseCfg.location,
             manager: baseCfg.manager
           });
-          toast('✓ [' + baseCfg.code + '] 워크스페이스 설정이 저장되었습니다.');
+          toast('✓ [' + baseCfg.code + '] 장비 화면 설정이 저장되었습니다.');
           if(typeof renderGenbaroBookingPanel === 'function' && currentSelectedEquipment === eqId){
             renderGenbaroBookingPanel(eqId);
           }
