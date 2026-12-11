@@ -1303,6 +1303,73 @@ async function loadData(force){
       } catch(e){
         console.warn('Supabase xrd_logs 로드 건너뜀 (로컬 캐시 사용):', e);
       }
+
+      // 3. 시약장 마스터(chemicals_master) 및 특별관리물질 취급일지(chemical_logs) 동기화
+      try {
+        const [chemMRes, chemLRes] = await Promise.all([
+          db.from('chemicals_master').select('*'),
+          db.from('chemical_logs').select('*').order('used_at', { ascending: false }).limit(500)
+        ]);
+        if(chemMRes && !chemMRes.error && Array.isArray(chemMRes.data) && chemMRes.data.length > 0){
+          const deletedSet = new Set();
+          const remoteChemMap = new Map();
+          chemMRes.data.forEach(function(r){
+            if(!r || !r.id) return;
+            if(r.is_deleted) deletedSet.add(r.id);
+            else if(r.payload && r.payload.id) remoteChemMap.set(r.id, r.payload);
+          });
+          const baseList = get291ChemicalsMaster().filter(function(c){ return c && !deletedSet.has(c.id); });
+          const mergedChems = [];
+          const seenChemIds = new Set();
+          remoteChemMap.forEach(function(payload, id){
+            seenChemIds.add(id);
+            mergedChems.push(payload);
+          });
+          baseList.forEach(function(c){
+            if(!seenChemIds.has(c.id)) mergedChems.push(c);
+          });
+          save291ChemicalsMaster(mergedChems);
+        }
+        if(chemLRes && !chemLRes.error && Array.isArray(chemLRes.data) && chemLRes.data.length > 0){
+          const localLogs = get291UsageLogs();
+          const seenLogIds = new Set();
+          const mergedLogs = [];
+          chemLRes.data.forEach(function(r){
+            const sid = r.session_id || ('DB-' + r.id);
+            if(seenLogIds.has(sid)) return;
+            seenLogIds.add(sid);
+            const dtStr = String(r.used_at || '').replace('T', ' ');
+            const datePart = dtStr.slice(0, 10).replace(/-/g, '.');
+            const timePart = dtStr.slice(11, 16) || '09:00';
+            mergedLogs.push({
+              id: sid,
+              chemId: r.chem_id || r.consumable_id || '',
+              materialName: r.chemical_name || '',
+              date: datePart || today().replace(/-/g, '.'),
+              time: timePart,
+              usedQty: Number(r.quantity) || 0,
+              unit: r.unit || 'mL',
+              remainingStock: r.remaining_stock !== null && r.remaining_stock !== undefined ? Number(r.remaining_stock) : (Number(r.remaining_qty) || 0),
+              workDesc: r.work_description || '',
+              worker: r.handler_name || '',
+              affiliation: r.affiliation || '2DQH',
+              professor: r.professor || '',
+              ppe: r.ppe_checked ? '방독마스크, 내화학장갑, 보안경' : '미착용',
+              incident: r.note || '이상 없음',
+              signature: r.handler_name || ''
+            });
+          });
+          localLogs.forEach(function(l){
+            if(l && l.id && !seenLogIds.has(l.id)){
+              seenLogIds.add(l.id);
+              mergedLogs.push(l);
+            }
+          });
+          save291UsageLogs(mergedLogs);
+        }
+      } catch(e){
+        console.warn('Supabase 시약/취급일지 동기화 건너뜀:', e);
+      }
     }
 
     if(!hasRemoteSuccess){
@@ -1398,15 +1465,9 @@ function renderMetrics(){
     ['반납 기한 초과', overdue.length, '확인이 필요한 품목']
   ];
 
-  // 소모품 부족 현황은 소모품 활성화 시 관리자에게만 표시
+  // 소모품 입출고/재주문 알람 비활성화 (보관 위치 안내 전용 모드)
   if(ENABLE_CONSUMABLES && isAdmin()){
-    items.push([
-      '소모품 부족',
-      consumables.filter(function(c){
-        return Number(c.quantity) <= Number(c.min_quantity);
-      }).length,
-      '재주문 확인 필요'
-    ]);
+    // no-op: 재주문 확인 카드 비노출
   }
 
   let html = '';
@@ -1423,37 +1484,10 @@ function renderDashboard(){
   renderDashboardOverview();
   if(currentDashTab === "loans") renderDashLoans();
   if(currentDashTab === "history") renderDashHistory();
-  const lowStockItems = consumables.filter(function(c){
-    return Number(c.quantity) <= Number(c.min_quantity);
-  });
 
+  // 소모품 입출고·발주 비활성화에 따라 재고 부족 알람 배너 비움
   const notice = $('lowStockNotice');
-
-  if(notice){
-    // 비로그인 사용자이거나 소모품 비활성화 상태에서는 알림 숨김
-    if(!isAdmin() || !ENABLE_CONSUMABLES){
-      notice.innerHTML = '';
-    } else if(lowStockItems.length){
-      const preview = lowStockItems.slice(0,4).map(function(c){
-        const out = Number(c.quantity) <= 0;
-        const label = out ? '재고 0 · 구매요청' : '구매요청';
-
-        return '<button class="low-stock-chip" type="button" data-reorder="' +
-          safe(c.id) + '"><b>' + safe(c.name) +
-          '</b><small>' + safe(c.quantity) + ' ' + safe(c.unit || '개') +
-          ' 남음 · ' + safe(c.location || '위치 미등록') +
-          ' · ' + label + '</small></button>';
-      }).join('');
-
-      notice.innerHTML = '<section class="stock-alert"><div class="stock-alert-icon">!</div><div class="stock-alert-content"><b>소모품 재고 확인이 필요합니다</b><p>' +
-        lowStockItems.length + '개 품목이 최소 보유량 이하입니다.</p><div class="low-stock-list">' +
-        preview + '</div></div><button type="button" class="btn" data-goto="consumables">소모품 확인</button></section>';
-    } else if(consumablesAvailable && consumables.length){
-      notice.innerHTML = '<section class="stock-ok"><span>✓</span><div><b>소모품 재고 양호</b><p>현재 최소 보유량 이하인 품목이 없습니다.</p></div><button type="button" class="text-btn" data-goto="consumables">재고 보기</button></section>';
-    } else {
-      notice.innerHTML = '';
-    }
-  }
+  if(notice) notice.innerHTML = '';
 
   const active = loans.filter(function(l){
     return !l.returned_at;
@@ -1748,6 +1782,8 @@ function renderInventory(){
 
   const countBadge = $('inventoryCountBadge');
   if(countBadge) countBadge.textContent = list.length;
+  const invLoanBadge = $('invActiveLoansCountBadge');
+  if(invLoanBadge) invLoanBadge.textContent = loans.filter(function(l){ return !l.returned_at; }).length;
 
   if(list.length > 0){
     let listHtml = '';
@@ -3210,6 +3246,8 @@ function applyLastXrdSettings(){
 function resetXrdForm(){
   xrdEditId = null;
   xrdFinishing = false;
+  const xrdContainer = $('xrdLogbookContainer');
+  if(xrdContainer) xrdContainer.classList.remove('is-editing-xrd');
   const f = $('xrdForm');
   if(!f) return;
   f.reset();
@@ -3547,6 +3585,9 @@ function finishXrdSession(id){
   }
   renderXrdPresetUi(savedL);
 
+  const xrdContainer = $('xrdLogbookContainer');
+  if(xrdContainer) xrdContainer.classList.add('is-editing-xrd');
+
   showXrdMode('full');
   updXrdDur();
   updateXrdChecks(true);
@@ -3556,6 +3597,7 @@ function finishXrdSession(id){
   const cancelBtn = $('xrdCancelEditBtn');
   if(cancelBtn) cancelBtn.classList.remove('hidden');
 
+  if($('xrdMoreBox') && !isCurrentlyActive) $('xrdMoreBox').open = true;
   f.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
@@ -3573,7 +3615,7 @@ async function handleXrdFormSubmit(e){
     const memoVal = (f.memo ? f.memo.value : '').trim();
 
     if(!isStartMode){
-      if(f.start_time && f.end_time && f.start_time.value === f.end_time.value){
+      if(!isAdminEdit && f.start_time && f.end_time && f.start_time.value === f.end_time.value){
         alert('종료 시각(End time)은 시작 시각(Start time)과 달라야 합니다.');
         if(btn) btn.disabled = false;
         return;
@@ -8441,6 +8483,10 @@ function renderHistory(){
 }
 
 function openModal(mode, id){
+  if(mode === 'reorder' || mode === 'quickReorder' || mode === 'movement'){
+    toast('소모품은 현재 보관 위치 안내 전용으로 운영되며 입출고·발주 요청은 비활성화되어 있습니다.');
+    return;
+  }
   lastFocusedElement = document.activeElement;
   if(id === undefined) id = null;
 
@@ -9166,6 +9212,46 @@ function openModal(mode, id){
     saveBtnEl.classList.toggle('return-save-btn', isReturn);
   }
 
+  const delBtnEl = $('deleteModalItem');
+  if(delBtnEl){
+    const canDelItem = Boolean(typeof isAdmin === 'function' && isAdmin() && id && (mode === 'asset' || mode === 'consumable'));
+    delBtnEl.classList.toggle('hidden', !canDelItem);
+    delBtnEl.disabled = false;
+    delBtnEl.onclick = canDelItem ? async function(){
+      const itemLabel = mode === 'asset' ? '비품/장비' : '소모품';
+      if(mode === 'asset' && loans.some(function(l){ return String(l.asset_id) === String(id) && !l.returned_at; })){
+        toast('⚠️ 현재 대여 중인 비품은 삭제할 수 없습니다. 먼저 반납 처리해 주세요.');
+        return;
+      }
+      if(!confirm('[' + id + '] ' + itemLabel + '을(를) 완전히 삭제하시겠습니까?')) return;
+      delBtnEl.disabled = true;
+      try {
+        if(db && !isLocalMode){
+          const tbl = mode === 'asset' ? 'assets' : 'consumables';
+          const { error: delErr } = await db.from(tbl).delete().eq('id', id);
+          if(delErr) throw delErr;
+        }
+        if(mode === 'asset'){
+          assets = assets.filter(function(x){ return x.id !== id; });
+          try { localStorage.setItem('labstock_local_assets', JSON.stringify(assets)); } catch(_) {}
+          try { localStorage.setItem('labstock_real_cache_assets', JSON.stringify(assets)); } catch(_) {}
+        } else {
+          consumables = consumables.filter(function(x){ return x.id !== id; });
+          try { localStorage.setItem('labstock_local_consumables', JSON.stringify(consumables)); } catch(_) {}
+          try { localStorage.setItem('labstock_real_cache_consumables', JSON.stringify(consumables)); } catch(_) {}
+        }
+        closeModal();
+        render();
+        toast('✓ ' + itemLabel + '이(가) 삭제되었습니다.');
+      } catch(err){
+        console.error('삭제 실패:', err);
+        toast('⚠️ 삭제 실패: ' + friendlyError(err));
+      } finally {
+        if(delBtnEl) delBtnEl.disabled = false;
+      }
+    } : null;
+  }
+
   const hasAvail = assets.some(function(x){
     return statusFor(x) === 'available';
   });
@@ -9477,6 +9563,11 @@ function closeModal(){
   }
   const saveBtnEl = $('saveModal');
   if(saveBtnEl) saveBtnEl.classList.remove('return-save-btn');
+  const delBtnEl = $('deleteModalItem');
+  if(delBtnEl){
+    delBtnEl.classList.add('hidden');
+    delBtnEl.onclick = null;
+  }
 
   if(window.__labstockFromHome){
     window.__labstockFromHome = false;
@@ -9598,15 +9689,18 @@ async function saveForm(e){
       // Supabase user_profiles 업데이트 시도
       if(db && !isLocalMode){
         try {
-          await db.from('user_profiles').upsert({
-            id: curU.username,
+          const { error: profErr } = await db.from('user_profiles').upsert({
             username: curU.username,
             name: rName,
             advisor: rAdvisor,
             affiliation: rAffil,
+            is_center: curU.is_center || '연구단 소속',
+            campus_type: curU.campus_type || '교내',
+            is_energy_dept: curU.is_energy_dept || '에너지과학과',
             role: safeRole,
             updated_at: new Date().toISOString()
-          });
+          }, { onConflict: 'username' });
+          if(profErr) throw profErr;
         } catch(e){
           console.warn('Supabase profile update skipped:', e);
         }
@@ -9668,16 +9762,18 @@ async function saveForm(e){
       // Supabase user_profiles 저장 시도
       if(db && !isLocalMode){
         try {
-          await db.from('user_profiles').upsert({
-            id: uName,
+          const { error: signProfErr } = await db.from('user_profiles').upsert({
             username: uName,
-            password: uPass,
             name: rName,
             advisor: rAdvisor,
             affiliation: rAffil,
+            is_center: newUserObj.is_center || '연구단 소속',
+            campus_type: newUserObj.campus_type || '교내',
+            is_energy_dept: newUserObj.is_energy_dept || '에너지과학과',
             role: newUserObj.role,
-            created_at: newUserObj.created_at
-          });
+            updated_at: new Date().toISOString()
+          }, { onConflict: 'username' });
+          if(signProfErr) throw signProfErr;
         } catch(e){
           console.warn('Supabase profile save skipped:', e);
         }
@@ -9805,8 +9901,29 @@ async function saveForm(e){
         name: inputId,
         advisor: '신현석 교수님',
         affiliation: '2DQH',
+        is_center: '연구단 소속',
+        campus_type: '교내',
+        is_energy_dept: '에너지과학과',
         role: 'researcher'
       };
+      if(db && !isLocalMode){
+        try {
+          const { error: autoProfErr } = await db.from('user_profiles').upsert({
+            username: autoUser.username,
+            name: autoUser.name,
+            advisor: autoUser.advisor,
+            affiliation: autoUser.affiliation,
+            is_center: autoUser.is_center,
+            campus_type: autoUser.campus_type,
+            is_energy_dept: autoUser.is_energy_dept,
+            role: 'researcher',
+            updated_at: new Date().toISOString()
+          }, { onConflict: 'username' });
+          if(autoProfErr) console.warn('Supabase autoUser profile sync warning:', autoProfErr);
+        } catch(e){
+          console.warn('Supabase autoUser profile sync skipped:', e);
+        }
+      }
       setCurrentUser(autoUser);
       closeModal();
       toast('✓ ' + inputId + '님 로그인 완료 (정보 자동 연동)');
@@ -9865,6 +9982,8 @@ async function saveForm(e){
       if(db && !isLocalMode){
         try {
           const { error: dbErr } = await db.from('chemical_logs').insert({
+            session_id: logEntry.id,
+            chem_id: logEntry.consumable_id || '',
             consumable_id: logEntry.consumable_id,
             chemical_name: logEntry.chemical_name,
             cas_number: logEntry.cas_number,
@@ -10037,48 +10156,18 @@ async function saveForm(e){
         }
         localStorage.setItem('labstock_local_consumables', JSON.stringify(consumables));
       } else {
-        const result = modalId
-          ? await db.from('consumables').update(payload).eq('id', modalId)
-          : await db.from('consumables').insert(payload);
+        const targetId = modalId || payload.id;
+        const result = await db.from('consumables').upsert(
+          Object.assign({ id: targetId }, payload),
+          { onConflict: 'id' }
+        );
 
         if(result.error) throw result.error;
       }
 
       toast(modalId ? '✓ 소모품 위치 정보가 수정되었습니다.' : '✓ 새 소모품이 등록되었습니다.');
-    } else if(modalMode === 'movement'){
-      const movementType = v.movement_type === 'in' ? 'in' : 'use';
-      if(movementType === 'in' && !isAdmin()){
-        throw new Error('입고 기록은 관리자 로그인이 필요합니다.');
-      }
-
-      const c = consumableFor(modalId);
-      if(!c) throw new Error('소모품을 찾을 수 없습니다.');
-
-      const {error} = await db.rpc('record_consumable_movement', {
-        p_consumable_id: c.id,
-        p_movement_type: movementType,
-        p_quantity: Number(v.quantity),
-        p_actor: v.actor.trim(),
-        p_note: (v.note || '').trim()
-      });
-
-      if(error) throw error;
-    } else if(modalMode === 'reorder' || modalMode === 'quickReorder'){
-      const c = modalMode === 'reorder'
-        ? consumableFor(modalId)
-        : consumableFor(v.consumable_id);
-
-      if(!c) throw new Error('소모품을 찾을 수 없습니다.');
-
-      const {error} = await db.from('reorder_requests').insert({
-        consumable_id: c.id,
-        requested_quantity: Number(v.requested_quantity),
-        requester: v.requester.trim(),
-        note: (v.note || '').trim(),
-        status: 'pending'
-      });
-
-      if(error) throw error;
+    } else if(modalMode === 'movement' || modalMode === 'reorder' || modalMode === 'quickReorder'){
+      throw new Error('소모품은 현재 보관 위치 안내 전용으로 운영되며 입출고·발주 요청은 비활성화되어 있습니다.');
     } else if(modalMode === 'quickReturn'){
       const target = loans.find(function(l){
         return String(l.id) === String(v.loan_id);
@@ -10219,8 +10308,12 @@ async function saveForm(e){
     closeModal();
     if(modalMode === 'borrow'){
       toast("✓ '" + fmtName(v.asset_id) + "' 대여가 완료되었습니다.");
-    } else if(modalMode === 'return'){
+    } else if(modalMode === 'return' || modalMode === 'quickReturn'){
       toast('✓ 반납 처리되었습니다. 감사합니다.');
+    } else if(modalMode === 'consumable'){
+      toast(modalId ? '✓ 소모품 위치 정보가 수정되었습니다.' : '✓ 새 소모품이 등록되었습니다.');
+    } else if(modalMode === 'asset'){
+      toast(modalId ? '✓ 비품 정보가 수정되었습니다.' : '✓ 새 비품이 등록되었습니다.');
     } else {
       toast('✓ 저장되었습니다.');
     }
@@ -11860,18 +11953,22 @@ function handleUrlFastTrack(){
       return;
     }
     if(qrMode === 'loan'){
+      const targetAssetId = searchParams.get('asset') || searchParams.get('item') || searchParams.get('id') || null;
       setPortalModule('inventory', { switchView: false });
       showView('inventory', { updateUrl: false });
       try { history.replaceState(null, '', location.pathname + '#inventory'); } catch(_){}
       setTimeout(function(){
-        toast('🛠️ 비품 목록 화면으로 연결되었습니다.');
+        openModal('borrow', targetAssetId);
+        toast('📱 비품 대여 신청 화면으로 연결되었습니다.');
       }, 150);
       return;
     }
 
-    // 0. 재발주 패널 스크롤 (#reorder or #consumables/reorder)
+    // 0. 소모품 위치 안내 이동 (#reorder or #consumables/reorder)
     if(hashPath === 'reorder' || hashPath === 'consumables/reorder'){
-      scrollToReorderPanel();
+      setPortalModule('inventory', { switchView: false });
+      showView('consumables', { updateUrl: false });
+      toast('소모품은 현재 보관 위치 안내 전용 모드로 운영 중입니다.');
       return;
     }
 
@@ -18255,6 +18352,59 @@ function save291UsageLogs(logs){
   } catch(e){}
 }
 
+function getChemCurrentStock(c, logs){
+  if(!c) return 0;
+  if(c.status === '폐기') return 0;
+  const list = logs || get291UsageLogs();
+  const chemLogs = list.filter(function(l){
+    if(l.chemId && c.id) return l.chemId === c.id;
+    return l.materialName && c.name && l.materialName.includes(c.name.split('(')[0].trim());
+  });
+  let currentStock = Number(c.stock) || 0;
+  if(chemLogs.length > 0){
+    chemLogs.sort(function(a, b){ return ((b.date || '') + ' ' + (b.time || '')).localeCompare((a.date || '') + ' ' + (a.time || '')); });
+    if(chemLogs[0].remainingStock !== undefined && chemLogs[0].remainingStock !== null){
+      currentStock = Number(chemLogs[0].remainingStock);
+    }
+  }
+  return currentStock;
+}
+
+async function syncChemicalMasterToSupabase(chemObj, isDeleted){
+  if(!db || isLocalMode || !chemObj || !chemObj.id) return;
+  const nowIso = new Date().toISOString();
+  try {
+    if(isDeleted){
+      const upd = await db.from('chemicals_master').update({ is_deleted: true, updated_at: nowIso }).eq('id', chemObj.id).select('id');
+      if(upd && upd.error){ console.warn('Supabase chemicals_master delete sync skipped:', upd.error); return; }
+      if(!upd || !upd.data || upd.data.length === 0){
+        await db.from('chemicals_master').insert({ id: chemObj.id, payload: chemObj, is_deleted: false, updated_at: nowIso });
+        await db.from('chemicals_master').update({ is_deleted: true, updated_at: nowIso }).eq('id', chemObj.id);
+      }
+      return;
+    }
+    const { error } = await db.from('chemicals_master').upsert({
+      id: chemObj.id,
+      payload: chemObj,
+      is_deleted: false,
+      updated_at: nowIso
+    }, { onConflict: 'id' });
+    if(error) console.warn('Supabase chemicals_master upsert skipped:', error);
+  } catch(e){
+    console.warn('Supabase chemicals_master sync exception:', e);
+  }
+}
+
+async function insertChemicalLogToSupabase(row){
+  if(!db || isLocalMode || !row) return;
+  try {
+    const { error } = await db.from('chemical_logs').insert(row);
+    if(error) console.warn('Supabase chemical_logs sync skipped:', error);
+  } catch(e){
+    console.warn('Supabase chemical_logs sync exception:', e);
+  }
+}
+
 function renderChemicalsView(){
   render291InventoryTable();
   if(currentChemSubTab === 'calendar') render291Calendar();
@@ -18449,15 +18599,7 @@ function render291InventoryTable(resetPage){
   let cardsHtml = '';
 
   pageItems.forEach(function(c){
-    const chemLogs = logs.filter(function(l){
-      if(l.chemId && c.id) return l.chemId === c.id;
-      return l.materialName && c.name && l.materialName.includes(c.name.split('(')[0].trim());
-    });
-    let currentStock = c.stock;
-    if(chemLogs.length > 0){
-      chemLogs.sort(function(a, b){ return ((b.date || '') + ' ' + (b.time || '')).localeCompare((a.date || '') + ' ' + (a.time || '')); });
-      currentStock = chemLogs[0].remainingStock !== undefined ? chemLogs[0].remainingStock : c.stock;
-    }
+    const currentStock = getChemCurrentStock(c, logs);
 
     const hazardBadge = c.hazard === 'F' ? '<span class="chem-badge-hazard hazard-f" title="인화성">F</span>' : (c.hazard === 'D' ? '<span class="chem-badge-hazard hazard-d" title="독성/위험">D</span>' : '-');
     const hazardCardPill = c.hazard === 'F' ? '<span class="chem-m-pill-hazard hazard-f" title="인화성">🔥 F (인화성)</span>' : (c.hazard === 'D' ? '<span class="chem-m-pill-hazard hazard-d" title="독성/위험">⚠️ D (유해위험)</span>' : '');
@@ -18581,11 +18723,55 @@ function render291InventoryTable(resetPage){
           const chemicals = get291ChemicalsMaster();
           const found = chemicals.find(function(c){ return c.id === chemId; });
           if(found){
+            const prevRemain = getChemCurrentStock(found);
             found.status = '폐기';
             found.stock = 0;
             save291ChemicalsMaster(chemicals);
+            const curU = (typeof getCurrentUser === 'function') ? getCurrentUser() : null;
+            const actorName = (curU && (curU.name || curU.username)) ? (curU.name || curU.username) : '관리자';
+            const nowDt = new Date();
+            const discardLog = {
+              id: 'LOG-DISCARD-' + found.id + '-' + Date.now(),
+              chemId: found.id,
+              materialName: found.name,
+              date: today().replace(/-/g, '.'),
+              time: String(nowDt.getHours()).padStart(2, '0') + ':' + String(nowDt.getMinutes()).padStart(2, '0'),
+              usedQty: prevRemain,
+              unit: found.unit || 'mL',
+              remainingStock: 0,
+              workDesc: '[관리자 공식 폐기 처리]',
+              worker: actorName,
+              affiliation: (curU && curU.affiliation) ? curU.affiliation : '2DQH',
+              ppe: '방독마스크, 내화학장갑, 보안경',
+              incident: '폐기 완료',
+              signature: actorName
+            };
+            const logs = get291UsageLogs();
+            logs.unshift(discardLog);
+            save291UsageLogs(logs);
+            syncChemicalMasterToSupabase(found, false);
+            insertChemicalLogToSupabase({
+              session_id: discardLog.id,
+              chem_id: found.id,
+              consumable_id: found.id,
+              chemical_name: found.name,
+              cas_number: found.cas || '',
+              handler_name: actorName,
+              affiliation: discardLog.affiliation,
+              used_at: nowDt.toISOString(),
+              quantity: prevRemain,
+              unit: discardLog.unit,
+              work_location: found.location || '',
+              work_description: discardLog.workDesc,
+              ppe_checked: true,
+              ventilation_checked: true,
+              initial_stock: found.stock,
+              remaining_stock: 0,
+              remaining_qty: '0',
+              note: '관리자 공식 폐기'
+            });
             render291InventoryTable();
-            toast('✓ 시약이 [폐기] 상태로 전환되었습니다.');
+            toast('✓ 시약이 [폐기] 상태로 전환되었으며 잔량이 0으로 정산되었습니다.');
           }
         }
       });
@@ -18601,6 +18787,7 @@ function render291InventoryTable(resetPage){
         if(confirm('정말 이 시약 [' + name + ']을(를) 목록에서 삭제하시겠습니까?')){
           const chems = chemicals.filter(function(item){ return item.id !== chemId; });
           save291ChemicalsMaster(chems);
+          syncChemicalMasterToSupabase(found || { id: chemId }, true);
           toast('✓ 시약이 목록에서 삭제되었습니다.');
           render291InventoryTable();
         }
@@ -18676,7 +18863,12 @@ function openChemProductModal(chemId){
     if($('chemProdCatNo')) $('chemProdCatNo').value = found.catNo || '';
     if($('chemProdCode')) $('chemProdCode').value = found.code || '';
     if($('chemProdQty')) $('chemProdQty').value = found.qty || '1/1';
-    if($('chemProdStock')) $('chemProdStock').value = found.stock !== undefined ? found.stock : 500;
+    const actualCurrentStock = getChemCurrentStock(found);
+    if($('chemProdStock')){
+      $('chemProdStock').value = actualCurrentStock;
+      $('chemProdStock').dataset.loadedCurrent = String(actualCurrentStock);
+      $('chemProdStock').dataset.initialStock = String(found.stock !== undefined ? found.stock : actualCurrentStock);
+    }
     if($('chemProdUnit')) $('chemProdUnit').value = found.unit || 'mL';
     if($('chemProdLocation')) $('chemProdLocation').value = found.location || 'N센터 86291호';
     if($('chemProdHandler')) $('chemProdHandler').value = found.handler || '이강민';
@@ -18701,7 +18893,11 @@ function openChemProductModal(chemId){
     const nextNo = chemicals.length + 1;
     if($('chemProdCode')) $('chemProdCode').value = 'P-' + String(nextNo).padStart(2, '0');
     if($('chemProdQty')) $('chemProdQty').value = '1/1';
-    if($('chemProdStock')) $('chemProdStock').value = '500';
+    if($('chemProdStock')){
+      $('chemProdStock').value = '500';
+      delete $('chemProdStock').dataset.loadedCurrent;
+      delete $('chemProdStock').dataset.initialStock;
+    }
     if($('chemProdUnit')) $('chemProdUnit').value = 'mL';
     if($('chemProdLocation')) $('chemProdLocation').value = 'N센터 86291호 산시약장 A-01';
     if($('chemProdHandler')) $('chemProdHandler').value = '이강민';
@@ -18781,6 +18977,17 @@ async function handleChemProductSubmit(e){
     // Update existing
     const idx = chemicals.findIndex(function(c){ return c.id === id; });
     if(idx >= 0){
+      const stockInput = $('chemProdStock');
+      const hasLoadedCur = stockInput && stockInput.dataset && stockInput.dataset.loadedCurrent !== undefined;
+      const loadedCur = hasLoadedCur ? Number(stockInput.dataset.loadedCurrent) : NaN;
+      const origInit = (stockInput && stockInput.dataset && stockInput.dataset.initialStock !== undefined)
+        ? Number(stockInput.dataset.initialStock)
+        : Number(chemicals[idx].stock || 0);
+      const isDiscarded = status === '폐기';
+      const stockEdited = !hasLoadedCur || Number(stock) !== loadedCur;
+      const nextBaseStock = isDiscarded ? 0 : (stockEdited ? stock : origInit);
+      const targetCurStock = isDiscarded ? 0 : stock;
+
       chemicals[idx] = Object.assign(chemicals[idx], {
         name: name,
         nameKo: nameKo,
@@ -18789,7 +18996,7 @@ async function handleChemProductSubmit(e){
         catNo: catNo,
         code: code,
         qty: qty,
-        stock: stock,
+        stock: nextBaseStock,
         unit: unit,
         location: location,
         handler: handler,
@@ -18807,6 +19014,53 @@ async function handleChemProductSubmit(e){
         pubchemCid: pubchemCid || chemicals[idx].pubchemCid || ''
       });
       save291ChemicalsMaster(chemicals);
+      if(stockEdited || isDiscarded){
+        const curLogs = get291UsageLogs();
+        const hasExistingLogs = curLogs.some(function(l){ return l.chemId === id; });
+        if(hasExistingLogs){
+          const actorName = curU ? (curU.name || curU.username || '관리자') : '관리자';
+          const nowDt = new Date();
+          const adjLog = {
+            id: 'LOG-ADJ-' + id + '-' + Date.now(),
+            chemId: id,
+            materialName: name,
+            date: today().replace(/-/g, '.'),
+            time: String(nowDt.getHours()).padStart(2, '0') + ':' + String(nowDt.getMinutes()).padStart(2, '0'),
+            usedQty: 0,
+            unit: unit,
+            remainingStock: targetCurStock,
+            workDesc: isDiscarded ? '[관리자 공식 폐기 처리]' : ('[관리자 재고 정정] ' + loadedCur + ' → ' + targetCurStock + unit),
+            worker: actorName,
+            affiliation: (curU && curU.affiliation) ? curU.affiliation : '2DQH',
+            ppe: '방독마스크, 내화학장갑, 보안경',
+            incident: '이상 없음',
+            signature: actorName
+          };
+          curLogs.unshift(adjLog);
+          save291UsageLogs(curLogs);
+          insertChemicalLogToSupabase({
+            session_id: adjLog.id,
+            chem_id: id,
+            consumable_id: id,
+            chemical_name: name,
+            cas_number: cas,
+            handler_name: actorName,
+            affiliation: adjLog.affiliation,
+            used_at: nowDt.toISOString(),
+            quantity: 0,
+            unit: unit,
+            work_location: location,
+            work_description: adjLog.workDesc,
+            ppe_checked: true,
+            ventilation_checked: true,
+            initial_stock: nextBaseStock,
+            remaining_stock: targetCurStock,
+            remaining_qty: String(targetCurStock),
+            note: '관리자 수정'
+          });
+        }
+      }
+      syncChemicalMasterToSupabase(chemicals[idx], false);
       toast('✓ 시약 [' + name + '] 정보가 성공적으로 수정되었습니다.');
     }
   } else {
@@ -18875,23 +19129,29 @@ async function handleChemProductSubmit(e){
     curLogs.unshift(auditLog);
     save291UsageLogs(curLogs);
 
-    if(db){
-      try {
-        db.from('chemical_logs').insert({
-          chemical_name: newChem.name,
-          cas_no: newChem.cas,
-          user_name: creatorName + (isAdm ? ' (관리자)' : ' (연구원 등록)'),
-          affiliation: creatorAffil || '2DQH',
-          professor: creatorAdvisor,
-          purpose: '[신규등록 감사로그] ID: ' + creatorUsername + ', 성명: ' + creatorName + (isAdm ? ' [관리자]' : ' [일반연구원]'),
-          used_qty: 0,
-          remaining_qty: newChem.stock,
-          unit: newChem.unit,
-          used_date: today()
-        }).then(function(){});
-      } catch(e){}
-    }
-  toast('✓ 신규 시약 [' + name + ']이(가) 등록되었습니다.');
+    syncChemicalMasterToSupabase(newChem, false);
+    insertChemicalLogToSupabase({
+      session_id: auditLog.id,
+      chem_id: newChem.id,
+      consumable_id: newChem.id,
+      chemical_name: newChem.name,
+      cas_number: newChem.cas || '',
+      handler_name: creatorName + (isAdm ? ' (관리자)' : ' (연구원 등록)'),
+      affiliation: creatorAffil || '2DQH',
+      professor: creatorAdvisor || '',
+      used_at: new Date().toISOString(),
+      quantity: 0,
+      unit: newChem.unit || 'mL',
+      work_location: newChem.location || '',
+      work_description: '[신규등록 감사로그] ID: ' + creatorUsername + ', 성명: ' + creatorName + (isAdm ? ' [관리자]' : ' [일반연구원]'),
+      ppe_checked: true,
+      ventilation_checked: true,
+      initial_stock: newChem.stock,
+      remaining_stock: newChem.stock,
+      remaining_qty: String(newChem.stock),
+      note: '신규 시약 등록'
+    });
+    toast('✓ 신규 시약 [' + name + ']이(가) 등록되었습니다.');
   }
 
   closeChemProductModal();
@@ -18907,11 +19167,7 @@ function openChemHistoryModal(chemId){
   const logs = get291UsageLogs();
   const matched = logs.filter(function(l){ return l.chemId === c.id || l.materialName.includes(c.name.split('(')[0].trim()); });
 
-  let curStock = c.stock;
-  if(matched.length > 0){
-    matched.sort(function(a, b){ return (b.date + ' ' + b.time).localeCompare(a.date + ' ' + a.time); });
-    curStock = matched[0].remainingStock;
-  }
+  const curStock = getChemCurrentStock(c, logs);
 
   const title = $('chemHistoryModalTitle');
   const sub = $('chemHistoryModalSub');
@@ -19104,12 +19360,7 @@ function updateModalChemStockPreview(){
   if(unitInput) unitInput.value = c.unit;
 
   const logs = get291UsageLogs();
-  const matched = logs.filter(function(l){ return l.chemId === c.id; });
-  let curStock = c.stock;
-  if(matched.length > 0){
-    matched.sort(function(a, b){ return (b.date + ' ' + b.time).localeCompare(a.date + ' ' + a.time); });
-    curStock = matched[0].remainingStock;
-  }
+  const curStock = getChemCurrentStock(c, logs);
 
   notice.innerHTML = '<span>현재 잔여량: <b style="color:#059669;font-size:14px;">' + curStock + ' ' + safe(c.unit) + '</b></span> <span style="color:var(--ink-light);font-size:11.5px;">(초기 입고량: ' + safe(c.stock) + ' ' + safe(c.unit) + ')</span>';
 }
@@ -19142,12 +19393,7 @@ async function handleModalChemLogSubmit(e){
   }
 
   const logs = get291UsageLogs();
-  const matched = logs.filter(function(l){ return l.chemId === c.id; });
-  let curStock = c.stock;
-  if(matched.length > 0){
-    matched.sort(function(a, b){ return (b.date + ' ' + b.time).localeCompare(a.date + ' ' + a.time); });
-    curStock = matched[0].remainingStock;
-  }
+  const curStock = getChemCurrentStock(c, logs);
 
   const remaining = Math.max(0, curStock - usedQty);
 
@@ -19181,29 +19427,26 @@ async function handleModalChemLogSubmit(e){
     localStorage.setItem('labstock_last_borrower_name', newLog.worker);
   } catch(_){}
 
-  if(db && !isLocalMode){
-    try {
-      await db.from('chemical_logs').insert({
-        session_id: newLog.id,
-        chemical_name: newLog.materialName,
-        cas_number: c.cas,
-        handler_name: newLog.worker,
-        affiliation: newLog.affiliation,
-        used_at: yr + '-' + mo + '-' + da + ' ' + ho + ':' + mi + ':00',
-        quantity: newLog.usedQty,
-        unit: newLog.unit,
-        work_location: c.location,
-        work_description: newLog.workDesc,
-        ppe_checked: true,
-        ventilation_checked: true,
-        initial_stock: c.stock,
-        remaining_stock: remaining,
-        note: '취급일지 등록 완료'
-      });
-    } catch(err){
-      console.warn('Supabase chemical_logs sync skip:', err);
-    }
-  }
+  await insertChemicalLogToSupabase({
+    session_id: newLog.id,
+    chem_id: c.id,
+    consumable_id: c.id,
+    chemical_name: newLog.materialName,
+    cas_number: c.cas || '',
+    handler_name: newLog.worker,
+    affiliation: newLog.affiliation,
+    used_at: yr + '-' + mo + '-' + da + 'T' + ho + ':' + mi + ':00+09:00',
+    quantity: newLog.usedQty,
+    unit: newLog.unit,
+    work_location: c.location || '',
+    work_description: newLog.workDesc,
+    ppe_checked: true,
+    ventilation_checked: true,
+    initial_stock: c.stock,
+    remaining_stock: remaining,
+    remaining_qty: String(remaining),
+    note: '취급일지 등록 완료'
+  });
 
   closeChemWriteLogModal();
   toast('✓ ' + c.name.split('(')[0] + ' ' + usedQty + c.unit + ' 취급일지가 성공적으로 등록되었습니다. (잔여 ' + remaining + c.unit + ')');
@@ -20167,16 +20410,9 @@ function renderChemYearlyStats(){
     let tbl = '<table class="cal-stat-table">';
     tbl += '<thead><tr><th>물질명</th><th>보관 장소</th><th>초기 입고량</th><th>현재 잔여량</th><th>잔여율</th><th>상태</th></tr></thead><tbody>';
     specialChems.forEach(function(c){
-      const cLogs = logs.filter(function(l){
-        if(l.chemId && c.id) return l.chemId === c.id;
-        return l.materialName.includes(c.name.split('(')[0].trim());
-      });
-      let curStock = c.stock;
-      if(cLogs.length > 0){
-        cLogs.sort(function(a, b){ return (b.date + ' ' + b.time).localeCompare(a.date + ' ' + a.time); });
-        curStock = cLogs[0].remainingStock;
-      }
-      const ratio = Math.round((curStock / c.stock) * 100);
+      const curStock = getChemCurrentStock(c, logs);
+      const baseStock = Number(c.stock) || 0;
+      const ratio = baseStock > 0 ? Math.round((curStock / baseStock) * 100) : 0;
       const ratioColor = ratio < 30 ? '#dc2626' : (ratio < 60 ? '#d97706' : '#059669');
 
       tbl += '<tr>';
@@ -20185,7 +20421,7 @@ function renderChemYearlyStats(){
       tbl += '<td>' + c.stock + ' ' + safe(c.unit) + '</td>';
       tbl += '<td style="font-weight:800;color:' + ratioColor + ';">' + curStock + ' ' + safe(c.unit) + '</td>';
       tbl += '<td><b style="color:' + ratioColor + ';">' + ratio + '%</b></td>';
-      tbl += '<td><span style="color:#15803d;font-weight:700;">' + (ratio < 20 ? '재발주 권고' : '정상') + '</span></td>';
+      tbl += '<td><span style="color:#15803d;font-weight:700;">' + (ratio < 20 ? '잔량 부족' : '정상') + '</span></td>';
       tbl += '</tr>';
     });
     tbl += '</tbody></table>';
@@ -21188,34 +21424,9 @@ function renderDashboardOverview(){
 
   if($('statsSubBadge')) $('statsSubBadge').textContent = '총 비품 ' + assets.length + '종 · 실시간 대여 ' + active.length + '건';
 
-  // 2. 소모품 부족 알림 (관리자용)
-  const lowStockItems = consumables.filter(function(c){
-    return Number(c.quantity) <= Number(c.min_quantity);
-  });
+  // 2. 소모품 입출고·발주 비활성화에 따라 알림 배너 비움
   const notice = $('lowStockNotice');
-  if(notice){
-    if(!isAdmin() || !ENABLE_CONSUMABLES){
-      notice.innerHTML = '';
-    } else if(lowStockItems.length){
-      const preview = lowStockItems.slice(0,4).map(function(c){
-        const out = Number(c.quantity) <= 0;
-        const label = out ? '재고 0 · 구매요청' : '구매요청';
-        return '<button class="low-stock-chip" type="button" data-reorder="' +
-          safe(c.id) + '"><b>' + safe(c.name) +
-          '</b><small>' + safe(c.quantity) + ' ' + safe(c.unit || '개') +
-          ' 남음 · ' + safe(c.location || '위치 미등록') +
-          ' · ' + label + '</small></button>';
-      }).join('');
-
-      notice.innerHTML = '<section class="stock-alert"><div class="stock-alert-icon">!</div><div class="stock-alert-content"><b>소모품 재고 확인이 필요합니다</b><p>' +
-        lowStockItems.length + '개 품목이 최소 보유량 이하입니다.</p><div class="low-stock-list">' +
-        preview + '</div></div><button type="button" class="btn" data-goto="consumables">소모품 확인</button></section>';
-    } else if(consumablesAvailable && consumables.length){
-      notice.innerHTML = '<section class="stock-ok"><span>✓</span><div><b>소모품 재고 양호</b><p>현재 최소 보유량 이하인 품목이 없습니다.</p></div><button type="button" class="text-btn" data-goto="consumables">재고 보기</button></section>';
-    } else {
-      notice.innerHTML = '';
-    }
-  }
+  if(notice) notice.innerHTML = '';
 
   // 3. 반납 임박 비품 리스트
   if(active.length > 0){
@@ -21264,6 +21475,26 @@ function renderDashboardOverview(){
   renderTopAssetsChart();
 }
 
+function buildSubLoanActionHtml(l, isReturned){
+  if(!canManageLoan(l)){
+    return !isReturned
+      ? '<span class="status-chip locked-chip">대여 중 (타인 대여)</span>'
+      : '<span class="status available">반납 완료</span>';
+  }
+  let actionBtn = '';
+  if(!isReturned){
+    actionBtn += '<button class="btn btn-sm" type="button" data-extend-loan="' + safe(l.id) + '" title="대여 기한을 24시간 연장합니다" style="margin-right:4px;">24h 연장</button>';
+    actionBtn += '<button class="btn btn-sm" type="button" data-extend-custom="' + safe(l.id) + '" title="원하는 반납 예정일로 연장합니다" style="margin-right:4px;">기간 연장</button>';
+    actionBtn += '<button class="btn btn-sm" type="button" data-return="' + safe(l.id) + '">반납 처리</button>';
+  } else {
+    actionBtn += '<span class="status available">반납 완료</span>';
+  }
+  if(isAdmin()){
+    actionBtn += ' <button class="btn btn-sm" type="button" data-edit-loan="' + safe(l.id) + '" style="margin-left:4px;">수정</button>';
+  }
+  return actionBtn;
+}
+
 function renderDashLoans(){
   const searchEl = $('dashLoanSearch');
   const filterEl = $('dashLoanFilter');
@@ -21302,10 +21533,7 @@ function renderDashLoans(){
       statusBadge = '<span class="status borrowed">대여 중</span>';
     }
 
-    let actionBtn = '';
-    if(!isReturned){
-      actionBtn = '<button class="btn btn-sm" type="button" data-return="' + safe(l.id) + '">반납 처리</button>';
-    }
+    const actionBtn = buildSubLoanActionHtml(l, isReturned);
 
     html += '<tr>' +
       '<td><b>' + safe(fmtName(l.asset_id)) + '</b><div class="asset-id">' + safe(l.asset_id) + '</div></td>' +
@@ -21564,10 +21792,7 @@ function renderInvSubLoans(){
       statusBadge = '<span class="status borrowed">대여 중</span>';
     }
 
-    let actionBtn = '';
-    if(!isReturned){
-      actionBtn = '<button class="btn btn-sm" type="button" data-return="' + safe(l.id) + '">반납 처리</button>';
-    }
+    const actionBtn = buildSubLoanActionHtml(l, isReturned);
 
     html += '<tr>' +
       '<td><b>' + safe(fmtName(l.asset_id)) + '</b><div class="asset-id">' + safe(l.asset_id) + '</div></td>' +

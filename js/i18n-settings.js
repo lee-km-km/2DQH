@@ -941,7 +941,172 @@
     ['공용 비품 & 소모품 실시간 현황', 'Shared Equipment & Supplies Status'],
     ['SESS 연동 장비 예약 및 사용일지', 'SESS Equipment Booking & Logbook'],
     ['📋 이전 사용일지 검색 및 기록 (클릭하여 펼치기)', '📋 Search Previous Logbooks (Click to Expand)'],
-    ['전체 보기', 'Show All']
+    ['전체 보기', 'Show All'],
+    ['일반 연구원 안내', 'Researcher Guide'],
+    ['연구원을 위한 장비 사용 3단계 가이드', '3-Step Instrument Guide for Researchers'],
+    ['장비 상태 · 예약 확인 (또는 QR 스캔)', 'Check Status & Bookings (or Scan QR)'],
+    ['에서 장비 가동 여부와 24시간 예약(연구실 · SESS 연동)을 확인하거나, 장비에 부착된 QR 코드를 스마트폰으로 바로 스캔합니다.', ' to view live equipment status and 24-hour bookings (Lab & SESS synced), or scan the QR label attached to the instrument.'],
+    ['사용 시작 → 종료 시 바뀐 항목만 선택', 'Start Session → Change Only Updated Fields on End'],
+    ['[▶ 사용 시작]', '[▶ Start Use]'],
+    [' 후 끝날 때 ', ', and when finished click '],
+    ['[⏹ 사용 종료]', '[⏹ End Use]'],
+    ['(또는 ', '(or '],
+    ['[📝 상세 일지 작성]', '[📝 Detailed Log]'],
+    [')를 누릅니다. 첫 기록 이후 고정 수치·SOP 점검은 자동 기억되므로, 광학 정렬(PB/BB)이나 스캔 축 등 바뀐 항목만 탭해 바로 저장하세요.', '). Fixed readings and routine SOP checks stay pre-filled after your first log—just tap changed settings like optics (PB/BB) or scan axis and save.'],
+    ['내 장비에 맞게 양식 직접 조절', 'Customize Form for Your Instrument'],
+    ['장비마다 시료 개수(개) · 작업 횟수(회) · 입력 없음 전환이나 자주 쓰는 모드 버튼 추가가 필요하면 ', 'For each instrument, switch between Sample Count (pcs), Run Count (runs), or No Count Input, or add custom mode buttons via '],
+    ['[⚙️ 양식 수정]', '[⚙️ Edit Form]'],
+    [' 또는 ', ' or '],
+    ['[+ 모드 추가]', '[+ Add Mode]'],
+    ['로 바로 맞춤 설정해 쓸 수 있습니다.', '.'],
+    ['연구장비 예약 · 사용일지 (37종)', 'Research Equipment Booking & Logbook (37 Instruments)'],
+    ['SESS AQT 연동', 'SESS AQT Synced'],
+    ['24시간 예약 캘린더', '24-Hour Booking Calendar'],
+    ['연구실 예약 및 SESS 공식 예약 현황을 날짜·시간대별로 확인하고 바로 예약할 수 있습니다.', 'Check lab and official SESS bookings by date/time and reserve directly.'],
+    ['직전 설정 자동 불러오기', 'Auto-Load Previous Settings'],
+    ['칠러 온도·진공도·반복 SOP 체크는 저장 후 자동 유지되며, 최근 시료명도 1탭으로 불러옵니다.', 'Chiller temp, vacuum, and routine SOP checks stay preserved; recall recent sample names with 1 tap.'],
+    ['내 화면 맞춤 편집', 'Customize My View'],
+    ['으로 시료 개수 vs 횟수 단위, 모드 버튼을 자유롭게 고칠 수 있습니다.', ' lets you customize Sample vs Run count units and mode buttons anytime.'],
+    ['공용 비품 대여 · 반납', 'Shared Asset Borrow & Return'],
+    ['최대 3점 · 위치 안내', 'Up to 3 Items · Location Guide'],
+    ['간편 대여 신청', 'Quick Borrow Request'],
+    [' 목록에서 공구·계측기의 ', ' list, click '],
+    ['[⚡ 대여 신청]', '[⚡ Request Borrow]'],
+    ['을 누르면 1인 최대 3점까지 즉시 대여됩니다.', ' on tools or meters to borrow up to 3 items per person immediately.'],
+    ['보관 위치 자동 안내', 'Auto Storage Return Guide'],
+    ['반납 시 원래 넣어두어야 할 캐비닛·선반 위치를 자동으로 띄워 분실을 막습니다.', 'Shows the original cabinet and shelf location upon return to prevent misplaced items.'],
+    ['+24시간 연장', '+24h Extend'],
+    ['반납 기한이 임박했을 때 ', 'When a return deadline is approaching, click '],
+    ['[+24시간 연장]', '[+24h Extend]'],
+    [' 버튼으로 기한을 연장할 수 있습니다.', ' to extend the due date.'],
+    ['소모품 위치 안내 · 관리', 'Consumables Location Guide & Management'],
+    ['보관 위치 빠른 검색', 'Fast Location Lookup'],
+    ['글러브, 와이퍼, 테이프, 튜빙 등의 보관 위치(캐비닛/선반 번호)를 이름·규격으로 바로 찾습니다.', 'Quickly look up storage locations (cabinet/shelf) for gloves, wipers, tape, and tubing by name or spec.'],
+    ['위치·규격 관리 (관리자)', 'Location & Spec Management (Admin)'],
+    ['관리자는 소모품 신규 등록 및 캐비닛/선반 위치·규격 정보를 상시 수정·삭제할 수 있습니다.', 'Admins can add new consumables and update or delete cabinet/shelf locations and specs anytime.'],
+    ['보관 위치 안내', 'Storage Location Guide'],
+    ['일상 소모품 재고', 'Storage Location Guide'],
+    ['자주 묻는 질문 (Q&A)', 'Frequently Asked Questions (Q&A)'],
+    ['시약 · 특별관리물질 취급일지 & MSDS', 'Chemicals · Controlled Substance Logbook & MSDS'],
+    ['산안법 제439조', 'OSHA Art. 439'],
+    ['사용량 자동 차감', 'Auto Stock Deduction'],
+    ['N센터 86291호 보유 시약의 ', 'For N-Center Rm 86291 reagents, enter volume/mass used in '],
+    ['[취급일지 작성]', '[Write Handling Log]'],
+    ['에서 사용량(g/mL)을 적으면 남은 잔량이 자동 계산됩니다.', ' and remaining stock updates automatically.'],
+    ['MSDS & 보호구 확인', 'MSDS & PPE Check'],
+    ['각 시약 카드에서 ', 'On any chemical card, open '],
+    ['[MSDS 요약]', '[MSDS Summary]'],
+    ['으로 유해성과 필수 보호구(흄후드·마스크·장갑)를 바로 확인하고, ', ' for hazard & PPE rules (fume hood/mask/gloves), and view prior logs under '],
+    ['[이력]', '[History]'],
+    ['에서 이전 사용 내역을 열람합니다.', '.'],
+    ['질문을 클릭하면 안내가 펼쳐집니다', 'Click a question to expand details'],
+    ['연구장비 사용 시작과 종료(사용일지)는 매번 처음부터 다시 써야 하나요?', 'Do I need to re-enter equipment logbook fields from scratch every session?'],
+    ['아니요. 처음 한 번만 기본 수치와 SOP 안전점검을 체크해 저장하면 다음부터는 ', 'No. Once you save your baseline readings and SOP checks, subsequent sessions open with '],
+    ['직전 설정이 자동으로 채워진 상태', 'your last settings pre-filled automatically'],
+    ['로 열립니다.', '.'],
+    ['고정 항목은 접어두었으므로 HR-XRD의 광학 정렬(PB/BB)이나 스캔 축(Scan Axis), 시료명·수량처럼 매번 달라지는 항목만 1탭으로 고르고 저장하면 됩니다.', 'Fixed checks stay collapsed—just tap changed items like HR-XRD optics (PB/BB), Scan Axis, or sample info and save.'],
+    ['장비마다 시료 개수가 아니라 작업 횟수를 적거나 버튼이 다를 땐 어떻게 하나요?', 'How do I switch between sample count and run count or adjust buttons per instrument?'],
+    ['장비 화면이나 일지 입력 창 상단의 ', 'Click '],
+    ['[⚙️ 양식 맞춤 설정]', '[⚙️ Customize Form]'],
+    [') 버튼을 누르면, 해당 장비의 입력 방식을 ', ') on the instrument workspace to switch input tracking to '],
+    ['시료 개수(개) / 작업·측정 횟수(회) / 입력 안 함', 'Sample Count (pcs) / Run Count (runs) / No Count Input'],
+    [' 중 원하는 형태로 바꿀 수 있습니다.', ' as needed.'],
+    ['자주 쓰는 측정 모드가 없다면 버튼 목록 끝의 ', 'Missing a frequent mode? Click '],
+    ['를 눌러 2초 만에 나만의 버튼을 추가해 바로 쓸 수 있습니다.', ' at the end of the button list to add your own mode chip in seconds.'],
+    ['HR-XRD 시간외(10:00~17:00 외) 사용 제한과 SESS 예약 연동은 어떻게 동작하나요?', 'How do HR-XRD after-hours restrictions (outside 10:00–17:00) and SESS sync work?'],
+    ['HR-XRD는 안전 관리를 위해 평일 주간 외 시간대(10:00~17:00 외)에는 ', 'For X-ray safety, outside weekday daytime (10:00–17:00), only '],
+    ['관리자(기술원)가 지정한 허가 사용자(VIP)만 사용 시작', 'authorized after-hours users (VIP) approved by an Admin'],
+    ['이 가능합니다. 시간외 종료 시에는 ', ' can start sessions. Ending after-hours enforces '],
+    ['사용 후 최저 출력(20 kV / 10 mA) 복귀', 'Return to min. power (20 kV / 10 mA) after use'],
+    [' 점검이 활성화됩니다.', ' check.'],
+    ['성균관대 SESS에 등록된 예약 일정은 24시간 캘린더에 자동 표시되므로 별도 중복 확인 없이 예약 시간대를 확인할 수 있습니다.', 'Official SKKU SESS bookings sync automatically onto the 24-hour calendar so you can verify slots at a glance.'],
+    ['사용일지나 시약 취급일지를 잘못 입력했을 때 수정·삭제할 수 있나요?', 'Can I edit or delete a saved equipment or chemical handling log if I made a typo?'],
+    ['진행 중인 세션이나 본인이 작성한 미완료 기록은 바로 수정·취소할 수 있습니다.', 'You can freely edit or cancel your currently active session before final submission.'],
+    ['이미 ', 'Once a log is '],
+    ['완료 저장된 사용일지·취급일지', 'completed and archived'],
+    ['는 연구실 기록 보존을 위해 임의 삭제가 제한되어 있으므로, 오타나 수량 수정이 필요하면 담당 기술원(관리자)에게 요청해 주세요.', ', arbitrary deletion is restricted for lab audit compliance. Ask a lab technician (Admin) to update it.'],
+    ['시약 사용 기록(취급일지)과 MSDS 유해성 정보는 어떻게 확인하나요?', 'How do I record chemical usage logs and check MSDS hazard information?'],
+    ['좌측 ', 'Open '],
+    ['[시약]', '[Chemicals]'],
+    [' 메뉴에서 물질을 검색한 뒤 ', ' from the sidebar, search for your reagent, and click '],
+    ['을 누르면 사용량(g/mL)만큼 재고에서 자동 차감됩니다. 특별관리물질은 법적 보존 기준(30년)에 맞춰 착용 보호구 점검 후 저장됩니다.', ' to deduct quantity (g/mL) automatically and save under the 30-year statutory retention standard.'],
+    ['물질의 위험성·응급조치가 궁금할 때는 카드의 ', 'Check hazards and emergency response under '],
+    ['을, 누가 언제 썼는지 확인하려면 ', ', or check prior usage under '],
+    [' 또는 상단 ', ' or the '],
+    ['[취급 이력]', '[Handling History]'],
+    [' 달력을 클릭하세요.', ' calendar tab above.'],
+    ['공용 비품 대여·반납 및 장비 본체/시약장 QR 코드는 어떻게 쓰나요?', 'How do shared asset loans/returns and on-site QR codes work?'],
+    ['비품 대여/반납', 'Asset Borrow / Return'],
+    ['[비품]', '[Equipment]'],
+    ['에서 ', ': Click '],
+    [' 후 사용하고, 반납 시 팝업에 표시되는 원래 캐비닛·선반 위치에 제자리 보관해 주세요.', ', then return items to the cabinet/shelf location shown in the return confirmation popup.'],
+    ['현장 QR 스캔', 'On-Site QR Scan'],
+    ['장비 본체나 시약장·비품함에 붙은 QR 코드를 휴대폰 카메라로 찍으면 해당 장비의 사용일지 또는 시약 취급일지 작성 화면으로 바로 열립니다.', ': Scan the QR label on any instrument, chemical cabinet, or asset box with your phone camera to jump directly to its logbook or loan screen.'],
+    ['로그인한 연구원 계정과 담당 기술원(관리자) 계정은 어떤 차이가 있나요?', 'What is the difference between Researcher accounts and Technician (Admin) accounts?'],
+    ['일반 연구원', 'General Researcher'],
+    ['장비 예약 및 ', 'Book instruments, run '],
+    ['사용 시작/종료', 'Start / End Use'],
+    [', 본인 맞춤 양식 설정, 비품 대여·반납, 소모품 보관 위치 조회, 시약 취급일지 작성 및 이력 열람 기능을 모두 사용할 수 있습니다. (로그인 시 이름·연구실·지도교수가 자동 입력됩니다.)', ', customize personal forms, borrow/return assets, look up consumable locations, and log chemical handling. (Login auto-fills your name, lab, and advisor.)'],
+    ['담당 기술원(관리자)', 'Technician (Admin)'],
+    ['위 기능 외에 완료 일지 수정·삭제, 전 연구원 공통 장비 양식·공지 관리, HR-XRD 시간외 사용자 허가, 비품·시약 등록/QR 출력, 법정 서식·엑셀 다운로드, 업무 메일 발송, 운영 통계 조회 권한이 추가로 열립니다.', 'Includes everything above plus editing/deleting completed logs, managing shared 37-instrument forms/notices, HR-XRD VIP access, registering assets/chemicals & QR labels, statutory PDF/Excel exports, Lab Mail, and admin stats.'],
+    ['관리자 권한으로 로그인된 기술원들이 이 홈페이지에서 장비·회원·일지·시약·메일·통계를 관리하는 전체 기능 설명서입니다.', 'Complete operations manual for logged-in lab technicians (Admins) managing instruments, members, logbooks, reagents, Lab Mail, and analytics.'],
+    ['1. 회원 승인 · 권한 · HR-XRD 시간외 허가 (관리자 메뉴)', '1. Member Management · Permissions · HR-XRD After-Hours (Admin Menu)'],
+    ['신규 회원 승인 & 관리자 부여', 'Member Approval & Admin Roles'],
+    ['[관리자 메뉴]', '[Admin Menu]'],
+    ['에서 새로 가입한 연구원을 승인하거나, 다른 기술원에게 관리자 권한을 부여·해제합니다.', ' on the left to review signed-up researchers or update affiliation & department metadata.'],
+    ['HR-XRD 시간외 허가자(VIP) 관리', 'HR-XRD After-Hours (VIP) Access'],
+    ['10:00~17:00 외 시간대에 HR-XRD를 사용할 수 있는 숙련 연구원을 명단에 추가·삭제합니다.', 'Toggle trained researchers allowed to start HR-XRD sessions outside 10:00–17:00.'],
+    ['미작성 SESS 예약 정리', 'Unlogged SESS Bookings Cleanup'],
+    ['SESS 예약만 남고 실제 사용일지가 작성되지 않은 지난 예약 건을 목록에서 일괄 정리할 수 있습니다.', 'Confirm or exclude past SESS bookings that have no matching usage logbook entries.'],
+    ['2. 37종 장비 설정 & 전원 공통 양식 편집', '2. Configure All 37 Instruments & Shared Form Templates'],
+    ['장비별 실시간 운영 설정', 'Per-Instrument Live Settings'],
+    ['[관리자 메뉴 → 연구장비 37종 설정]', '[Admin Menu → 37-Instrument Configs]'],
+    ['에서 각 장비의 상태(운영 중/점검 중/의뢰), 예약 캘린더 켜기·끄기, 상단 공지사항 및 문의처를 수정하고 저장할 수 있습니다.', ' to update live status (Active/Standby/Maintenance), booking calendar toggle, top notices, and contacts.'],
+    ['전원 공통 양식(커스터마이저)', 'Shared Form Customizer'],
+    [' 각 행의 ', ' Open '],
+    ['각 행의 ', 'Open '],
+    [' 또는 장비 화면의 ', ' or an instrument\'s '],
+    ['[⚙️ 양식]', '[⚙️ Form]'],
+    ['에서 시료수/횟수 단위, 모드 버튼, 수치, SOP 점검을 고친 뒤 ', ' to adjust sample/run count units, mode chips, readings, and SOP checks, then click '],
+    ['[🌐 전체 연구원 공통 저장]', '[🌐 Save Shared Preset for All]'],
+    ['을 누르면 모든 연구원 화면에 즉시 적용됩니다.', ' to apply immediately for all users.'],
+    ['3. 완료 일지 정정·삭제 & 엑셀 다운로드', '3. Edit/Delete Completed Logs & Excel Export'],
+    ['사용일지 수정·삭제', 'Edit / Delete Usage Logs'],
+    ['일반 사용자는 지울 수 없는 완료된 장비 사용일지·시약 취급일지의 ', 'Correct or remove completed equipment/chemical logs (locked for regular users) via row '],
+    ['[수정]', '[Edit]'],
+    [' 및 ', ' and '],
+    ['[삭제]', '[Delete]'],
+    [' 버튼을 통해 잘못된 기록을 정정합니다.', ' buttons.'],
+    ['사용일지 엑셀 출력', 'Export Equipment Logs to Excel'],
+    ['장비별 일지 표 우측 상단의 ', 'Click '],
+    ['[📥 사용일지 엑셀 다운로드]', '[📥 Export Excel]'],
+    [' 버튼으로 기간별 가동 내역과 파라미터 기록을 내려받을 수 있습니다.', ' at the top-right of each logbook table to download usage history and parameters.'],
+    ['4. 연구실 안전점검 법정 서식 출력 (시약 탭)', '4. Print Legal Safety Compliance Forms (Chemicals)'],
+    ['특별관리물질 고지문(A4)', 'Controlled Substance Notice (A4)'],
+    [' 목록에서 물질을 체크하고 ', ' checkboxes, select chemicals and click '],
+    ['[특별관리물질고지]', '[Controlled Notice]'],
+    ['를 누르면 \'관계자 외 출입금지\', 유해성(CMR) 표기가 포함된 A4 고지문이 생성되어 즉시 인쇄·PDF 저장됩니다.', ' to generate a printable A4 statutory CMR hazard notice ("Authorized Personnel Only").'],
+    ['취급일지 공인 엑셀 서식', 'Official Ledger Excel Export'],
+    ['[특별관리물질취급일지]', '[Controlled Substance Log]'],
+    [' 버튼으로 N센터 86291호 공인 서식의 엑셀 CSV 파일을 즉시 추출합니다.', ' downloads the official N-Center Rm 86291 compliance ledger format (.xlsx / CSV).'],
+    ['5. 비품·소모품·시약 관리 & 현장 QR 라벨 발행', '5. Manage Assets, Consumables, Chemicals & QR Labels'],
+    ['품목 등록·수정', 'Add / Edit Items'],
+    ['관리자 로그인 시 비품·소모품·시약 화면에 신규 등록, 편집, 폐기, 재고 입고 버튼이 활성화됩니다.', 'Admin login unlocks item Add, Edit, Discard, and Delete controls across Assets, Consumables, and Chemicals.'],
+    ['현장 부착용 QR 라벨 저장', 'Save On-Site QR Labels'],
+    ['각 장비 상단이나 시약·비품 화면의 ', 'Click '],
+    ['[📱 QR]', '[📱 QR]'],
+    [' 버튼을 누르면 장비 본체·시약장·비품함에 바로 인쇄해 붙일 수 있는 QR 라벨 이미지를 저장할 수 있습니다.', ' on any instrument, chemical card, or asset modal to download/print scannable QR labels.'],
+    ['6. 업무 메일 원클릭 발송 & 운영 통계 확인', '6. One-Click Lab Mail & Operations Analytics'],
+    ['연구실 업무 메일 발송', 'Send Lab Business Mail'],
+    ['우측 상단 ', 'Click '],
+    ['[✉️ 메일]', '[✉️ Mail]'],
+    [' 버튼에서 장비 고장·수리 요청, 견적 문의, 미반납 비품 안내 등 자주 쓰는 양식을 선택해 행정원·담당자에게 바로 메일을 보낼 수 있습니다.', ' at the top-right to send repair requests, quote inquiries, or overdue loan notices from curated templates.'],
+    ['장비·비품 통계', 'Equipment & Asset Stats'],
+    ['[장비 사용 통계]', '[Equipment Usage Stats]'],
+    ['와 ', ' and '],
+    ['[비품 통계]', '[Asset Stats]'],
+    ['에서 장비별 월간 가동 시간·건수와 비품 대여 이력 CSV를 한눈에 확인합니다.', ' in the sidebar show monthly runtime/session charts and downloadable CSV histories.'],
+    ['회원·권한 · HRXRD VIP · 미작성 일지 정리', 'Members · Permissions · HR-XRD VIP · Unlogged Cleanup']
   ];
 
   const KO_EN_PHRASE_RULES = [];
@@ -1052,12 +1217,10 @@
   let _activeTranslateCtrl = null;
   function flushAutoTranslateQueue(){
     if((localStorage.getItem('labstock_lang') || 'ko') !== 'en') return;
+    if(_activeTranslateCtrl) return;
     const batch = Array.from(pendingAutoTexts).filter(function(t){ return !autoEnCache[t] && /[가-힣]/.test(t); }).slice(0, 40);
     if(!batch.length) return;
     batch.forEach(function(t){ pendingAutoTexts.delete(t); });
-    if(_activeTranslateCtrl){
-      try { _activeTranslateCtrl.abort(); } catch(_) {}
-    }
     const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
     _activeTranslateCtrl = ctrl;
     if(ctrl && window._labAbort) window._labAbort.register('translate', ctrl);
@@ -1080,9 +1243,6 @@
           translateDomTexts(true);
         }
       }
-      if(pendingAutoTexts.size > 0){
-        setTimeout(flushAutoTranslateQueue, 80);
-      }
     }).catch(function(err){
       if(err && err.name === 'AbortError'){
         batch.forEach(function(t){ pendingAutoTexts.add(t); });
@@ -1090,6 +1250,10 @@
     }).finally(function(){
       if(_activeTranslateCtrl === ctrl) _activeTranslateCtrl = null;
       if(ctrl && window._labAbort) window._labAbort.release('translate', ctrl);
+      if((localStorage.getItem('labstock_lang') || 'ko') === 'en' && pendingAutoTexts.size > 0){
+        clearTimeout(autoTransTimer);
+        autoTransTimer = setTimeout(flushAutoTranslateQueue, 80);
+      }
     });
   }
 

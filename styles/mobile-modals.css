@@ -2958,3 +2958,22 @@
 }
 .eq-catalog-toolbar.hidden { display: none !important; }
 
+/* 관리자 HR-XRD 로그북 수정(Edit) 모드 활성화 시 숨겨진 폼 영역 복원 */
+#equipmentDetailHub #xrdLogbookContainer.is-editing-xrd .xrd-workstation-grid {
+  display: grid !important;
+  grid-template-columns: minmax(320px, 420px) minmax(0, 1fr) !important;
+}
+#equipmentDetailHub #xrdLogbookContainer.is-editing-xrd .xrd-form-col,
+#equipmentDetailHub #xrdLogbookContainer.is-editing-xrd #xrdForm {
+  display: block !important;
+}
+#equipmentDetailHub #xrdLogbookContainer.is-editing-xrd #xrdModeBar {
+  display: flex !important;
+}
+@media (max-width: 960px) {
+  #equipmentDetailHub #xrdLogbookContainer.is-editing-xrd .xrd-workstation-grid {
+    display: block !important;
+    grid-template-columns: 1fr !important;
+  }
+}
+

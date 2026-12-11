@@ -1,6 +1,9 @@
 // Supabase Database Webhook handler. Secrets are configured in Supabase Edge Functions.
 // - consumables 테이블 변경 → 재고 부족으로 처음 내려갈 때 알림
 // - reorder_requests 테이블 INSERT → 구매요청이 들어오면 즉시 알림
+// NOTE: 연구실 정책상 소모품 입출고·발주 기능이 중단되어 기본 일시정지(paused) 상태입니다.
+// 재사용 시 Supabase Edge Function Secrets에 LOW_STOCK_EMAIL_ENABLED=true 를 설정하세요.
+const LOW_STOCK_EMAIL_ENABLED = (Deno.env.get("LOW_STOCK_EMAIL_ENABLED") ?? "false") === "true";
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") ?? "";
 const ALERT_EMAIL = Deno.env.get("LABSTOCK_ALERT_EMAIL") ?? "";
 const WEBHOOK_SECRET = Deno.env.get("LABSTOCK_WEBHOOK_SECRET") ?? "";
@@ -27,6 +30,9 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
 Deno.serve(async (req) => {
+  if (!LOW_STOCK_EMAIL_ENABLED) {
+    return json({ paused: true, reason: "Consumables reorder/low-stock alert email is paused" }, 200);
+  }
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
   if (!WEBHOOK_SECRET || !safeEqual(req.headers.get("x-labstock-webhook-secret") ?? "", WEBHOOK_SECRET)) {
     return new Response("Unauthorized", { status: 401 });

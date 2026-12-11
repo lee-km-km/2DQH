@@ -119,11 +119,15 @@ function renderMembersPanelContent(panel, list, isSyncing){
           }
         } catch(_) {}
         if(typeof db !== 'undefined' && db){
-          await db.from('user_profiles').upsert({
-            id: uname, username: uname, name: target.name || '', advisor: target.advisor || '',
+          const { error: profUpErr } = await db.from('user_profiles').upsert({
+            username: uname, name: target.name || '', advisor: target.advisor || '',
             affiliation: newAffil, is_center: newCenter, campus_type: newCampus, is_energy_dept: newEnergy,
-            role: target.role || 'researcher'
+            role: target.role || 'researcher', updated_at: new Date().toISOString()
           }, { onConflict: 'username' });
+          if(profUpErr){
+            toast('⚠️ Supabase 회원 수정 실패: ' + profUpErr.message);
+            return;
+          }
         }
         toast('✓ 회원 정보가 수정되었습니다.');
         renderAdminMembersPanel();
@@ -140,7 +144,11 @@ function renderMembersPanelContent(panel, list, isSyncing){
         localStorage.setItem('labstock_users_v1', JSON.stringify(localList.filter(function(x){ return x.username !== uname; })));
       } catch(_) {}
       if(typeof db !== 'undefined' && db){
-        await db.from('user_profiles').delete().eq('username', uname);
+        const { error: profDelErr } = await db.from('user_profiles').delete().eq('username', uname);
+        if(profDelErr){
+          toast('⚠️ 회원 삭제 실패: ' + profDelErr.message);
+          return;
+        }
       }
       toast('✓ 회원이 삭제되었습니다.');
       renderAdminMembersPanel();
@@ -369,22 +377,25 @@ window.renderAdminUnloggedPanel = function(){
 
   async function processItems(items, action){
     if(!items.length){ toast('선택된 항목이 없습니다.'); return; }
+    try {
     for(let i = 0; i < items.length; i++){
       const u = items[i];
       if(action === 'confirm'){
         if(u.eqId === 'EQ-XRD-01'){
           if(u.dbId && typeof db !== 'undefined' && db){
-            await db.from('xrd_logs').update({ status: 'completed', memo: (u.memo ? u.memo + ' · ' : '') + '관리자 확정', updated_at: new Date().toISOString() }).eq('id', u.dbId);
+            const { error: uErr } = await db.from('xrd_logs').update({ status: 'done', memo: (u.memo ? u.memo + ' · ' : '') + '관리자 확정', updated_at: new Date().toISOString() }).eq('id', u.dbId);
+            if(uErr) throw uErr;
             const row = (xrdLogs || []).find(function(x){ return x.id === u.dbId; });
-            if(row){ row.status = 'completed'; row.is_unlogged_booking = false; }
+            if(row){ row.status = 'done'; row.is_unlogged_booking = false; }
           } else if(typeof db !== 'undefined' && db){
             const payload = {
               reservation_no: u.reservation_no || '', used_on: u.used_on, start_time: u.start_time || '10:00',
-              end_time: u.end_time || null, duration_min: u.duration_min || 60, status: 'completed',
+              end_time: u.end_time || null, duration_min: u.duration_min || 60, status: 'done',
               user_name: u.user_name || '', memo: (u.memo ? u.memo + ' · ' : '') + '관리자 확정',
               updated_at: new Date().toISOString()
             };
-            const { data: ins } = await db.from('xrd_logs').insert(payload).select();
+            const { data: ins, error: iErr } = await db.from('xrd_logs').insert(payload).select();
+            if(iErr) throw iErr;
             if(ins && ins[0] && Array.isArray(xrdLogs)) xrdLogs.unshift(ins[0]);
           }
         } else {
@@ -392,20 +403,22 @@ window.renderAdminUnloggedPanel = function(){
             ? window.LabEquipmentEngine.getTableName(u.eqId)
             : 'equipment_sessions';
           if(u.dbId && typeof db !== 'undefined' && db){
-            await db.from(eqTable).update({ status: 'completed', memo: (u.memo ? u.memo + ' · ' : '') + '관리자 확정', updated_at: new Date().toISOString() }).eq('id', u.dbId);
+            const { error: uErr } = await db.from(eqTable).update({ status: 'done', memo: (u.memo ? u.memo + ' · ' : '') + '관리자 확정', updated_at: new Date().toISOString() }).eq('id', u.dbId);
+            if(uErr) throw uErr;
             const row = (equipmentSessions || []).find(function(x){ return x.id === u.dbId && (!x.equipment_id || x.equipment_id === u.eqId); });
-            if(row){ row.status = 'completed'; row.is_unlogged_booking = false; }
+            if(row){ row.status = 'done'; row.is_unlogged_booking = false; }
           } else if(typeof db !== 'undefined' && db){
             const payload = {
               equipment_id: u.eqId, equipment_code: u.eqCode, used_on: u.used_on,
               start_time: u.start_time || '10:00', end_time: u.end_time || null,
               duration_min: u.duration_min || 60, user_name: u.user_name || '',
               sample_count: 1,
-              status: 'completed', reservation_no: u.reservation_no || '',
+              status: 'done', reservation_no: u.reservation_no || '',
               memo: (u.memo ? u.memo + ' · ' : '') + '관리자 확정',
               notes: (u.memo ? u.memo + ' · ' : '') + '관리자 확정'
             };
-            const { data: ins } = await db.from(eqTable).insert(payload).select();
+            const { data: ins, error: iErr } = await db.from(eqTable).insert(payload).select();
+            if(iErr) throw iErr;
             if(ins && ins[0] && Array.isArray(equipmentSessions)){
               ins[0].source_table = eqTable;
               equipmentSessions.unshift(ins[0]);
@@ -415,13 +428,15 @@ window.renderAdminUnloggedPanel = function(){
       } else if(action === 'exclude'){
         if(u.dbId && typeof db !== 'undefined' && db){
           if(u.eqId === 'EQ-XRD-01'){
-            await db.from('xrd_logs').delete().eq('id', u.dbId);
+            const { error: dErr } = await db.from('xrd_logs').delete().eq('id', u.dbId);
+            if(dErr) throw dErr;
             if(Array.isArray(xrdLogs)) xrdLogs = xrdLogs.filter(function(x){ return x.id !== u.dbId; });
           } else {
             const eqTable = (window.LabEquipmentEngine && typeof window.LabEquipmentEngine.getTableName === 'function')
               ? window.LabEquipmentEngine.getTableName(u.eqId)
               : 'equipment_sessions';
-            await db.from(eqTable).delete().eq('id', u.dbId);
+            const { error: dErr } = await db.from(eqTable).delete().eq('id', u.dbId);
+            if(dErr) throw dErr;
             if(Array.isArray(equipmentSessions)) equipmentSessions = equipmentSessions.filter(function(x){ return !(x.id === u.dbId && (!x.equipment_id || x.equipment_id === u.eqId)); });
           }
         }
@@ -434,6 +449,9 @@ window.renderAdminUnloggedPanel = function(){
     try { localStorage.setItem('labstock_equipment_sessions', JSON.stringify(equipmentSessions || [])); } catch(_) {}
     toast(action === 'confirm' ? ('✓ ' + items.length + '건 정상 가동으로 확정했습니다.') : ('✓ ' + items.length + '건 취소/미사용 처리하여 제외했습니다.'));
     renderAdminUnloggedPanel();
+    } catch(err){
+      toast('⚠️ 처리 실패: ' + (err && err.message ? err.message : 'Supabase 권한 또는 네트워크를 확인하세요.'));
+    }
   }
 
   panel.querySelectorAll('[data-confirm-unlog]').forEach(function(b){
@@ -483,56 +501,66 @@ window.renderAdminEquipmentConfigsPanel = function(){
     host.appendChild(panel);
   }
 
+  const prevDet = panel.querySelector('details');
+  const wasOpen = prevDet ? prevDet.open : Boolean(_admEqCfgQuery || _admEqCfgLayout !== 'all' || _admEqCfgTier !== 'all');
+
   const layouts = window.LabEquipmentEngine.LAYOUT_TEMPLATES || {};
   const list = (researchEquipments || []).filter(function(eq){
     return eq && eq.id && !String(eq.id).startsWith('SESS-');
   });
 
-  const configs = list.map(function(eq){
-    return window.LabEquipmentEngine.getWorkspaceConfig(eq);
-  }).filter(function(cfg){
-    if(_admEqCfgLayout !== 'all' && cfg.layoutGroup !== _admEqCfgLayout) return false;
-    if(_admEqCfgTier !== 'all' && String(cfg.tier) !== _admEqCfgTier) return false;
-    if(_admEqCfgQuery){
-      const q = _admEqCfgQuery.toLowerCase();
-      const hit = [cfg.id, cfg.code, cfg.name, cfg.tableName, cfg.notice, cfg.location].join(' ').toLowerCase().includes(q);
-      if(!hit) return false;
-    }
-    return true;
-  });
+  function filterConfigs(){
+    const qLower = _admEqCfgQuery.trim().toLowerCase();
+    return list.map(function(eq){
+      return window.LabEquipmentEngine.getWorkspaceConfig(eq);
+    }).filter(function(cfg){
+      if(_admEqCfgLayout !== 'all' && cfg.layoutGroup !== _admEqCfgLayout) return false;
+      if(_admEqCfgTier !== 'all' && String(cfg.tier) !== _admEqCfgTier) return false;
+      if(qLower){
+        const hit = [cfg.id, cfg.code, cfg.name, cfg.tableName, cfg.notice, cfg.location].join(' ').toLowerCase().includes(qLower);
+        if(!hit) return false;
+      }
+      return true;
+    });
+  }
 
-  const rowsHtml = configs.map(function(cfg){
-    const layoutOpts = Object.keys(layouts).map(function(k){
-      return '<option value="' + safe(k) + '"' + (cfg.layoutGroup === k ? ' selected' : '') + '>' + safe(layouts[k].badge) + '</option>';
+  function buildRowsHtml(configs){
+    return configs.map(function(cfg){
+      const layoutOpts = Object.keys(layouts).map(function(k){
+        return '<option value="' + safe(k) + '"' + (cfg.layoutGroup === k ? ' selected' : '') + '>' + safe(layouts[k].badge) + '</option>';
+      }).join('');
+      return '<tr data-cfg-eq-row="' + safe(cfg.canonicalId || cfg.id) + '">' +
+        '<td><b>' + safe(cfg.code) + '</b><div style="font-size:11px;color:var(--ink-light);">' + safe(cfg.name) + '</div><code style="font-size:10.5px;color:#2563eb;">' + safe(cfg.tableName) + '</code></td>' +
+        '<td><select class="cfg-layout-sel" style="height:32px;border-radius:6px;border:1px solid var(--border);padding:2px 6px;">' + layoutOpts + '</select></td>' +
+        '<td><select class="cfg-tier-sel" style="height:32px;border-radius:6px;border:1px solid var(--border);padding:2px 6px;">' +
+          '<option value="1"' + (cfg.tier === 1 ? ' selected' : '') + '>Tier 1 (풀)</option>' +
+          '<option value="2"' + (cfg.tier === 2 ? ' selected' : '') + '>Tier 2 (간이)</option>' +
+          '<option value="3"' + (cfg.tier === 3 ? ' selected' : '') + '>Tier 3 (안내)</option>' +
+        '</select></td>' +
+        '<td><select class="cfg-status-sel" style="height:32px;border-radius:6px;border:1px solid var(--border);padding:2px 6px;">' +
+          '<option value="active"' + (cfg.status === 'active' ? ' selected' : '') + '>운영 중</option>' +
+          '<option value="standby"' + (cfg.status === 'standby' ? ' selected' : '') + '>대기/의뢰</option>' +
+          '<option value="maintenance"' + (cfg.status === 'maintenance' ? ' selected' : '') + '>점검 중</option>' +
+        '</select></td>' +
+        '<td style="text-align:center;"><input type="checkbox" class="cfg-book-chk"' + (cfg.bookingEnabled ? ' checked' : '') + ' title="예약 캘린더 ON/OFF" /></td>' +
+        '<td style="text-align:center;"><input type="checkbox" class="cfg-ah-chk"' + (cfg.afterHoursRestricted ? ' checked' : '') + ' title="10~17시 외 지정사용자 제한" /></td>' +
+        '<td><input type="text" class="cfg-notice-inp" value="' + safe(cfg.notice || '') + '" placeholder="장비 전용 공지/SOP" style="width:150px;height:32px;padding:4px 8px;border:1px solid var(--border);border-radius:6px;" /></td>' +
+        '<td><input type="text" class="cfg-contact-inp" value="' + safe(cfg.contact || '') + '" placeholder="비상연락처" style="width:105px;height:32px;padding:4px 8px;border:1px solid var(--border);border-radius:6px;" /></td>' +
+        '<td style="white-space:nowrap;padding-right:10px;">' +
+          '<button type="button" class="btn btn-sm" data-edit-eq-schema="' + safe(cfg.canonicalId || cfg.id) + '" style="height:32px;font-weight:700;margin-right:4px;" title="수량/횟수 단위, 모드 버튼, 수치/점검 편집">⚙️ 양식</button>' +
+          '<button type="button" class="btn primary btn-sm" data-save-eq-cfg="' + safe(cfg.canonicalId || cfg.id) + '" style="height:32px;font-weight:700;">💾 저장</button>' +
+        '</td>' +
+      '</tr>';
     }).join('');
-    return '<tr data-cfg-eq-row="' + safe(cfg.canonicalId || cfg.id) + '">' +
-      '<td><b>' + safe(cfg.code) + '</b><div style="font-size:11px;color:var(--ink-light);">' + safe(cfg.name) + '</div><code style="font-size:10.5px;color:#2563eb;">' + safe(cfg.tableName) + '</code></td>' +
-      '<td><select class="cfg-layout-sel" style="height:32px;border-radius:6px;border:1px solid var(--border);padding:2px 6px;">' + layoutOpts + '</select></td>' +
-      '<td><select class="cfg-tier-sel" style="height:32px;border-radius:6px;border:1px solid var(--border);padding:2px 6px;">' +
-        '<option value="1"' + (cfg.tier === 1 ? ' selected' : '') + '>Tier 1 (풀)</option>' +
-        '<option value="2"' + (cfg.tier === 2 ? ' selected' : '') + '>Tier 2 (간이)</option>' +
-        '<option value="3"' + (cfg.tier === 3 ? ' selected' : '') + '>Tier 3 (안내)</option>' +
-      '</select></td>' +
-      '<td><select class="cfg-status-sel" style="height:32px;border-radius:6px;border:1px solid var(--border);padding:2px 6px;">' +
-        '<option value="active"' + (cfg.status === 'active' ? ' selected' : '') + '>운영 중</option>' +
-        '<option value="standby"' + (cfg.status === 'standby' ? ' selected' : '') + '>대기/의뢰</option>' +
-        '<option value="maintenance"' + (cfg.status === 'maintenance' ? ' selected' : '') + '>점검 중</option>' +
-      '</select></td>' +
-      '<td style="text-align:center;"><input type="checkbox" class="cfg-book-chk"' + (cfg.bookingEnabled ? ' checked' : '') + ' title="예약 캘린더 ON/OFF" /></td>' +
-      '<td style="text-align:center;"><input type="checkbox" class="cfg-ah-chk"' + (cfg.afterHoursRestricted ? ' checked' : '') + ' title="10~17시 외 지정사용자 제한" /></td>' +
-      '<td><input type="text" class="cfg-notice-inp" value="' + safe(cfg.notice || '') + '" placeholder="장비 전용 공지/SOP" style="width:180px;height:32px;padding:4px 8px;border:1px solid var(--border);border-radius:6px;" /></td>' +
-      '<td><input type="text" class="cfg-contact-inp" value="' + safe(cfg.contact || '') + '" placeholder="비상연락처" style="width:130px;height:32px;padding:4px 8px;border:1px solid var(--border);border-radius:6px;" /></td>' +
-      '<td style="white-space:nowrap;">' +
-        '<button type="button" class="btn btn-sm" data-edit-eq-schema="' + safe(cfg.canonicalId || cfg.id) + '" style="height:32px;font-weight:700;margin-right:4px;" title="수량/횟수 단위, 모드 버튼, 수치/점검 편집">⚙️ 양식</button>' +
-        '<button type="button" class="btn primary btn-sm" data-save-eq-cfg="' + safe(cfg.canonicalId || cfg.id) + '" style="height:32px;font-weight:700;">💾 저장</button>' +
-      '</td>' +
-    '</tr>';
-  }).join('');
+  }
+
+  const configs = filterConfigs();
+  const rowsHtml = buildRowsHtml(configs);
 
   panel.innerHTML =
-    '<details>' +
+    '<details' + (wasOpen ? ' open' : '') + '>' +
       '<summary style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;cursor:pointer;list-style:none;">' +
-        '<div><h3 style="margin:0;font-size:15.5px;font-weight:800;color:var(--ink);">⚙️ 연구장비 37종 운영 · 공지 · 예약 설정 (' + configs.length + '대)</h3>' +
+        '<div><h3 id="admEqCfgTitle" style="margin:0;font-size:15.5px;font-weight:800;color:var(--ink);">⚙️ 연구장비 37종 운영 · 공지 · 예약 설정 (' + configs.length + '대)</h3>' +
         '<span style="font-size:12px;color:var(--ink-light);">장비별 양식(⚙️), Tier, 레이아웃, 예약 캘린더, 공지사항을 즉시 수정·저장합니다.</span></div>' +
       '</summary>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0;">' +
@@ -548,95 +576,106 @@ window.renderAdminEquipmentConfigsPanel = function(){
           '<option value="3"' + (_admEqCfgTier === '3' ? ' selected' : '') + '>Tier 3 (안내)</option>' +
         '</select>' +
       '</div>' +
-      '<div style="overflow-x:auto;max-height:460px;overflow-y:auto;">' +
+      '<div class="adm-eq-cfg-scroll" style="overflow-x:auto;max-height:460px;overflow-y:auto;padding:0 8px 8px 0;">' +
         '<table class="adm-eq-cfg-table">' +
           '<thead><tr><th>장비 / 테이블</th><th>카테고리 레이아웃</th><th>Tier</th><th>상태</th><th>예약</th><th>시간외제한</th><th>전용 공지사항</th><th>문의처</th><th>저장</th></tr></thead>' +
-          '<tbody>' + (rowsHtml || '<tr><td colspan="9" style="text-align:center;padding:20px;color:var(--ink-light);">조건에 맞는 장비가 없습니다.</td></tr>') + '</tbody>' +
+          '<tbody id="admEqCfgTbody">' + (rowsHtml || '<tr><td colspan="9" style="text-align:center;padding:20px;color:var(--ink-light);">조건에 맞는 장비가 없습니다.</td></tr>') + '</tbody>' +
         '</table>' +
       '</div>' +
     '</details>';
 
+  function bindRowButtons(){
+    panel.querySelectorAll('[data-edit-eq-schema]').forEach(function(btn){
+      btn.onclick = function(){
+        const eqId = btn.dataset.editEqSchema;
+        if(window.LabEquipmentEngine && typeof window.LabEquipmentEngine.openSchemaCustomizer === 'function'){
+          window.LabEquipmentEngine.openSchemaCustomizer(eqId, function(){
+            const det = panel.querySelector('details');
+            if(det) det.open = true;
+            refreshCfgRows();
+          });
+        }
+      };
+    });
+
+    panel.querySelectorAll('[data-save-eq-cfg]').forEach(function(btn){
+      btn.onclick = async function(){
+        const eqId = btn.dataset.saveEqCfg;
+        const tr = btn.closest('tr');
+        if(!tr || !eqId) return;
+        const baseCfg = window.LabEquipmentEngine.getWorkspaceConfig(eqId);
+        const statusVal = tr.querySelector('.cfg-status-sel').value;
+        const tierVal = Number(tr.querySelector('.cfg-tier-sel').value);
+        const statusLabelMap = {
+          active: tierVal === 1 ? '디지털 로그북 가동 중' : '정상 운영 중',
+          standby: '전담/대기 안내',
+          maintenance: '점검 중 (사용제한)'
+        };
+        btn.disabled = true;
+        try {
+          await window.LabEquipmentEngine.saveEquipmentConfig({
+            equipment_id: eqId,
+            equipment_code: baseCfg.code,
+            table_name: baseCfg.tableName,
+            layout_group: tr.querySelector('.cfg-layout-sel').value,
+            tier: tierVal,
+            status: statusVal,
+            status_label: statusLabelMap[statusVal] || '',
+            booking_enabled: !!tr.querySelector('.cfg-book-chk').checked,
+            after_hours_restricted: !!tr.querySelector('.cfg-ah-chk').checked,
+            notice: tr.querySelector('.cfg-notice-inp').value.trim(),
+            contact: tr.querySelector('.cfg-contact-inp').value.trim(),
+            location: baseCfg.location,
+            manager: baseCfg.manager
+          });
+          toast('✓ [' + baseCfg.code + '] 워크스페이스 설정이 저장되었습니다.');
+          if(typeof renderGenbaroBookingPanel === 'function' && currentSelectedEquipment === eqId){
+            renderGenbaroBookingPanel(eqId);
+          }
+        } catch(err){
+          toast('⚠️ 설정 저장 실패: ' + (err && err.message ? err.message : '권한을 확인하세요.'));
+        } finally {
+          btn.disabled = false;
+        }
+      };
+    });
+  }
+
+  function refreshCfgRows(){
+    const filtered = filterConfigs();
+    const tbody = $('admEqCfgTbody');
+    const titleEl = $('admEqCfgTitle');
+    if(titleEl) titleEl.textContent = '⚙️ 연구장비 37종 운영 · 공지 · 예약 설정 (' + filtered.length + '대)';
+    if(tbody){
+      tbody.innerHTML = buildRowsHtml(filtered) || '<tr><td colspan="9" style="text-align:center;padding:20px;color:var(--ink-light);">조건에 맞는 장비가 없습니다.</td></tr>';
+      bindRowButtons();
+    }
+  }
+
   const sEl = $('admEqCfgSearch');
   if(sEl){
     sEl.oninput = function(){
-      const pos = sEl.selectionStart;
-      _admEqCfgQuery = sEl.value.trim();
-      renderAdminEquipmentConfigsPanel();
-      const next = $('admEqCfgSearch');
-      if(next){
-        const det = panel.querySelector('details');
-        if(det) det.open = true;
-        next.focus();
-        try { next.setSelectionRange(pos, pos); } catch(_) {}
-      }
+      _admEqCfgQuery = sEl.value;
+      const det = panel.querySelector('details');
+      if(det) det.open = true;
+      refreshCfgRows();
     };
   }
   const lEl = $('admEqCfgLayoutSel');
   if(lEl) lEl.onchange = function(){
     _admEqCfgLayout = lEl.value;
-    renderAdminEquipmentConfigsPanel();
     const det = panel.querySelector('details');
     if(det) det.open = true;
+    refreshCfgRows();
   };
   const tEl = $('admEqCfgTierSel');
   if(tEl) tEl.onchange = function(){
     _admEqCfgTier = tEl.value;
-    renderAdminEquipmentConfigsPanel();
     const det = panel.querySelector('details');
     if(det) det.open = true;
+    refreshCfgRows();
   };
 
-  panel.querySelectorAll('[data-edit-eq-schema]').forEach(function(btn){
-    btn.onclick = function(){
-      const eqId = btn.dataset.editEqSchema;
-      if(window.LabEquipmentEngine && typeof window.LabEquipmentEngine.openSchemaCustomizer === 'function'){
-        window.LabEquipmentEngine.openSchemaCustomizer(eqId, function(){
-          renderAdminEquipmentConfigsPanel();
-        });
-      }
-    };
-  });
-
-  panel.querySelectorAll('[data-save-eq-cfg]').forEach(function(btn){
-    btn.onclick = async function(){
-      const eqId = btn.dataset.saveEqCfg;
-      const tr = btn.closest('tr');
-      if(!tr || !eqId) return;
-      const baseCfg = window.LabEquipmentEngine.getWorkspaceConfig(eqId);
-      const statusVal = tr.querySelector('.cfg-status-sel').value;
-      const tierVal = Number(tr.querySelector('.cfg-tier-sel').value);
-      const statusLabelMap = {
-        active: tierVal === 1 ? '디지털 로그북 가동 중' : '정상 운영 중',
-        standby: '전담/대기 안내',
-        maintenance: '점검 중 (사용제한)'
-      };
-      btn.disabled = true;
-      try {
-        await window.LabEquipmentEngine.saveEquipmentConfig({
-          equipment_id: eqId,
-          equipment_code: baseCfg.code,
-          table_name: baseCfg.tableName,
-          layout_group: tr.querySelector('.cfg-layout-sel').value,
-          tier: tierVal,
-          status: statusVal,
-          status_label: statusLabelMap[statusVal] || '',
-          booking_enabled: !!tr.querySelector('.cfg-book-chk').checked,
-          after_hours_restricted: !!tr.querySelector('.cfg-ah-chk').checked,
-          notice: tr.querySelector('.cfg-notice-inp').value.trim(),
-          contact: tr.querySelector('.cfg-contact-inp').value.trim(),
-          location: baseCfg.location,
-          manager: baseCfg.manager
-        });
-        toast('✓ [' + baseCfg.code + '] 워크스페이스 설정이 저장되었습니다.');
-        if(typeof renderGenbaroBookingPanel === 'function' && currentSelectedEquipment === eqId){
-          renderGenbaroBookingPanel(eqId);
-        }
-      } catch(err){
-        toast('⚠️ 설정 저장 실패: ' + (err && err.message ? err.message : '권한을 확인하세요.'));
-      } finally {
-        btn.disabled = false;
-      }
-    };
-  });
+  bindRowButtons();
 };
 

@@ -623,8 +623,23 @@
 .eq-util-table th,
 .eq-period-table th,
 .eq-overview-table th,
-.adm-unlogged-table th {
+.adm-unlogged-table th,
+.adm-eq-cfg-table th {
   white-space: nowrap !important;
+}
+.adm-unlogged-scroll,
+.adm-eq-cfg-scroll {
+  padding-right: 10px;
+}
+.adm-eq-cfg-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.adm-eq-cfg-table th,
+.adm-eq-cfg-table td {
+  padding: 6px 5px;
+  vertical-align: middle;
 }
 .eq-util-table th,
 .eq-util-table td {
