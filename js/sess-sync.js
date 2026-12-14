@@ -1145,7 +1145,7 @@
     { re: /sputter|스퍼터|evap|증착|\bald\b|\bpld\b|\b(?:pe)?cvd\b|furnace|\bmbe\b|열처리/i, category: 'deposition', categoryName: '박막·증착', icon: '⚛️' },
     { re: /\bppms\b|\bmpms\b|\bsquid\b|\bhall\b|probe|cryostat|자력계|물성|\bvsm\b|impedance|semiconductor\s*param/i, category: 'electrical', categoryName: '물성·전기', icon: '🧲' },
     { re: /bonder|본더|litho|aligner|노광|\betch\b|\brie\b|cleaner|plasma|플라즈마|ion\s*mill/i, category: 'fabrication', categoryName: '공정·패키징', icon: '🪡' },
-    { re: /\bafm\b|\bstm\b|alpha-?step|profil|단차|\bsem\b|주사전자|\bom\b|광학현미경|optical\s*microscope|microscope|contact\s*angle/i, category: 'surface', categoryName: '표면·형상', icon: '📐' },
+    { re: /\bafm\b|\bstm\b|\bxps\b|광전자|alpha-?step|profil|단차|\bsem\b|주사전자|\bom\b|광학현미경|optical\s*microscope|microscope|contact\s*angle/i, category: 'surface', categoryName: '표면·형상', icon: '📐' },
     { re: /raman|라만|ft-?ir|적외선|uv-?vis|분광|laser|레이저|\btrpl\b|femto|\btas\b|\bthz\b|ellips|플로우|spectro/i, category: 'optical', categoryName: '광학·분광', icon: '🌈' }
   ];
 

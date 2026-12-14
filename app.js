@@ -531,10 +531,12 @@ function loadLocalStorage(forceReset){
     consumables = [...DEFAULT_2DQH_CONSUMABLES];
   }
 
-  const SESS_EQUIP_DATA_VER = '20261110_sess_aqt_v6_xps_png';
+  const SESS_EQUIP_DATA_VER = '20261214_canonical_cats_v11';
   try {
     const savedVer = localStorage.getItem('labstock_sess_eq_ver');
     const savedEqs = JSON.parse(localStorage.getItem('labstock_research_equipments') || 'null');
+    const defMap = {};
+    DEFAULT_RESEARCH_EQUIPMENTS.forEach(function(def){ defMap[def.id] = def; });
     if(savedVer !== SESS_EQUIP_DATA_VER || !Array.isArray(savedEqs) || savedEqs.length < DEFAULT_RESEARCH_EQUIPMENTS.length){
       // 기존 사용자가 변경한 active 상태 맵 보존
       const activeMap = {};
@@ -556,7 +558,10 @@ function loadLocalStorage(forceReset){
         localStorage.setItem('labstock_sess_eq_ver', SESS_EQUIP_DATA_VER);
       } catch(_) {}
     } else {
-      researchEquipments = savedEqs;
+      researchEquipments = savedEqs.map(function(e){
+        const def = e && defMap[e.id];
+        return def ? Object.assign({}, e, { category: def.category, categoryName: def.categoryName }) : e;
+      });
     }
   } catch(e){
     researchEquipments = [...DEFAULT_RESEARCH_EQUIPMENTS];
