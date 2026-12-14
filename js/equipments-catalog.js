@@ -9,7 +9,7 @@ window.DEFAULT_RESEARCH_EQUIPMENTS = [
     category: 'structural',
     categoryName: '구조분석',
     model: 'SmartLab 9 kW (Rigaku, Japan)',
-    location: 'N센터 C동 지하 86013호 (XRD실)',
+    location: 'N센터 C동 86491호',
     serviceMode: '직접사용 / 측정의뢰 (SESS 연동)',
     spec: '9 kW 회전양극 Cu-Kα, PB/BB Dual-optical, In-plane 5축 고니오미터, 박막/단결정 정밀구조 분석',
     manager: '이강민 연구원 / 신현석 교수님',
@@ -85,7 +85,7 @@ window.DEFAULT_RESEARCH_EQUIPMENTS = [
     category: 'optical',
     categoryName: '광학·표면',
     model: 'Vertex 70v 진공형 FT-IR (Bruker Optics, Germany)',
-    location: 'N센터 C동 86275호 (적외선 분광분석실)',
+    location: 'N센터 C동 86284호 (광분석실험실)',
     serviceMode: '직접사용 (자율운영)',
     spec: '< 2 hPa 고진공 광학 챔버, 4000~400 cm⁻¹, Diamond ATR / Transmission, 대기 수분·CO2 간섭 배제 고순도 분광',
     manager: 'SESS 분광분석 엔지니어 / AQT 첨단기기센터',
@@ -211,7 +211,7 @@ window.DEFAULT_RESEARCH_EQUIPMENTS = [
     type: 'placeholder'
   }
 ,
-  { id: 'EQ-UVVIS-01', code: 'UV-Vis', name: 'UV-Vis', category: 'optical', categoryName: '광학·분광', status: 'active', statusLabel: '정상', icon: '🌈' },
+  { id: 'EQ-UVVIS-01', code: 'UV-Vis', name: 'UV-Vis', category: 'optical', categoryName: '광학·분광', location: 'N센터 C동 86284호 (광분석실험실)', status: 'active', statusLabel: '정상', icon: '🌈' },
   { id: 'EQ-PLASER-01', code: 'Portable laser', name: 'Portable laser', category: 'optical', categoryName: '광학·분광', status: 'active', statusLabel: '정상', icon: '🔦' },
   { id: 'EQ-EL-01', code: 'EL', name: 'EL', category: 'optical', categoryName: '광학·분광', status: 'standby', statusLabel: '점검(비활용)', icon: '💡' },
   { id: 'EQ-TRPL-02', code: 'TRPL 2', name: 'TRPL 2', category: 'optical', categoryName: '광학·분광', status: 'active', statusLabel: '정상', icon: '⏱️' },

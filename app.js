@@ -5595,7 +5595,7 @@ function renderEquipmentPortalGrid(){
         (isEnCat ? c.en : c.ko) + ' <span class="tab-cnt">' + c.count + '</span></button>';
     }).join('');
   }
-  if($('eqSecondaryCountBadge')) $('eqSecondaryCountBadge').textContent = isEnCat ? 'Precision Equipment' : '정밀 분석장비';
+  if($('eqSecondaryCountBadge')) $('eqSecondaryCountBadge').textContent = isEnCat ? 'Booking & Logbooks' : '예약 · 사용일지';
 
   const searchInput = $('eqSearchInput');
   const q = searchInput ? searchInput.value.trim().toLowerCase() : '';
@@ -5634,7 +5634,7 @@ function renderEquipmentPortalGrid(){
       ? (isEnCat ? 'Showing ' + filtered.length + ' / ' + allEquips.length + ' units' : '검색/필터 결과 ' + filtered.length + '대 (전체 ' + allEquips.length + '대)')
       : (window._showAllPortalEquips
           ? (isEnCat ? 'All Research Equipment (' + allEquips.length + ' units)' : '전체 연구장비 (' + allEquips.length + '대)')
-          : (isEnCat ? '⭐ Core 4 Bookable Instruments (HR-XRD · OM · UV-Vis · FT-IR)' : '⭐ 핵심 예약 장비 4종 (HR-XRD · OM · UV-Vis · FT-IR)'));
+          : (isEnCat ? '⭐ Core 4 Bookable Instruments (HR-XRD · OM · UV-Vis · FT-IR)' : '⭐ 주요 예약 장비 4종 (HR-XRD · OM · UV-Vis · FT-IR)'));
     toggleWrap.innerHTML = '<span style="font-size:12.5px;color:var(--ink-light);font-weight:600;">' + summaryText + '</span>' +
       '<button type="button" id="btnToggleShowAllEquips" class="btn btn-sm" style="border-radius:8px;font-weight:700;padding:5px 12px;">' +
       (window._showAllPortalEquips ? (isEnCat ? '⭐ Core 4 Only' : '⭐ 핵심 4종만 보기') : (isEnCat ? '📋 Show All Equipment (' + allEquips.length + ')' : '📋 전체 장비 보기 (' + allEquips.length + '대)')) + '</button>';
@@ -5643,7 +5643,7 @@ function renderEquipmentPortalGrid(){
   }
 
   if(filtered.length === 0){
-    grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:36px 20px;color:#64748b;font-size:14px;">' + (isEnCat ? 'No matching research equipment found.' : '검색 조건에 맞는 SESS 연동 연구장비가 없습니다.') + '</div>';
+    grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:36px 20px;color:#64748b;font-size:14px;">' + (isEnCat ? 'No matching research equipment found.' : '검색 조건에 맞는 연구장비가 없습니다.') + '</div>';
     return;
   }
 
@@ -5659,18 +5659,21 @@ function renderEquipmentPortalGrid(){
     const tierNum = cfg ? cfg.tier : (eq.tier || 2);
     const isActive = (cfg ? cfg.status === 'active' : eq.status === 'active') || isXrd || isBonder || isXps || tierNum <= 2;
 
-    let actionBtnText = isEnCat ? '📖 Open Logbook' : '📖 사용일지 열기';
-    if(isXrd){
-      actionBtnText = isEnCat ? '📖 HR-XRD Logbook' : '📖 HR-XRD 사용일지 열기';
-    } else if(tierNum === 3){
-      actionBtnText = isEnCat ? ('ℹ️ ' + safe(eq.code) + ' Info & Requests') : ('ℹ️ ' + safe(eq.code) + ' 안내 · 의뢰이력');
-    } else if(isActive){
-      actionBtnText = isEnCat ? ('📖 ' + safe(eq.code) + ' Logbook') : ('📖 ' + safe(eq.code) + ' 사용일지 열기');
+    let actionBtnText = isEnCat ? '📝 Log Use' : '📝 사용 기록 · 일지';
+    if(tierNum === 3){
+      actionBtnText = isEnCat ? 'ℹ️ Info & Request' : 'ℹ️ 장비 안내 · 의뢰';
+    } else if(cfg && cfg.bookingEnabled){
+      actionBtnText = isEnCat ? '📅 Book & Log Use' : '📅 예약 · 사용 기록';
     }
 
     const actionBtnHtml = '<button type="button" class="btn btn-compact-view' + (isActive ? ' btn-view-active' : '') + '" data-select-eq="' + safe(eq.id) + '"' + (isActive ? ' style="background:#2563eb;color:#fff;border-color:#2563eb;font-weight:700;margin-top:8px;"' : ' style="margin-top:8px;"') + '>' + actionBtnText + '</button>';
     const statusBadgeHtml = '<span class="eq-card-cat-badge">' + safe((cfg && cfg.layoutMeta ? (isEnCat ? cfg.layoutMeta.badgeEn : cfg.layoutMeta.badge) : eq.categoryName) || '장비') + '</span>';
-    const tierBadgeHtml = '<span class="eq-card-tier-pill">Tier ' + tierNum + (cfg && cfg.bookingEnabled ? ' · 예약' : '') + '</span>';
+    const modeBadgeLabel = (tierNum === 1)
+      ? (cfg && cfg.bookingEnabled ? (isEnCat ? 'Booking · Full Log' : '예약 · 상세일지') : (isEnCat ? 'Full Logbook' : '상세일지'))
+      : (tierNum === 2)
+        ? (cfg && cfg.bookingEnabled ? (isEnCat ? 'Booking · Quick Log' : '예약 · 간편일지') : (isEnCat ? 'Quick Logbook' : '간편일지'))
+        : (isEnCat ? 'Operator Assisted' : '전담 의뢰');
+    const tierBadgeHtml = '<span class="eq-card-tier-pill">' + modeBadgeLabel + '</span>';
 
     html +=
       '<div class="eq-compact-card' + (isActive ? ' is-active-equipment' : '') + '" data-select-eq="' + safe(eq.id) + '">' +
@@ -8066,7 +8069,7 @@ function selectResearchEquipment(eqId){
     statusBadge.className = 'eq-badge-status ' + (effStatus === 'active' ? 'active' : 'standby');
   }
   if(titleEl) titleEl.textContent = (selected.icon || '🔬') + ' ' + selected.name + (cfg && cfg.tier === 3 ? ' 안내' : ' 사용일지');
-  if(countBadge) countBadge.textContent = (selected.model || selected.code) + (cfg ? (' · Tier ' + cfg.tier) : '');
+  if(countBadge) countBadge.textContent = (selected.model || selected.code) + (cfg ? (' · ' + (cfg.tier === 1 ? '상세일지' : (cfg.tier === 2 ? '간편일지' : '전담 의뢰'))) : '');
 
   const xrdContainer = $('xrdLogbookContainer');
   const dynamicContainer = $('dynamicEquipmentWorkspace');
@@ -8295,7 +8298,7 @@ function getGeneralEquipmentExportData(){
 // [연구장비 공식 사용일지 표준 Excel(.xlsx) 내보내기 엔진 (날짜 ### 짤림 원천 차단)]
 function exportEquipmentLogsExcel(){
   const selected = researchEquipments.find(function(e){ return e.id === currentSelectedEquipment; }) || {
-    id: 'EQ-XRD-01', code: 'HR-XRD', name: 'HR-XRD (고분해능 X선 회절분석기)', location: 'IBS 2DQH XRD실'
+    id: 'EQ-XRD-01', code: 'HR-XRD', name: 'HR-XRD (고분해능 X선 회절분석기)', location: 'N센터 C동 86491호'
   };
 
   const isXrd = (selected.type === 'xrd' || selected.code === 'XRD' || selected.code === 'HR-XRD' || selected.id === 'EQ-XRD-01');

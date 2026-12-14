@@ -533,9 +533,9 @@ window.renderAdminEquipmentConfigsPanel = function(){
         '<td><b>' + safe(cfg.code) + '</b><div style="font-size:11px;color:var(--ink-light);">' + safe(cfg.name) + '</div><code style="font-size:10.5px;color:#2563eb;">' + safe(cfg.tableName) + '</code></td>' +
         '<td><select class="cfg-layout-sel" style="height:32px;border-radius:6px;border:1px solid var(--border);padding:2px 6px;">' + layoutOpts + '</select></td>' +
         '<td><select class="cfg-tier-sel" style="height:32px;border-radius:6px;border:1px solid var(--border);padding:2px 6px;">' +
-          '<option value="1"' + (cfg.tier === 1 ? ' selected' : '') + '>Tier 1 (풀)</option>' +
-          '<option value="2"' + (cfg.tier === 2 ? ' selected' : '') + '>Tier 2 (간이)</option>' +
-          '<option value="3"' + (cfg.tier === 3 ? ' selected' : '') + '>Tier 3 (안내)</option>' +
+          '<option value="1"' + (cfg.tier === 1 ? ' selected' : '') + '>상세일지</option>' +
+          '<option value="2"' + (cfg.tier === 2 ? ' selected' : '') + '>간편일지</option>' +
+          '<option value="3"' + (cfg.tier === 3 ? ' selected' : '') + '>전담 의뢰</option>' +
         '</select></td>' +
         '<td><select class="cfg-status-sel" style="height:32px;border-radius:6px;border:1px solid var(--border);padding:2px 6px;">' +
           '<option value="active"' + (cfg.status === 'active' ? ' selected' : '') + '>운영 중</option>' +
@@ -561,7 +561,7 @@ window.renderAdminEquipmentConfigsPanel = function(){
     '<details' + (wasOpen ? ' open' : '') + '>' +
       '<summary style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;cursor:pointer;list-style:none;">' +
         '<div><h3 id="admEqCfgTitle" style="margin:0;font-size:15.5px;font-weight:800;color:var(--ink);">⚙️ 연구장비 37종 운영 · 공지 · 예약 설정 (' + configs.length + '대)</h3>' +
-        '<span style="font-size:12px;color:var(--ink-light);">장비별 양식(⚙️), Tier, 레이아웃, 예약 캘린더, 공지사항을 즉시 수정·저장합니다.</span></div>' +
+        '<span style="font-size:12px;color:var(--ink-light);">장비별 양식(⚙️), 일지 방식, 카테고리, 예약 캘린더, 공지사항을 즉시 수정·저장합니다.</span></div>' +
       '</summary>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0;">' +
         '<input type="search" id="admEqCfgSearch" value="' + safe(_admEqCfgQuery) + '" placeholder="장비명, 코드, 테이블명 검색..." style="flex:1;min-width:180px;padding:6px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;" />' +
@@ -570,15 +570,15 @@ window.renderAdminEquipmentConfigsPanel = function(){
           Object.keys(layouts).map(function(k){ return '<option value="' + safe(k) + '"' + (_admEqCfgLayout === k ? ' selected' : '') + '>' + safe(layouts[k].badge) + '</option>'; }).join('') +
         '</select>' +
         '<select id="admEqCfgTierSel" style="padding:6px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;">' +
-          '<option value="all">전체 Tier</option>' +
-          '<option value="1"' + (_admEqCfgTier === '1' ? ' selected' : '') + '>Tier 1 (풀)</option>' +
-          '<option value="2"' + (_admEqCfgTier === '2' ? ' selected' : '') + '>Tier 2 (간이)</option>' +
-          '<option value="3"' + (_admEqCfgTier === '3' ? ' selected' : '') + '>Tier 3 (안내)</option>' +
+          '<option value="all">전체 방식</option>' +
+          '<option value="1"' + (_admEqCfgTier === '1' ? ' selected' : '') + '>상세일지</option>' +
+          '<option value="2"' + (_admEqCfgTier === '2' ? ' selected' : '') + '>간편일지</option>' +
+          '<option value="3"' + (_admEqCfgTier === '3' ? ' selected' : '') + '>전담 의뢰</option>' +
         '</select>' +
       '</div>' +
       '<div class="adm-eq-cfg-scroll" style="overflow-x:auto;max-height:460px;overflow-y:auto;padding:0 8px 8px 0;">' +
         '<table class="adm-eq-cfg-table">' +
-          '<thead><tr><th>장비 / 테이블</th><th>카테고리 레이아웃</th><th>Tier</th><th>상태</th><th>예약</th><th>시간외제한</th><th>전용 공지사항</th><th>문의처</th><th>저장</th></tr></thead>' +
+          '<thead><tr><th>장비 / 테이블</th><th>카테고리 레이아웃</th><th>일지 방식</th><th>상태</th><th>예약</th><th>시간외제한</th><th>전용 공지사항</th><th>문의처</th><th>저장</th></tr></thead>' +
           '<tbody id="admEqCfgTbody">' + (rowsHtml || '<tr><td colspan="9" style="text-align:center;padding:20px;color:var(--ink-light);">조건에 맞는 장비가 없습니다.</td></tr>') + '</tbody>' +
         '</table>' +
       '</div>' +

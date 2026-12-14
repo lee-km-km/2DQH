@@ -698,6 +698,15 @@
     const baseSchema = schemas[code] || schemas[eq.code] || EXTRA_SCHEMAS[code] || schemas['AFM'];
     const schema = resolveEffectiveSchema(eqId, code, baseSchema, remote, layoutKey);
 
+    const sanitizeKnownLocation = function(eqId, loc){
+      const s = String(loc || '').trim();
+      if(eqId === 'EQ-XRD-01' && (!s || s.includes('86013') || s.includes('지하'))) return 'N센터 C동 86491호';
+      if((eqId === 'EQ-UVVIS-01' || eqId === 'EQ-FTIR-01') && (!s || s.includes('86275') || s === 'N센터 C동 분광실')) return 'N센터 C동 86284호 (광분석실험실)';
+      return loc;
+    };
+
+    const fixedLocation = sanitizeKnownLocation(eqId, remote.location || eq.location);
+
     return {
       eq: eq,
       id: eq.id || eqId,
@@ -716,7 +725,7 @@
         : !!(preset && preset.afterHours),
       notice: remote.notice || '',
       contact: remote.contact || eq.contact || '031-299-6512 (AQT 행정실)',
-      location: remote.location || eq.location || '성균관대 양자기술첨단기기센터 (AQT)',
+      location: fixedLocation || '성균관대 양자기술첨단기기센터 (AQT)',
       manager: remote.manager || eq.manager || 'AQT 전담 오퍼레이터',
       isXrd: (eq.type === 'xrd' || code === 'XRD' || eq.code === 'HR-XRD' || eq.id === 'EQ-XRD-01'),
       schema: schema,
@@ -726,6 +735,7 @@
 
   function applyConfigsToCatalog(){
     if(typeof researchEquipments === 'undefined' || !Array.isArray(researchEquipments)) return;
+    let cacheMutated = false;
     researchEquipments.forEach(function(eq){
       const cfg = configMap[eq.id];
       const preset = PRESET_PROFILES[eq.id];
@@ -736,6 +746,14 @@
         eq.bookingEnabled = !!preset.booking;
       }
       if(cfg){
+        if(cfg.equipment_id === 'EQ-XRD-01' && cfg.location && (cfg.location.includes('86013') || cfg.location.includes('지하'))){
+          cfg.location = 'N센터 C동 86491호';
+          cacheMutated = true;
+        }
+        if((cfg.equipment_id === 'EQ-UVVIS-01' || cfg.equipment_id === 'EQ-FTIR-01') && cfg.location && (cfg.location.includes('86275') || cfg.location === 'N센터 C동 분광실')){
+          cfg.location = 'N센터 C동 86284호 (광분석실험실)';
+          cacheMutated = true;
+        }
         if(cfg.layout_group) eq.layoutGroup = cfg.layout_group;
         if(cfg.tier) eq.tier = Number(cfg.tier);
         if(cfg.table_name) eq.tableName = cfg.table_name;
@@ -748,6 +766,7 @@
         if(cfg.notice) eq.customNotice = cfg.notice;
       }
     });
+    if(cacheMutated) saveConfigCache();
   }
 
   async function syncEquipmentConfigs(){
@@ -762,6 +781,7 @@
         configMap = next;
         saveConfigCache();
         applyConfigsToCatalog();
+        if(typeof renderEquipmentPortalGrid === 'function') renderEquipmentPortalGrid();
       }
     } catch(e){
       console.warn('equipment_configs 로드 건너뜀:', e);
@@ -954,9 +974,9 @@
     const totalMins = allLogs.reduce(function(acc, l){ return acc + (Number(l.duration_min) || 0); }, 0);
 
     const tierBadgeMap = {
-      1: { label: isEn ? 'Tier 1 · Full Logbook' : 'Tier 1 · 상세 사용일지', cls: 'tier-1' },
-      2: { label: isEn ? 'Tier 2 · Quick Logbook' : 'Tier 2 · 간편 사용일지', cls: 'tier-2' },
-      3: { label: isEn ? 'Tier 3 · Operator Assisted' : 'Tier 3 · 전담자 의뢰', cls: 'tier-3' }
+      1: { label: isEn ? 'Full Logbook' : '상세 사용일지', cls: 'tier-1' },
+      2: { label: isEn ? 'Quick Logbook' : '간편 사용일지', cls: 'tier-2' },
+      3: { label: isEn ? 'Operator Assisted' : '전담자 의뢰', cls: 'tier-3' }
     };
     const tierInfo = tierBadgeMap[cfg.tier] || tierBadgeMap[2];
 
