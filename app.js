@@ -4611,7 +4611,9 @@ function renderEquipmentSchemaPreview(code){
 
   if(eq){
     html += '<div class="eq-meta-summary-box">';
-    html += '<span>🏛️ <b>SESS 관리번호:</b> <code style="color:var(--primary);font-weight:700;">' + safe(eq.assetNo || eq.id) + '</code></span>';
+    if(eq.sessEquipId || (eq.assetNo && !String(eq.assetNo).startsWith('SESS-AQT-'))){
+      html += '<span>🏛️ <b>SESS 관리번호:</b> <code style="color:var(--primary);font-weight:700;">' + safe(eq.sessEquipId ? ('SESS-' + eq.sessEquipId) : eq.assetNo) + '</code></span>';
+    }
     html += '<span>🏷️ <b>장비모델:</b> ' + safe(eq.model) + '</span>';
     html += '<span>📍 <b>설치장소:</b> ' + safe(eq.location) + '</span>';
     html += '<span>🛠️ <b>서비스구분:</b> ' + safe(eq.serviceMode || '직접사용 / 측정지원') + '</span>';
@@ -5659,32 +5661,33 @@ function renderEquipmentPortalGrid(){
     const tierNum = cfg ? cfg.tier : (eq.tier || 2);
     const isActive = (cfg ? cfg.status === 'active' : eq.status === 'active') || isXrd || isBonder || isXps || tierNum <= 2;
 
-    let actionBtnText = isEnCat ? '📝 Log Use' : '📝 사용 기록 · 일지';
+    let actionBtnText = isEnCat ? '📝 Log Use' : '📝 사용 기록';
     if(tierNum === 3){
       actionBtnText = isEnCat ? 'ℹ️ Info & Request' : 'ℹ️ 장비 안내 · 의뢰';
     } else if(cfg && cfg.bookingEnabled){
-      actionBtnText = isEnCat ? '📅 Book & Log Use' : '📅 예약 · 사용 기록';
+      actionBtnText = isEnCat ? '📅 Reserve' : '📅 예약하기';
     }
 
     const actionBtnHtml = '<button type="button" class="btn btn-compact-view' + (isActive ? ' btn-view-active' : '') + '" data-select-eq="' + safe(eq.id) + '"' + (isActive ? ' style="background:#2563eb;color:#fff;border-color:#2563eb;font-weight:700;margin-top:8px;"' : ' style="margin-top:8px;"') + '>' + actionBtnText + '</button>';
-    const statusBadgeHtml = '<span class="eq-card-cat-badge">' + safe((cfg && cfg.layoutMeta ? (isEnCat ? cfg.layoutMeta.badgeEn : cfg.layoutMeta.badge) : eq.categoryName) || '장비') + '</span>';
-    const modeBadgeLabel = (tierNum === 1)
-      ? (cfg && cfg.bookingEnabled ? (isEnCat ? 'Booking · Full Log' : '예약 · 상세일지') : (isEnCat ? 'Full Logbook' : '상세일지'))
-      : (tierNum === 2)
-        ? (cfg && cfg.bookingEnabled ? (isEnCat ? 'Booking · Quick Log' : '예약 · 간편일지') : (isEnCat ? 'Quick Logbook' : '간편일지'))
-        : (isEnCat ? 'Operator Assisted' : '전담 의뢰');
-    const tierBadgeHtml = '<span class="eq-card-tier-pill">' + modeBadgeLabel + '</span>';
+    const catLabelMap = {
+      structural: isEnCat ? 'Structural' : '구조분석',
+      optical: isEnCat ? 'Optical' : '광학·분광',
+      surface: isEnCat ? 'Surface/SPM' : '표면·형상',
+      electrical: isEnCat ? 'Electrical' : '물성·전기',
+      deposition: isEnCat ? 'Deposition' : '박막·증착',
+      fabrication: isEnCat ? 'Fabrication' : '공정·패키징'
+    };
+    const catLabel = (cfg ? (isEnCat ? cfg.categoryLabelEn : cfg.categoryLabel) : '') || (eq.category && catLabelMap[eq.category]) || eq.categoryName || '장비';
+    const statusBadgeHtml = '<span class="eq-card-cat-badge">' + safe(catLabel) + '</span>';
 
     html +=
       '<div class="eq-compact-card' + (isActive ? ' is-active-equipment' : '') + '" data-select-eq="' + safe(eq.id) + '">' +
         '<div class="eq-card-thumb-wrap">' +
           '<img src="' + safe(eq.image || 'logo_2dqh.jpg') + '" alt="' + safe(eq.name) + '" class="eq-card-photo" loading="lazy" onerror="this.src=\'logo_2dqh.jpg\'">' +
           statusBadgeHtml +
-          tierBadgeHtml +
           '<span class="eq-card-code-pill">' + safe(eq.code) + '</span>' +
         '</div>' +
         '<div class="eq-card-content">' +
-          '<div class="eq-compact-asset-text">' + safe(eq.assetNo || '') + '</div>' +
           '<h4 class="eq-compact-name">' + safe(eq.name) + '</h4>' +
           '<p class="eq-compact-model">' + safe(eq.model) + '</p>' +
           '<p class="eq-compact-spec-line">' + safe(eq.spec) + '</p>' +
@@ -8063,13 +8066,14 @@ function selectResearchEquipment(eqId){
   const effStatus = cfg ? cfg.status : selected.status;
   const isActive = (effStatus === 'active' || isXrd || selected.code === 'WireBonder' || selected.code === 'XPS');
 
-  if(catBadge) catBadge.textContent = (cfg && cfg.layoutMeta ? cfg.layoutMeta.badge : selected.categoryName) || '연구장비';
+  const detailCatMap = { structural: '구조분석', optical: '광학·분광', surface: '표면·형상', electrical: '물성·전기', deposition: '박막·증착', fabrication: '공정·패키징' };
+  if(catBadge) catBadge.textContent = (cfg ? cfg.categoryLabel : '') || (selected.category && detailCatMap[selected.category]) || selected.categoryName || '연구장비';
   if(statusBadge){
     statusBadge.textContent = cfg && cfg.statusLabel ? ((effStatus === 'active' ? '🟢 ' : effStatus === 'maintenance' ? '🔧 ' : '⚪ ') + cfg.statusLabel) : (isActive ? '🟢 운영 중' : '⚪ 안내 / 의뢰');
     statusBadge.className = 'eq-badge-status ' + (effStatus === 'active' ? 'active' : 'standby');
   }
   if(titleEl) titleEl.textContent = (selected.icon || '🔬') + ' ' + selected.name + (cfg && cfg.tier === 3 ? ' 안내' : ' 사용일지');
-  if(countBadge) countBadge.textContent = (selected.model || selected.code) + (cfg ? (' · ' + (cfg.tier === 1 ? '상세일지' : (cfg.tier === 2 ? '간편일지' : '전담 의뢰'))) : '');
+  if(countBadge) countBadge.textContent = selected.model || selected.code;
 
   const xrdContainer = $('xrdLogbookContainer');
   const dynamicContainer = $('dynamicEquipmentWorkspace');
@@ -8136,8 +8140,9 @@ function selectResearchEquipment(eqId){
     }
     if(codeEl) codeEl.textContent = selected.code;
     if(nameEl) nameEl.textContent = selected.name;
-    if(assetNoEl) assetNoEl.textContent = selected.assetNo || selected.id;
-    if(assetPillEl) assetPillEl.textContent = selected.assetNo || selected.code;
+    const displayRefNo = selected.sessEquipId ? ('SESS-' + selected.sessEquipId) : (selected.assetNo && !String(selected.assetNo).startsWith('SESS-AQT-') ? selected.assetNo : selected.id);
+    if(assetNoEl) assetNoEl.textContent = displayRefNo;
+    if(assetPillEl) assetPillEl.textContent = selected.code || selected.id;
     if(locEl) locEl.textContent = selected.location || '성균관대 양자기술첨단기기센터 (AQT)';
     if(modelEl) modelEl.textContent = selected.model || selected.code || '-';
     if(serviceModeEl) serviceModeEl.textContent = selected.serviceMode || '직접사용 / 측정지원';

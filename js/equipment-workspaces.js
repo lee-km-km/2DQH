@@ -5,11 +5,20 @@
   const CONFIG_STORAGE_KEY = 'labstock_equipment_configs_v1';
   const USER_SCHEMA_OVERRIDE_KEY = 'labstock_user_schema_override_v1';
 
+  const CANONICAL_CATEGORY_META = {
+    structural:  { ko: '구조분석',   en: 'Structural' },
+    optical:     { ko: '광학·분광',  en: 'Optical' },
+    surface:     { ko: '표면·형상',  en: 'Surface/SPM' },
+    electrical:  { ko: '물성·전기',  en: 'Electrical' },
+    deposition:  { ko: '박막·증착',  en: 'Deposition' },
+    fabrication: { ko: '공정·패키징', en: 'Fabrication' }
+  };
+
   const LAYOUT_TEMPLATES = {
     structural_em: {
       key: 'structural_em',
-      badge: '구조·전자현미경',
-      badgeEn: 'Structural & EM',
+      badge: '구조분석',
+      badgeEn: 'Structural',
       icon: '🔬',
       accentColor: '#3730a3',
       accentBg: 'rgba(55, 48, 163, 0.08)',
@@ -21,8 +30,8 @@
     },
     optical_spec: {
       key: 'optical_spec',
-      badge: '광학·분광 분석',
-      badgeEn: 'Optical & Spectroscopy',
+      badge: '광학·분광',
+      badgeEn: 'Optical',
       icon: '🌈',
       accentColor: '#0e7490',
       accentBg: 'rgba(14, 116, 144, 0.08)',
@@ -34,8 +43,8 @@
     },
     surface_spm: {
       key: 'surface_spm',
-      badge: '표면·SPM / XPS',
-      badgeEn: 'Surface · SPM & XPS',
+      badge: '표면·형상',
+      badgeEn: 'Surface/SPM',
       icon: '📐',
       accentColor: '#047857',
       accentBg: 'rgba(4, 120, 87, 0.08)',
@@ -47,8 +56,8 @@
     },
     deposition_fab: {
       key: 'deposition_fab',
-      badge: '박막증착·소자공정',
-      badgeEn: 'Deposition & Fabrication',
+      badge: '박막·증착',
+      badgeEn: 'Deposition',
       icon: '⚛️',
       accentColor: '#6d28d9',
       accentBg: 'rgba(109, 40, 217, 0.08)',
@@ -60,8 +69,8 @@
     },
     electrical_cryo: {
       key: 'electrical_cryo',
-      badge: '물성·전기 측정',
-      badgeEn: 'Electrical & Cryogenic',
+      badge: '물성·전기',
+      badgeEn: 'Electrical',
       icon: '🧲',
       accentColor: '#b45309',
       accentBg: 'rgba(180, 83, 9, 0.08)',
@@ -706,6 +715,9 @@
     };
 
     const fixedLocation = sanitizeKnownLocation(eqId, remote.location || eq.location);
+    const catMeta = (eq.category && CANONICAL_CATEGORY_META[eq.category]) || null;
+    const categoryLabel = catMeta ? catMeta.ko : (eq.categoryName || layoutMeta.badge);
+    const categoryLabelEn = catMeta ? catMeta.en : (layoutMeta.badgeEn || eq.categoryName || 'Equipment');
 
     return {
       eq: eq,
@@ -716,6 +728,8 @@
       tableName: tableName,
       layoutGroup: layoutKey,
       layoutMeta: layoutMeta,
+      categoryLabel: categoryLabel,
+      categoryLabelEn: categoryLabelEn,
       tier: tier,
       status: status,
       statusLabel: statusLabel,
@@ -997,8 +1011,7 @@
           photoHtml +
           '<div class="eq-ws-hero-main">' +
             '<div class="eq-ws-pill-row">' +
-              '<span class="eq-ws-layout-pill">' + lm.icon + ' ' + safe(isEn ? lm.badgeEn : lm.badge) + '</span>' +
-              '<span class="eq-ws-tier-pill ' + tierInfo.cls + '">' + safe(tierInfo.label) + '</span>' +
+              '<span class="eq-ws-layout-pill">' + lm.icon + ' ' + safe(isEn ? (cfg.categoryLabelEn || lm.badgeEn) : (cfg.categoryLabel || lm.badge)) + '</span>' +
               '<span class="eq-ws-table-pill" title="Dedicated Supabase Table">🗄️ ' + safe(cfg.tableName) + '</span>' +
               (cfg.bookingEnabled ? '<span class="eq-ws-book-pill">📅 ' + (isEn ? 'Booking ON' : '예약 캘린더 연동') + '</span>' : '') +
             '</div>' +
