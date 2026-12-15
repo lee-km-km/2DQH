@@ -981,7 +981,19 @@
     const isEn = (function(){ try { return localStorage.getItem('labstock_lang') === 'en'; } catch(_) { return false; } })();
     const lm = cfg.layoutMeta;
     const eq = cfg.eq;
-    const allLogs = getLogsForEquipment(cfg.id);
+    const rawLogs = getLogsForEquipment(cfg.id);
+    const wsResolver = (typeof window !== 'undefined' && window.LabUserResolver) ? window.LabUserResolver : null;
+    const wsPersonDir = (wsResolver && typeof wsResolver.buildPersonDirectory === 'function') ? wsResolver.buildPersonDirectory() : null;
+    const allLogs = rawLogs.map(function(l){
+      if(!wsResolver || typeof wsResolver.resolveRecord !== 'function') return l;
+      const res = wsResolver.resolveRecord(l, wsPersonDir, { overrideWeakDefault: true });
+      return Object.assign({}, l, {
+        user_name: res.user_name || l.user_name || '',
+        affiliation: res.affiliation || l.affiliation || '',
+        professor: res.professor || l.professor || '',
+        _resolved: res
+      });
+    });
     const activeLogs = allLogs.filter(function(l){ return l.status === 'active' || l.status === 'in_use'; });
     const unloggedCnt = allLogs.filter(function(l){ return l.is_unlogged_booking; }).length;
     const writtenLogs = allLogs.filter(function(l){ return !l.is_unlogged_booking; });
@@ -1099,7 +1111,12 @@
       if(filterMode === 'logged' && l.is_unlogged_booking) return false;
       if(filterMode === 'unlogged' && !l.is_unlogged_booking) return false;
       if(!q) return true;
-      const hay = [l.sample_name, l.user_name, l.affiliation, l.professor, l.scan_type, l.purpose, l.memo, l.notes, l.reservation_no].join(' ').toLowerCase();
+      const rm = l._resolved || {};
+      const hay = [
+        l.sample_name, l.user_name, l.affiliation, l.professor,
+        l.scan_type, l.purpose, l.memo, l.notes, l.reservation_no,
+        rm.campusGroup, rm.syncSource === 'asis' ? 'asis' : (rm.syncSource === 'sess_auto' ? 'sess 자동' : '')
+      ].join(' ').toLowerCase();
       return hay.includes(q);
     });
 
@@ -1153,9 +1170,12 @@
         const cntStr = (cfg.schema && cfg.schema.countMode !== 'none' && s.sample_count)
           ? (' · ' + safe(s.sample_count) + safe(cfg.schema.countUnit || '개'))
           : '';
+        const wsBadges = (wsResolver && typeof wsResolver.renderOriginAndCampusBadges === 'function' && s._resolved)
+          ? '<div class="eq-person-badges">' + wsResolver.renderOriginAndCampusBadges(s._resolved, { isUnloggedOrBooking: isUnlog || !!s.reservation_no }) + '</div>'
+          : '';
         html += '<tr' + (isUnlog ? ' class="is-unlogged-row"' : '') + '>' +
           '<td data-l="일시"><b>' + safe(dt) + '</b> ' + statusBadge + '<div class="eq-ws-cell-sub">' + safe(st) + (et ? ' ~ ' + safe(et) : '') + (durText ? ' (' + durText + ')' : '') + (s.reservation_no ? ' · #' + safe(s.reservation_no) : '') + '</div></td>' +
-          '<td data-l="사용자"><b class="no-translate" translate="no">' + safe(s.user_name || '-') + '</b><div class="eq-ws-cell-sub">' + [s.affiliation, s.professor].filter(Boolean).map(safe).join(' · ') + '</div></td>' +
+          '<td data-l="사용자"><b class="no-translate" translate="no">' + safe(s.user_name || '-') + '</b><div class="eq-ws-cell-sub">' + [s.affiliation, s.professor].filter(Boolean).map(safe).join(' · ') + '</div>' + wsBadges + '</td>' +
           '<td data-l="시료"><b>' + safe(s.sample_name || '-') + '</b>' + cntStr + '<div class="eq-ws-cell-sub">' + (s.scan_type ? '🔬 ' + safe(s.scan_type) : '') + ((s.memo || s.notes) ? ' · 📝 ' + safe(s.memo || s.notes) : '') + '</div></td>' +
           '<td data-l="측정 조건">' + (chips.length ? '<div class="eq-ws-chip-wrap">' + chips.map(function(c){ return '<span class="eq-ws-param-chip">' + safe(c) + '</span>'; }).join('') + '</div>' : '<span class="eq-ws-cell-sub">—</span>') + '</td>' +
           '<td data-l="관리">' + (isUnlog ? '<span class="eq-ws-cell-sub">예약반영</span>' : '<span class="eq-ws-badge done">저장됨</span>') + rowAdminBtns + '</td>' +

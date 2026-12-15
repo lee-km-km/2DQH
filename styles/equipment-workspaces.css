@@ -1042,3 +1042,42 @@
   border-color: rgba(239, 68, 68, 0.35);
   color: #fca5a5;
 }
+
+/* 사람 정보 · ASIS/SESS 출처 · 교내/교외/연구단/미분류 구분 배지 */
+.eq-person-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+}
+.badge-src,
+.badge-campus,
+.badge-auto-fill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+.badge-src-asis { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+.badge-src-sess { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
+.badge-src-lab  { background: #ede9fe; color: #6d28d9; border: 1px solid #ddd6fe; }
+.badge-campus-center { background: #eef2ff; color: #3730a3; border: 1px solid #c7d2fe; }
+.badge-campus-in     { background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
+.badge-campus-ext    { background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; }
+.badge-campus-ambig  { background: #ffedd5; color: #c2410c; border: 1px solid #fdba74; }
+.badge-campus-unk    { background: #f1f5f9; color: #64748b; border: 1px solid #cbd5e1; }
+.badge-auto-fill     { background: #f3e8ff; color: #7e22ce; border: 1px solid #e9d5ff; }
+
+[data-theme="dark"] .badge-src-asis { background: rgba(217, 119, 6, 0.22); color: #fcd34d; border-color: rgba(251, 191, 36, 0.4); }
+[data-theme="dark"] .badge-src-sess { background: rgba(2, 132, 199, 0.22); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.4); }
+[data-theme="dark"] .badge-src-lab  { background: rgba(109, 40, 217, 0.22); color: #c4b5fd; border-color: rgba(167, 139, 250, 0.4); }
+[data-theme="dark"] .badge-campus-center { background: rgba(79, 70, 229, 0.22); color: #a5b4fc; border-color: rgba(129, 140, 248, 0.4); }
+[data-theme="dark"] .badge-campus-in     { background: rgba(22, 163, 74, 0.22); color: #86efac; border-color: rgba(74, 222, 128, 0.4); }
+[data-theme="dark"] .badge-campus-ext    { background: rgba(220, 38, 38, 0.24); color: #fca5a5; border-color: rgba(248, 113, 113, 0.45); }
+[data-theme="dark"] .badge-campus-ambig  { background: rgba(234, 88, 12, 0.24); color: #fdba74; border-color: rgba(251, 146, 60, 0.45); }
+[data-theme="dark"] .badge-campus-unk    { background: #1e293b; color: #94a3b8; border-color: #475569; }
+[data-theme="dark"] .badge-auto-fill     { background: rgba(126, 34, 206, 0.24); color: #d8b4fe; border-color: rgba(192, 132, 252, 0.4); }

@@ -93,6 +93,7 @@ function renderMembersPanelContent(panel, list, isSyncing){
       }
       ed.innerHTML =
         '<div style="width:100%;font-size:13px;font-weight:800;color:var(--ink);">✏️ 회원 정보 수정: ' + safe(target.name || uname) + ' (' + safe(uname) + ')</div>' +
+        '<label style="display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:700;">지도교수<input id="admEdAdvisor" value="' + safe(target.advisor || '') + '" placeholder="예: 신현석 교수님" style="height:34px;padding:4px 8px;border:1px solid var(--border);border-radius:6px;"></label>' +
         '<label style="display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:700;">소속 부서<input id="admEdAffil" value="' + safe(target.affiliation || '') + '" style="height:34px;padding:4px 8px;border:1px solid var(--border);border-radius:6px;"></label>' +
         '<label style="display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:700;">연구단 소속<select id="admEdCenter" style="height:34px;padding:4px 8px;border:1px solid var(--border);border-radius:6px;"><option value="연구단 소속"' + ((target.is_center || '연구단 소속') === '연구단 소속' ? ' selected' : '') + '>연구단 소속</option><option value="타 소속"' + (target.is_center === '타 소속' ? ' selected' : '') + '>타 소속</option></select></label>' +
         '<label style="display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:700;">교내/교외<select id="admEdCampus" style="height:34px;padding:4px 8px;border:1px solid var(--border);border-radius:6px;"><option value="교내"' + ((target.campus_type || '교내') === '교내' ? ' selected' : '') + '>교내</option><option value="교외"' + (target.campus_type === '교외' ? ' selected' : '') + '>교외</option></select></label>' +
@@ -103,6 +104,7 @@ function renderMembersPanelContent(panel, list, isSyncing){
         '</div>';
       $('btnAdmCancelMemberEd').onclick = function(){ if(ed) ed.remove(); };
       $('btnAdmSaveMemberEd').onclick = async function(){
+        const newAdvisor = ($('admEdAdvisor') ? $('admEdAdvisor').value : (target.advisor || '')).trim();
         const newAffil = ($('admEdAffil').value || '').trim();
         const newCenter = $('admEdCenter').value;
         const newCampus = (newCenter === '연구단 소속') ? '교내' : $('admEdCampus').value;
@@ -111,6 +113,7 @@ function renderMembersPanelContent(panel, list, isSyncing){
           const localList = JSON.parse(localStorage.getItem('labstock_users_v1') || '[]');
           const idx = localList.findIndex(function(x){ return x.username === uname; });
           if(idx >= 0){
+            localList[idx].advisor = newAdvisor;
             localList[idx].affiliation = newAffil;
             localList[idx].is_center = newCenter;
             localList[idx].campus_type = newCampus;
@@ -120,7 +123,7 @@ function renderMembersPanelContent(panel, list, isSyncing){
         } catch(_) {}
         if(typeof db !== 'undefined' && db){
           const { error: profUpErr } = await db.from('user_profiles').upsert({
-            username: uname, name: target.name || '', advisor: target.advisor || '',
+            username: uname, name: target.name || '', advisor: newAdvisor,
             affiliation: newAffil, is_center: newCenter, campus_type: newCampus, is_energy_dept: newEnergy,
             role: target.role || 'researcher', updated_at: new Date().toISOString()
           }, { onConflict: 'username' });
@@ -129,8 +132,17 @@ function renderMembersPanelContent(panel, list, isSyncing){
             return;
           }
         }
+        if(window.LabUserResolver && typeof window.LabUserResolver.upsertLocalProfile === 'function'){
+          window.LabUserResolver.upsertLocalProfile({
+            username: uname, name: target.name || '', advisor: newAdvisor,
+            affiliation: newAffil, is_center: newCenter, campus_type: newCampus, is_energy_dept: newEnergy,
+            role: target.role || 'researcher'
+          });
+        }
         toast('✓ 회원 정보가 수정되었습니다.');
         renderAdminMembersPanel();
+        if(typeof renderAdminUnloggedPanel === 'function') renderAdminUnloggedPanel();
+        if(typeof renderXrdLogs === 'function') renderXrdLogs();
       };
     };
   });
@@ -149,6 +161,9 @@ function renderMembersPanelContent(panel, list, isSyncing){
           toast('⚠️ 회원 삭제 실패: ' + profDelErr.message);
           return;
         }
+      }
+      if(window.LabUserResolver && typeof window.LabUserResolver.removeLocalProfile === 'function'){
+        window.LabUserResolver.removeLocalProfile(uname);
       }
       toast('✓ 회원이 삭제되었습니다.');
       renderAdminMembersPanel();
@@ -244,8 +259,13 @@ window.renderAdminUnloggedPanel = function(){
           start_time: l.start_time || '', end_time: l.end_time || '',
           duration_min: l.duration_min || 60,
           user_name: l.user_name || 'SESS 예약자',
+          affiliation: l.affiliation || '',
+          professor: l.professor || '',
+          booking_source: l.booking_source || '',
           reservation_no: l.reservation_no || '',
-          memo: l.memo || ''
+          memo: l.memo || '',
+          status: 'unlogged_booking',
+          is_unlogged_booking: true
         });
       }
     });
@@ -264,8 +284,13 @@ window.renderAdminUnloggedPanel = function(){
           start_time: s.start_time || '', end_time: s.end_time || '',
           duration_min: s.duration_min || 60,
           user_name: s.user_name || 'SESS 예약자',
+          affiliation: s.affiliation || '',
+          professor: s.professor || '',
+          booking_source: s.booking_source || '',
           reservation_no: s.reservation_no || '',
-          memo: s.memo || ''
+          memo: s.memo || '',
+          status: 'unlogged_booking',
+          is_unlogged_booking: true
         });
       }
     });
@@ -288,10 +313,30 @@ window.renderAdminUnloggedPanel = function(){
           start_time: u.start_time || '', end_time: u.end_time || '',
           duration_min: u.duration_min || 60,
           user_name: u.user_name || 'SESS 예약자',
+          affiliation: u.affiliation || '',
+          professor: u.professor || '',
+          booking_source: u.booking_source || '',
+          fromAsis: !!u.fromAsis,
           reservation_no: u.reservation_no || '',
-          memo: u.memo || ''
+          memo: u.memo || '',
+          status: 'unlogged_booking',
+          is_unlogged_booking: true
         });
       });
+    });
+  }
+
+  const admResolver = (typeof window !== 'undefined' && window.LabUserResolver) ? window.LabUserResolver : null;
+  const admDir = (admResolver && typeof admResolver.buildPersonDirectory === 'function') ? admResolver.buildPersonDirectory() : null;
+  if(admResolver && typeof admResolver.resolveRecord === 'function'){
+    allUnlogged.forEach(function(u){
+      const res = admResolver.resolveRecord(u, admDir, { overrideWeakDefault: true });
+      u.user_name = res.user_name || u.user_name || 'SESS 예약자';
+      u.affiliation = res.affiliation || u.affiliation || '';
+      u.professor = res.professor || u.professor || '';
+      u.campusGroup = res.campusGroup;
+      u.syncSource = res.syncSource;
+      u._resolved = res;
     });
   }
 
@@ -309,6 +354,10 @@ window.renderAdminUnloggedPanel = function(){
       const hit = (u.user_name || '').toLowerCase().includes(q) ||
         (u.used_on || '').includes(q) ||
         (u.reservation_no || '').toLowerCase().includes(q) ||
+        (u.affiliation || '').toLowerCase().includes(q) ||
+        (u.professor || '').toLowerCase().includes(q) ||
+        (u.campusGroup || '').toLowerCase().includes(q) ||
+        (u.syncSource === 'asis' ? 'asis' : (u.syncSource === 'sess_auto' ? 'sess' : '')).includes(q) ||
         (u.eqCode || '').toLowerCase().includes(q);
       if(!hit) return false;
     }
@@ -317,12 +366,17 @@ window.renderAdminUnloggedPanel = function(){
 
   const shown = filtered.slice(0, 100);
   const rowsHtml = shown.map(function(u, idx){
+    const badges = (admResolver && typeof admResolver.renderOriginAndCampusBadges === 'function' && u._resolved)
+      ? '<div class="eq-person-badges">' + admResolver.renderOriginAndCampusBadges(u._resolved, { isUnloggedOrBooking: true }) + '</div>'
+      : '';
+    const affProfStr = [u.affiliation, u.professor].filter(Boolean).map(safe).join(' · ') || '<span style="color:var(--ink-light);">-</span>';
     return '<tr>' +
       '<td style="text-align:center;"><input type="checkbox" class="adm-unlog-chk" data-idx="' + idx + '" /></td>' +
       '<td style="white-space:nowrap;font-weight:700;">' + safe(u.eqCode) + '</td>' +
       '<td style="white-space:nowrap;font-family:monospace;">' + safe(u.used_on) + '</td>' +
       '<td style="white-space:nowrap;">' + safe((u.start_time || '-') + (u.end_time ? '~' + u.end_time : '')) + '</td>' +
-      '<td class="no-translate" translate="no" style="font-weight:700;">' + safe(u.user_name) + '</td>' +
+      '<td class="no-translate" translate="no" style="font-weight:700;">' + safe(u.user_name) + badges + '</td>' +
+      '<td style="font-size:12px;">' + affProfStr + '</td>' +
       '<td style="font-family:monospace;font-size:12px;">' + safe(u.reservation_no ? '#' + u.reservation_no : '-') + '</td>' +
       '<td style="white-space:nowrap;">' +
         '<button type="button" class="btn-table-action" data-confirm-unlog="' + idx + '" style="padding:3px 8px;border-radius:6px;border:1px solid #86efac;background:#f0fdf4;color:#15803d;font-weight:700;font-size:11.5px;margin-right:4px;">✅ 확정</button>' +
@@ -335,9 +389,11 @@ window.renderAdminUnloggedPanel = function(){
     '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">' +
       '<div>' +
         '<h3 style="margin:0;font-size:16px;font-weight:800;">🧹 미작성 예약 일지 일괄 점검·정리 (' + filtered.length + '건)</h3>' +
-        '<p style="margin:4px 0 0;font-size:12.5px;color:var(--ink-light);">SESS/자체 예약 후 일지가 미작성된 내역을 정상 사용으로 확정하거나, 취소/미사용 건을 일괄 제외합니다.</p>' +
+        '<p style="margin:4px 0 0;font-size:12.5px;color:var(--ink-light);">SESS·ASIS·자체 예약 후 일지가 미작성된 내역을 확정/제외하고, 가입 회원·이전 이력을 기준으로 소속·지도교수를 자동 보완합니다.</p>' +
       '</div>' +
-      '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">' +
+        '<label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--ink-light);cursor:pointer;margin-right:4px;"><input type="checkbox" id="chkOverwriteWithProfile" /> 기존 값도 회원정보로 덮어쓰기</label>' +
+        '<button type="button" id="btnBatchEnrichLogs" class="btn btn-sm" style="background:#7c3aed;color:#fff;border:none;font-weight:700;">🪄 사람정보 일괄 보완</button>' +
         '<button type="button" id="btnBatchConfirmUnlog" class="btn btn-sm btn-adm-batch-confirm">✅ 선택 건 정상 확정</button>' +
         '<button type="button" id="btnBatchExcludeUnlog" class="btn btn-sm btn-adm-batch-exclude">🗑️ 선택 건 취소/제외</button>' +
       '</div>' +
@@ -351,13 +407,13 @@ window.renderAdminUnloggedPanel = function(){
         '<option value="all">전체 월</option>' +
         months.map(function(m){ return '<option value="' + m + '"' + (_adminUnloggedMonthFilter === m ? ' selected' : '') + '>' + m + '</option>'; }).join('') +
       '</select>' +
-      '<input type="search" id="admUnlogSearch" value="' + safe(_adminUnloggedQuery) + '" placeholder="예약자명, 날짜(YYYY-MM-DD), 예약번호 검색..." style="flex:1;min-width:180px;padding:6px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;" />' +
+      '<input type="search" id="admUnlogSearch" value="' + safe(_adminUnloggedQuery) + '" placeholder="예약자, 소속, 지도교수, ASIS/SESS, 날짜, 예약번호 검색..." style="flex:1;min-width:180px;padding:6px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;" />' +
       '<label class="adm-archive-toggle"><input type="checkbox" id="chkAdminUnlogArchive"' + (_adminUnloggedArchive ? ' checked' : '') + ' /> 과거 전체 기간 포함</label>' +
     '</div>' +
     (shown.length === 0
       ? '<div style="padding:24px;text-align:center;color:var(--ink-light);background:var(--bg-subtle);border-radius:8px;">정리할 미작성 예약 일지가 없습니다.</div>'
       : '<div class="adm-unlogged-scroll" style="overflow-x:auto;max-height:420px;overflow-y:auto;"><table class="table adm-unlogged-table" style="width:100%;font-size:13px;">' +
-          '<thead><tr><th style="width:36px;text-align:center;"><input type="checkbox" id="chkAllUnlog" /></th><th>장비</th><th>사용일</th><th>시간</th><th>예약자</th><th>예약번호</th><th>처리</th></tr></thead>' +
+          '<thead><tr><th style="width:36px;text-align:center;"><input type="checkbox" id="chkAllUnlog" /></th><th>장비</th><th>사용일</th><th>시간</th><th>예약자 · 구분</th><th>소속 / 지도교수</th><th>예약번호</th><th>처리</th></tr></thead>' +
           '<tbody>' + rowsHtml + '</tbody>' +
         '</table></div>' +
         (filtered.length > 100 ? '<div style="margin-top:8px;font-size:12px;color:var(--ink-light);">* 상위 100건만 표시됩니다 (월별 필터 또는 검색을 이용하세요).</div>' : ''));
@@ -381,17 +437,35 @@ window.renderAdminUnloggedPanel = function(){
     for(let i = 0; i < items.length; i++){
       const u = items[i];
       if(action === 'confirm'){
+        const resolvedAffil = u.affiliation || '';
+        const resolvedProf = u.professor || '';
+        const resolvedName = u.user_name || '';
         if(u.eqId === 'EQ-XRD-01'){
           if(u.dbId && typeof db !== 'undefined' && db){
-            const { error: uErr } = await db.from('xrd_logs').update({ status: 'done', memo: (u.memo ? u.memo + ' · ' : '') + '관리자 확정', updated_at: new Date().toISOString() }).eq('id', u.dbId);
+            const upd = {
+              status: 'done',
+              user_name: resolvedName,
+              affiliation: resolvedAffil,
+              professor: resolvedProf,
+              memo: (u.memo ? u.memo + ' · ' : '') + '관리자 확정',
+              updated_at: new Date().toISOString()
+            };
+            const { error: uErr } = await db.from('xrd_logs').update(upd).eq('id', u.dbId);
             if(uErr) throw uErr;
             const row = (xrdLogs || []).find(function(x){ return x.id === u.dbId; });
-            if(row){ row.status = 'done'; row.is_unlogged_booking = false; }
+            if(row){
+              row.status = 'done';
+              row.is_unlogged_booking = false;
+              row.user_name = resolvedName;
+              row.affiliation = resolvedAffil;
+              row.professor = resolvedProf;
+            }
           } else if(typeof db !== 'undefined' && db){
             const payload = {
               reservation_no: u.reservation_no || '', used_on: u.used_on, start_time: u.start_time || '10:00',
               end_time: u.end_time || null, duration_min: u.duration_min || 60, status: 'done',
-              user_name: u.user_name || '', memo: (u.memo ? u.memo + ' · ' : '') + '관리자 확정',
+              user_name: resolvedName, affiliation: resolvedAffil, professor: resolvedProf,
+              memo: (u.memo ? u.memo + ' · ' : '') + '관리자 확정',
               updated_at: new Date().toISOString()
             };
             const { data: ins, error: iErr } = await db.from('xrd_logs').insert(payload).select();
@@ -403,15 +477,30 @@ window.renderAdminUnloggedPanel = function(){
             ? window.LabEquipmentEngine.getTableName(u.eqId)
             : 'equipment_sessions';
           if(u.dbId && typeof db !== 'undefined' && db){
-            const { error: uErr } = await db.from(eqTable).update({ status: 'done', memo: (u.memo ? u.memo + ' · ' : '') + '관리자 확정', updated_at: new Date().toISOString() }).eq('id', u.dbId);
+            const upd = {
+              status: 'done',
+              user_name: resolvedName,
+              affiliation: resolvedAffil,
+              professor: resolvedProf,
+              memo: (u.memo ? u.memo + ' · ' : '') + '관리자 확정',
+              updated_at: new Date().toISOString()
+            };
+            const { error: uErr } = await db.from(eqTable).update(upd).eq('id', u.dbId);
             if(uErr) throw uErr;
             const row = (equipmentSessions || []).find(function(x){ return x.id === u.dbId && (!x.equipment_id || x.equipment_id === u.eqId); });
-            if(row){ row.status = 'done'; row.is_unlogged_booking = false; }
+            if(row){
+              row.status = 'done';
+              row.is_unlogged_booking = false;
+              row.user_name = resolvedName;
+              row.affiliation = resolvedAffil;
+              row.professor = resolvedProf;
+            }
           } else if(typeof db !== 'undefined' && db){
             const payload = {
               equipment_id: u.eqId, equipment_code: u.eqCode, used_on: u.used_on,
               start_time: u.start_time || '10:00', end_time: u.end_time || null,
-              duration_min: u.duration_min || 60, user_name: u.user_name || '',
+              duration_min: u.duration_min || 60, user_name: resolvedName,
+              affiliation: resolvedAffil, professor: resolvedProf,
               sample_count: 1,
               status: 'done', reservation_no: u.reservation_no || '',
               memo: (u.memo ? u.memo + ' · ' : '') + '관리자 확정',
@@ -476,6 +565,21 @@ window.renderAdminUnloggedPanel = function(){
     panel.querySelectorAll('.adm-unlog-chk:checked').forEach(function(c){ sel.push(shown[Number(c.dataset.idx)]); });
     if(!sel.length){ toast('체크박스로 항목을 먼저 선택하세요.'); return; }
     if(confirm('선택한 ' + sel.length + '건을 취소/미사용으로 일괄 제외할까요?')) processItems(sel, 'exclude');
+  };
+  const btnEnrich = $('btnBatchEnrichLogs');
+  if(btnEnrich) btnEnrich.onclick = async function(){
+    if(!window.LabUserResolver || typeof window.LabUserResolver.enrichStoredLogs !== 'function') return;
+    const overwrite = !!($('chkOverwriteWithProfile') && $('chkOverwriteWithProfile').checked);
+    btnEnrich.disabled = true;
+    try {
+      const r = await window.LabUserResolver.enrichStoredLogs({ overwriteWithProfile: overwrite });
+      toast('✓ 사람정보 보완 완료: 로컬 ' + r.localUpdated + '건 · DB ' + r.dbUpdated + '건' + (r.skippedAmbiguous ? (' (동명이인 ' + r.skippedAmbiguous + '건 보류)') : ''));
+      renderAdminUnloggedPanel();
+      if(typeof renderXrdLogs === 'function') renderXrdLogs();
+      if(typeof renderEquipmentAnalyticsDashboard === 'function') renderEquipmentAnalyticsDashboard();
+    } finally {
+      btnEnrich.disabled = false;
+    }
   };
 };
 

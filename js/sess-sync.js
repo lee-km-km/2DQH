@@ -196,6 +196,9 @@
           const k = 'XRD|' + (u.reservation_no || (u.used_on + '|' + u.start_time + '|' + u.user_name));
           if(syncedUnloggedKeys.has(k)) continue;
           syncedUnloggedKeys.add(k);
+          const resolvedUnlog = (window.LabUserResolver && typeof window.LabUserResolver.resolveRecord === 'function')
+            ? window.LabUserResolver.resolveRecord(u)
+            : u;
           const payload = {
             reservation_no: u.reservation_no || '',
             used_on: u.used_on,
@@ -215,9 +218,9 @@
             sample_name: '',
             meas_info: '',
             sample_count: 1,
-            affiliation: '',
-            user_name: u.user_name || '',
-            professor: '',
+            affiliation: resolvedUnlog.affiliation || u.affiliation || '',
+            user_name: resolvedUnlog.user_name || u.user_name || '',
+            professor: resolvedUnlog.professor || u.professor || '',
             memo: u.memo || '',
             updated_at: new Date().toISOString()
           };
@@ -244,6 +247,9 @@
           const k = eqId + '|' + (u.reservation_no || (u.used_on + '|' + u.start_time + '|' + u.user_name));
           if(syncedUnloggedKeys.has(k)) continue;
           syncedUnloggedKeys.add(k);
+          const resolvedUnlog = (window.LabUserResolver && typeof window.LabUserResolver.resolveRecord === 'function')
+            ? window.LabUserResolver.resolveRecord(u)
+            : u;
           const payload = {
             equipment_id: eqId,
             equipment_code: eqObj.code || eqId,
@@ -252,9 +258,9 @@
             start_time: u.start_time,
             end_time: u.end_time || null,
             duration_min: u.duration_min || null,
-            user_name: u.user_name || '',
-            affiliation: '',
-            professor: '',
+            user_name: resolvedUnlog.user_name || u.user_name || '',
+            affiliation: resolvedUnlog.affiliation || u.affiliation || '',
+            professor: resolvedUnlog.professor || u.professor || '',
             sample_name: '',
             sample_count: 1,
             scan_type: '',
@@ -336,6 +342,7 @@
       const prof = iProf >= 0 ? String(cols[iProf] || '').trim() : '';
       const scope = iScope >= 0 ? String(cols[iScope] || '').trim() : '';
       const comp = iCompany >= 0 ? String(cols[iCompany] || '').trim() : '';
+      const campusType = /교외|외부|타교|타대학|기업|산업체/i.test(scope) ? '교외' : (/교내|학내/i.test(scope) ? '교내' : '');
       const eqShort = iEqShort >= 0 ? String(cols[iEqShort] || 'HRXRD').trim() : 'HRXRD';
       const eqKor = iEqName >= 0 ? String(cols[iEqName] || '고분해능 X-선 회절분석시스템').trim() : '고분해능 X-선 회절분석시스템';
 
@@ -349,6 +356,7 @@
         user: user,
         professor: prof,
         affiliation: [comp, scope].filter(Boolean).join(' · '),
+        campus_type: campusType,
         date: sDate,
         startTm: sTm,
         endTm: eTm,
@@ -385,15 +393,26 @@
     }
     saveSessMonthCache();
 
+    let enrichedSummary = null;
+    if(window.LabUserResolver && typeof window.LabUserResolver.enrichStoredLogs === 'function'){
+      try {
+        enrichedSummary = await window.LabUserResolver.enrichStoredLogs({ overwriteWithProfile: false });
+      } catch(_) {}
+    }
+
     const activeEq = (typeof currentSelectedEquipment !== 'undefined' && currentSelectedEquipment) ? currentSelectedEquipment : 'EQ-XRD-01';
     if(typeof renderGenbaroBookingPanel === 'function') renderGenbaroBookingPanel(activeEq);
     if(typeof renderQuickEquipTwoBtnBar === 'function') renderQuickEquipTwoBtnBar(activeEq);
     if(typeof renderXrdLogs === 'function') renderXrdLogs();
+    if(typeof renderAdminUnloggedPanel === 'function') renderAdminUnloggedPanel();
     if(typeof renderEquipmentAnalyticsDashboard === 'function') renderEquipmentAnalyticsDashboard();
     if(typeof window.syncUnloggedBookingsToSupabase === 'function'){
       window.syncUnloggedBookingsToSupabase().catch(function(){});
     }
-    toast('✓ SESS 엑셀 반영 완료: ' + imported + '건 (취소 ' + canceled + '건 · 0분 ' + zeroMin + '건 제외)');
+    const enrichTxt = (enrichedSummary && enrichedSummary.localUpdated > 0)
+      ? (' · 기존 일지 ' + enrichedSummary.localUpdated + '건 자동 보완')
+      : '';
+    toast('✓ SESS 엑셀 반영 완료: ' + imported + '건 (취소 ' + canceled + '건 · 0분 ' + zeroMin + '건 제외' + enrichTxt + ')');
   };
 
   window.handleSessAsisExcelFile = function(file){
@@ -573,6 +592,8 @@
 
     const out = [];
     const seenKeys = new Set();
+    const resolver = (typeof window !== 'undefined' && window.LabUserResolver) ? window.LabUserResolver : null;
+    const personDir = (resolver && typeof resolver.buildPersonDirectory === 'function') ? resolver.buildPersonDirectory() : null;
 
     // A. SESS 예약 (기본 최근 30일 & 포털 도입 이후 ~ 오늘 이미 시작된 예약만)
     const sessAll = (typeof window._getAllSessMonthItems === 'function') ? window._getAllSessMonthItems() : [];
@@ -589,6 +610,20 @@
       seenKeys.add(dedupKey);
       if(isMatchedInExisting(it.date, it.startTm, it.endTm, it.user, it.reservNo)) return;
       const dur = Math.max(30, eMin - sMin);
+      const baseRec = {
+        user_name: it.user || '',
+        affiliation: it.affiliation || '',
+        professor: it.professor || '',
+        campus_type: it.campus_type || '',
+        reservation_no: it.reservNo || '',
+        fromAsis: !!it.fromAsis,
+        booking_source: 'SESS',
+        status: 'unlogged_booking',
+        is_unlogged_booking: true
+      };
+      const resolved = (resolver && typeof resolver.resolveRecord === 'function')
+        ? resolver.resolveRecord(baseRec, personDir, { overrideWeakDefault: true })
+        : baseRec;
       out.push({
         id: 'UNLOG-SESS-' + (it.reservNo || (it.date + '-' + sMin)),
         equipment_id: eqId,
@@ -596,9 +631,16 @@
         start_time: it.startTm || '10:00',
         end_time: it.endTm || '',
         duration_min: dur,
-        user_name: it.user || '',
-        affiliation: it.affiliation || '',
-        professor: it.professor || '',
+        user_name: resolved.user_name || it.user || '',
+        affiliation: resolved.affiliation || it.affiliation || '',
+        professor: resolved.professor || it.professor || '',
+        campus_type: resolved.campus_type || it.campus_type || '',
+        fromAsis: !!resolved.fromAsis,
+        syncSource: resolved.syncSource || (it.fromAsis ? 'asis' : 'sess_auto'),
+        campusGroup: resolved.campusGroup || '미분류',
+        resolveSource: resolved.resolveSource || null,
+        personAmbiguous: !!resolved.ambiguous,
+        ambiguousHint: resolved.ambiguousHint || '',
         sample_name: '',
         sample_count: null,
         scan_type: '',
@@ -634,6 +676,17 @@
       if(seenKeys.has(dedupKey)) return;
       seenKeys.add(dedupKey);
       if(isMatchedInExisting(b.date, sTm, eTm, b.user, '')) return;
+      const baseLabRec = {
+        user_name: b.user || '',
+        affiliation: '',
+        professor: '',
+        booking_source: 'LAB',
+        status: 'unlogged_booking',
+        is_unlogged_booking: true
+      };
+      const resolvedLab = (resolver && typeof resolver.resolveRecord === 'function')
+        ? resolver.resolveRecord(baseLabRec, personDir, { overrideWeakDefault: true })
+        : baseLabRec;
       out.push({
         id: 'UNLOG-LAB-' + (b.id || (b.date + '-' + sMin)),
         equipment_id: eqId,
@@ -641,9 +694,16 @@
         start_time: sTm,
         end_time: eTm,
         duration_min: Math.max(30, sl.length * 30),
-        user_name: b.user || '',
-        affiliation: '',
-        professor: '',
+        user_name: resolvedLab.user_name || b.user || '',
+        affiliation: resolvedLab.affiliation || '',
+        professor: resolvedLab.professor || '',
+        campus_type: resolvedLab.campus_type || '',
+        fromAsis: false,
+        syncSource: 'lab',
+        campusGroup: resolvedLab.campusGroup || '미분류',
+        resolveSource: resolvedLab.resolveSource || null,
+        personAmbiguous: !!resolvedLab.ambiguous,
+        ambiguousHint: resolvedLab.ambiguousHint || '',
         sample_name: '',
         sample_count: null,
         scan_type: '',

@@ -1250,9 +1250,12 @@ async function loadData(force){
     }
 
     if(ENABLE_EQUIPMENT_LOGBOOK){
-      // 0. 장비별 독립 워크스페이스 설정 (equipment_configs) 동기화
+      // 0. 장비별 독립 워크스페이스 설정 (equipment_configs) 및 공개 회원 디렉터리(user_profiles) 동기화
       if(window.LabEquipmentEngine && typeof window.LabEquipmentEngine.syncEquipmentConfigs === 'function'){
         try { await window.LabEquipmentEngine.syncEquipmentConfigs(); } catch(_) {}
+      }
+      if(window.LabUserResolver && typeof window.LabUserResolver.fetchUserProfilesPublic === 'function'){
+        try { await window.LabUserResolver.fetchUserProfilesPublic(true); } catch(_) {}
       }
 
       // 1. 36개 장비별 전용 *_logs 통합 뷰 + 실시간 상태/예약(equipment_sessions) 동기화
@@ -3074,6 +3077,9 @@ function initXrdControls(){
     if(e.target.name === 'chiller_start' || e.target.name === 'chiller_end'){
       checkXrdChiller();
     }
+    if(e.target.name === 'user_name' && typeof autofillUserFieldsFromName === 'function'){
+      autofillUserFieldsFromName(f);
+    }
   });
 
   const modeLink = $('xrdModeLink');
@@ -3499,6 +3505,32 @@ function renderXrdAdminKpis(){
   if(kpiIssues) kpiIssues.textContent = issueLogs.length + '건';
 }
 
+function autofillUserFieldsFromName(formEl){
+  if(!formEl || !window.LabUserResolver || typeof window.LabUserResolver.buildPersonDirectory !== 'function') return;
+  const uEl = formEl.user_name;
+  const aEl = formEl.affiliation;
+  const pEl = formEl.professor;
+  if(!uEl) return;
+  const nameVal = String(uEl.value || '').trim();
+  if(!nameVal || window.LabUserResolver.isPlaceholderName(nameVal)) return;
+  const dir = window.LabUserResolver.buildPersonDirectory();
+  const key = window.LabUserResolver.normName(nameVal);
+  const match = dir.byName.get(key);
+  if(!match || match.ambiguous || !match.canonical) return;
+  const canon = match.canonical;
+  const prevAuto = uEl.dataset.lastAutoUser || '';
+  const isNewName = prevAuto && prevAuto !== key;
+  if(aEl && canon.affiliation && (!aEl.value.trim() || aEl.dataset.autofilled === '1' || isNewName)){
+    aEl.value = canon.affiliation;
+    aEl.dataset.autofilled = '1';
+  }
+  if(pEl && canon.professor && (!pEl.value.trim() || pEl.dataset.autofilled === '1' || isNewName)){
+    pEl.value = canon.professor;
+    pEl.dataset.autofilled = '1';
+  }
+  uEl.dataset.lastAutoUser = key;
+}
+
 function renderXrdLogs(){
   if(!window._xrdYearSessTriggered && typeof window.ensureSessBookingsForAnalytics === 'function'){
     window._xrdYearSessTriggered = true;
@@ -3513,13 +3545,28 @@ function renderXrdLogs(){
 
   renderXrdInUse();
 
+  const resolver = window.LabUserResolver || null;
+  const personDir = (resolver && typeof resolver.buildPersonDirectory === 'function')
+    ? resolver.buildPersonDirectory()
+    : null;
+
   const unloggedXrd = (typeof window.getUnloggedBookingLogs === 'function')
     ? window.getUnloggedBookingLogs('EQ-XRD-01', xrdLogs)
     : [];
   const combinedXrdRaw = xrdLogs.map(function(l){
       return Object.assign({}, l, { is_unlogged_booking: (l.status === 'unlogged_booking' || !!l.is_unlogged_booking) });
     })
-    .concat(unloggedXrd);
+    .concat(unloggedXrd)
+    .map(function(l){
+      if(!resolver || typeof resolver.resolveRecord !== 'function') return l;
+      const res = resolver.resolveRecord(l, personDir, { overrideWeakDefault: true });
+      return Object.assign({}, l, {
+        user_name: res.user_name || l.user_name || '',
+        affiliation: res.affiliation || l.affiliation || '',
+        professor: res.professor || l.professor || '',
+        _resolved: res
+      });
+    });
   const combinedXrd = ((typeof window.filterOutSupersededUnlogged === 'function') ? window.filterOutSupersededUnlogged(combinedXrdRaw) : combinedXrdRaw)
     .sort(function(a, b){
       const da = (a.used_on || '') + ' ' + (a.start_time || '');
@@ -3532,7 +3579,12 @@ function renderXrdLogs(){
     if(filterMode === 'logged' && l.is_unlogged_booking) return false;
     if(filterMode === 'unlogged' && !l.is_unlogged_booking) return false;
     if(!q) return true;
-    const hay = [l.sample_name, l.meas_info, l.user_name, l.affiliation, l.professor, l.scan_type, l.reservation_no, l.memo].join(' ').toLowerCase();
+    const rMeta = l._resolved || {};
+    const hay = [
+      l.sample_name, l.meas_info, l.user_name, l.affiliation, l.professor,
+      l.scan_type, l.reservation_no, l.memo,
+      rMeta.campusGroup, rMeta.syncSource === 'asis' ? 'asis' : (rMeta.syncSource === 'sess_auto' ? 'sess 자동' : '')
+    ].join(' ').toLowerCase();
     return hay.includes(q);
   });
 
@@ -3582,9 +3634,12 @@ function renderXrdLogs(){
     const typeBadge = isUnlogged
       ? '<span class="xrd-badge-unlogged" style="background:#fef3c7;color:#b45309;padding:1px 6px;border-radius:4px;font-weight:700;font-size:10.5px;margin-left:4px;">' + (isEnXrd ? 'Unlogged' : '미작성(예약)') + '</span>'
       : '<span class="xrd-badge-logged" style="background:#dcfce7;color:#15803d;padding:1px 6px;border-radius:4px;font-weight:700;font-size:10.5px;margin-left:4px;">' + (isEnXrd ? 'Logged' : '로그북 작성') + '</span>';
+    const personBadges = (resolver && typeof resolver.renderOriginAndCampusBadges === 'function' && l._resolved)
+      ? '<div class="eq-person-badges">' + resolver.renderOriginAndCampusBadges(l._resolved, { isUnloggedOrBooking: isUnlogged || !!l.reservation_no }) + '</div>'
+      : '';
     html += '<tr' + (isUnlogged ? ' class="xrd-row-unlogged" style="background:#fffbeb;"' : '') + '>' +
       '<td data-l="Time"><b>' + safe(dt) + '</b>' + typeBadge + '<span class="id" style="font-size:12px;color:#64748b;display:block;">' + safe(st) + ' ~ ' + (isActive ? '<span style="background:#dbeafe;color:#1e40af;padding:1px 6px;border-radius:4px;font-weight:700;font-size:11px;">In progress</span>' : safe(et) + ' (' + durStr + ')') + (l.reservation_no ? ' · #' + safe(l.reservation_no) : '') + '</span></td>' +
-      '<td data-l="User"><b class="no-translate" translate="no">' + safe(l.user_name || '—') + '</b> <span class="id" style="font-size:12px;color:#64748b;display:block;">' + [l.professor, l.affiliation].filter(Boolean).map(safe).join(' · ') + '</span></td>' +
+      '<td data-l="User"><b class="no-translate" translate="no">' + safe(l.user_name || '—') + '</b> <span class="id" style="font-size:12px;color:#64748b;display:block;">' + [l.professor, l.affiliation].filter(Boolean).map(safe).join(' · ') + '</span>' + personBadges + '</td>' +
       '<td data-l="Chiller">' + (isUnlogged && l.chiller_start == null && l.chiller_end == null ? '—' : arrow(l.chiller_start, l.chiller_end)) + '</td>' +
       '<td data-l="Vacuum">' + (isUnlogged && l.vacuum_start == null && l.vacuum_end == null ? '—' : arrow(l.vacuum_start, l.vacuum_end)) + '</td>' +
       '<td data-l="Checks">' + ((isActive || isUnlogged) ? '—' : checksHtml(l)) + '</td>' +
@@ -3725,6 +3780,7 @@ async function handleXrdFormSubmit(e){
 
   try {
     const isStartMode = (xrdMode === 'start');
+    if(!xrdEditId && typeof autofillUserFieldsFromName === 'function') autofillUserFieldsFromName(f);
     const existingRow = xrdEditId ? xrdLogs.find(function(x){ return String(x.id) === String(xrdEditId); }) : null;
     if(xrdEditId && !xrdFinishing && !canEditEquipmentLog(existingRow)){
       toast('본인이 작성한 사용일지만 수정할 수 있습니다. (로그인 계정을 확인해 주세요.)');
@@ -3799,7 +3855,7 @@ async function handleXrdFormSubmit(e){
       sample_name: f.sample_name ? f.sample_name.value.trim() : '',
       meas_info: f.meas_info ? f.meas_info.value.trim() : '',
       sample_count: f.sample_count ? (parseInt(f.sample_count.value, 10) || 1) : 1,
-      affiliation: f.affiliation ? f.affiliation.value.trim() : '2DQH',
+      affiliation: f.affiliation ? f.affiliation.value.trim() : '',
       user_name: (isSelfNonAdminEdit && existingRow && existingRow.user_name) ? existingRow.user_name : (f.user_name ? f.user_name.value.trim() : ''),
       professor: f.professor ? f.professor.value.trim() : '',
       memo: memoVal,
@@ -5102,6 +5158,14 @@ function openEquipmentTestDrive(code, editSessionOrId){
     });
   }
 
+  const tdFormEl = $('testDriveForm');
+  const tdUserInp = container.querySelector('[name="user_name"]');
+  if(tdUserInp && tdFormEl){
+    tdUserInp.addEventListener('change', function(){
+      autofillUserFieldsFromName(tdFormEl);
+    });
+  }
+
   modal.classList.add('open');
 }
 
@@ -5158,7 +5222,7 @@ function buildEquipmentSpecificPayload(eqTable, s){
     duration_min: s.duration_min || 60,
     status: s.status || 'done',
     user_name: s.user_name || '연구원',
-    affiliation: s.affiliation || '2DQH',
+    affiliation: s.affiliation || '',
     professor: s.professor || '',
     sample_name: s.sample_name || '',
     sample_count: s.sample_count || 1,
@@ -5325,6 +5389,9 @@ async function handleTestDriveFormSubmit(e){
   const sampleCount = f.sample_count ? (parseInt(f.sample_count.value, 10) || 1) : 1;
   const scanType = f.scan_type ? f.scan_type.value : '';
   const memo = f.memo ? f.memo.value.trim() : '';
+  if(!(f.edit_session_id && f.edit_session_id.value) && (!affiliation || !professor) && typeof autofillUserFieldsFromName === 'function'){
+    autofillUserFieldsFromName(f);
+  }
 
   const dynamicParams = {};
   if(schema.readings){
@@ -5712,6 +5779,10 @@ function showEquipmentCatalogHub(opts){
 
 function getUnifiedEquipmentSessions(){
   const list = [];
+  const resolver = (typeof window !== 'undefined' && window.LabUserResolver) ? window.LabUserResolver : null;
+  const personDir = (resolver && typeof resolver.buildPersonDirectory === 'function')
+    ? resolver.buildPersonDirectory()
+    : null;
 
   // 1. HR-XRD logs (map to unified session object)
   if(Array.isArray(xrdLogs)){
@@ -5728,6 +5799,7 @@ function getUnifiedEquipmentSessions(){
         type: isUnloggedRow ? 'booking_unlogged' : 'active',
         is_unlogged_booking: isUnloggedRow,
         booking_source: l.booking_source || (String(l.memo || '').includes('SESS') ? 'SESS' : ''),
+        reservation_no: l.reservation_no || '',
         used_on: l.used_on || (l.created_at ? l.created_at.slice(0, 10) : today()),
         start_time: l.start_time || '',
         end_time: l.end_time || '',
@@ -5757,7 +5829,7 @@ function getUnifiedEquipmentSessions(){
   // 2. 범용 장비 시험/운영 세션 (equipmentSessions)
   if(Array.isArray(equipmentSessions)){
     equipmentSessions.forEach(function(s){
-      if(s.equipment_code === 'BOOKING' || s.equipment_code === 'ACTIVE_USE' || s.equipment_code === 'VIP_CONFIG' || s.equipment_code === 'SESS_MONTH_CACHE') return;
+      if(s.equipment_code === 'BOOKING' || s.equipment_code === 'ACTIVE_USE' || s.equipment_code === 'VIP_CONFIG' || s.equipment_code === 'SESS_MONTH_CACHE' || s.equipment_code === 'SESS_PORTAL_META') return;
       const eq = researchEquipments.find(function(e){ return e.id === s.equipment_id || e.code === s.equipment_code; }) || {};
       const isUnloggedRow = (s.status === 'unlogged_booking' || !!s.is_unlogged_booking);
       list.push({
@@ -5771,6 +5843,7 @@ function getUnifiedEquipmentSessions(){
         type: isUnloggedRow ? 'booking_unlogged' : 'test',
         is_unlogged_booking: isUnloggedRow,
         booking_source: s.booking_source || (String(s.memo || s.notes || '').includes('SESS') ? 'SESS' : ''),
+        reservation_no: s.reservation_no || '',
         used_on: s.used_on || today(),
         start_time: s.start_time || '',
         end_time: s.end_time || '',
@@ -5809,13 +5882,16 @@ function getUnifiedEquipmentSessions(){
           type: 'booking_unlogged',
           is_unlogged_booking: true,
           booking_source: u.booking_source,
+          reservation_no: u.reservation_no || '',
           used_on: u.used_on,
           start_time: u.start_time,
           end_time: u.end_time,
           duration_min: u.duration_min || 60,
-          user_name: u.user_name,
-          affiliation: u.affiliation || '2DQH',
-          professor: u.professor || '-',
+          user_name: u.user_name || '',
+          affiliation: u.affiliation || '',
+          professor: u.professor || '',
+          campus_type: u.campus_type || '',
+          fromAsis: !!u.fromAsis,
           sample_name: u.sample_name,
           sample_count: u.sample_count || 1,
           scan_type: '—',
@@ -5831,6 +5907,25 @@ function getUnifiedEquipmentSessions(){
     const dedupedList = window.filterOutSupersededUnlogged(list);
     list.length = 0;
     dedupedList.forEach(function(item){ list.push(item); });
+  }
+
+  // 사람 정보 및 ASIS/SESS/교내·교외 구분 일괄 보강
+  if(resolver && typeof resolver.resolveRecord === 'function'){
+    list.forEach(function(item){
+      const res = resolver.resolveRecord(item, personDir, { overrideWeakDefault: true });
+      item.user_name = res.user_name || item.user_name || '';
+      item.affiliation = res.affiliation || item.affiliation || '';
+      item.professor = res.professor || item.professor || '';
+      item.campus_type = res.campus_type || item.campus_type || '';
+      item.is_center = res.is_center || item.is_center || '';
+      item.fromAsis = !!res.fromAsis;
+      item.syncSource = res.syncSource;
+      item.campusGroup = res.campusGroup;
+      item.resolveSource = res.resolveSource;
+      item.personAmbiguous = !!res.ambiguous;
+      item.ambiguousHint = res.ambiguousHint || '';
+      item._resolved = res;
+    });
   }
 
   // 최신순 (날짜 desc, 시간 desc) 정렬
@@ -5985,13 +6080,17 @@ function renderEquipmentAnalyticsScopeChips(precomputedSessions){
   }
 }
 
-// [소속 3분류: 연구단 / 교내 / 외부] (추후 사용자 지정 규칙 확장 가능)
-function classifyEquipAffiliation(affil){
+// [소속 4분류: 연구단 / 교내 / 외부 / 미분류]
+function classifyEquipAffiliation(affil, opts){
+  if(window.LabUserResolver && typeof window.LabUserResolver.classifyEquipAffiliation === 'function'){
+    return window.LabUserResolver.classifyEquipAffiliation(affil, opts);
+  }
   const s = String(affil || '').trim().toLowerCase();
-  if(!s || s.includes('2dqh') || s.includes('ibs') || s.includes('이차원') || s.includes('연구단')) return '연구단';
-  if(s.includes('외부') || s.includes('기업') || s.includes('타교') || s.includes('주식회사') || s.includes('(주)')) return '외부';
+  if(!s || s === '-' || s === '미분류') return '미분류';
+  if(s.includes('외부') || s.includes('교외') || s.includes('기업') || s.includes('타교') || s.includes('주식회사') || s.includes('(주)')) return '외부';
+  if(s.includes('2dqh') || s.includes('ibs') || s.includes('이차원') || s.includes('연구단')) return '연구단';
   if(s.includes('skku') || s.includes('성균관') || s.includes('교내') || s.includes('학과') || s.includes('연구실') || s.includes('랩')) return '교내';
-  return '교내';
+  return '미분류';
 }
 
 // [장비별 가동률 (1년 2,000h / 4주 160h 기준) 및 활용/비활용 + 소속 3분류 통계]
@@ -6077,17 +6176,18 @@ function computeEquipmentUtilizationRows(allSessions){
       return s.equipment_id === eq.id || (eq.code && s.equipment_code === eq.code);
     });
     let mins4w = 0, mins1y = 0;
-    let minsResearch = 0, minsCampus = 0, minsExternal = 0;
+    let minsResearch = 0, minsCampus = 0, minsExternal = 0, minsUnclassified = 0;
 
     eqSessions.forEach(function(s){
       const m = Number(s.duration_min) || 0;
       const dt = s.used_on || '';
       if(dt >= cutoff28) mins4w += m;
       if(dt.startsWith(curYearPrefix)) mins1y += m;
-      const grp = classifyEquipAffiliation(s.affiliation);
+      const grp = s.campusGroup || classifyEquipAffiliation(s.affiliation, { campus_type: s.campus_type, is_center: s.is_center });
       if(grp === '연구단') minsResearch += m;
       else if(grp === '외부') minsExternal += m;
-      else minsCampus += m;
+      else if(grp === '교내') minsCampus += m;
+      else minsUnclassified += m;
     });
 
     const isActive = eq.status === 'active';
@@ -6115,7 +6215,7 @@ function computeEquipmentUtilizationRows(allSessions){
       eqSessions.forEach(function(s){
         const dt = s.used_on || '';
         const m = Number(s.duration_min) || 0;
-        const grp = classifyEquipAffiliation(s.affiliation);
+        const grp = s.campusGroup || classifyEquipAffiliation(s.affiliation, { campus_type: s.campus_type, is_center: s.is_center });
         const unitFee = (grp === '외부') ? rExt : rCamp;
         const amt = isHourly ? ((m / 60) * unitFee) : (Math.max(1, Number(s.sample_count) || 1) * unitFee);
         if(dt >= range1m.from && dt <= range1m.to) cost1m += amt;
@@ -6136,6 +6236,7 @@ function computeEquipmentUtilizationRows(allSessions){
       hResearch: Number((minsResearch / 60).toFixed(1)),
       hCampus: Number((minsCampus / 60).toFixed(1)),
       hExternal: Number((minsExternal / 60).toFixed(1)),
+      hUnclassified: Number((minsUnclassified / 60).toFixed(1)),
       cost1m: Math.round(cost1m),
       cost1y: Math.round(cost1y),
       costSource: costSource,
@@ -6151,28 +6252,31 @@ function exportEquipmentUtilizationExcel(){
   const yr = new Date().getFullYear();
 
   const summarySheetData = [
-    ['구분(활용/비활용)', '장비명', '최근 1개월(h)', '4주 가동률(%, 160h)', yr + '년 누적(h)', '연간 가동률(%, 2,000h)', '연구단(h)', '교내(h)', '외부(h)', '최근 1개월 금액(원)', yr + '년 누적 금액(원)']
+    ['구분(활용/비활용)', '장비명', '최근 1개월(h)', '4주 가동률(%, 160h)', yr + '년 누적(h)', '연간 가동률(%, 2,000h)', '연구단(h)', '교내(h)', '외부(h)', '미분류(h)', '최근 1개월 금액(원)', yr + '년 누적 금액(원)']
   ];
   rows.forEach(function(r){
-    summarySheetData.push([r.group, r.name, r.h4w, r.pct4w, r.h1y, r.pct1y, r.hResearch, r.hCampus, r.hExternal, r.cost1m, r.cost1y]);
+    summarySheetData.push([r.group, r.name, r.h4w, r.pct4w, r.h1y, r.pct1y, r.hResearch, r.hCampus, r.hExternal, r.hUnclassified || 0, r.cost1m, r.cost1y]);
   });
 
   const detailSheetData = [
-    ['기록구분', '사용일자', '장비코드', '사용자', '소속(원본)', '소속구분', '가동시간(분)', '가동시간(h)']
+    ['기록구분', '출처', '사용일자', '장비코드', '사용자', '지도교수', '소속(원본)', '소속구분', '가동시간(분)', '가동시간(h)']
   ];
   const writtenDetailData = [
-    ['기록구분', '사용일자', '장비코드', '사용자', '소속(원본)', '소속구분', '가동시간(분)', '가동시간(h)']
+    ['기록구분', '출처', '사용일자', '장비코드', '사용자', '지도교수', '소속(원본)', '소속구분', '가동시간(분)', '가동시간(h)']
   ];
   allSessions.forEach(function(s){
     const mins = Number(s.duration_min) || 0;
     const kind = s.is_unlogged_booking ? ('예약기반 미작성(' + (s.booking_source || 'BOOKING') + ')') : '로그북 작성';
+    const srcTxt = s.syncSource === 'asis' ? 'ASIS 엑셀' : (s.syncSource === 'sess_auto' ? 'SESS 자동' : (s.syncSource === 'lab' ? '자체예약' : '직접작성'));
     const row = [
       kind,
+      srcTxt,
       s.used_on || '',
       s.equipment_code || s.equipment_id || '',
       s.user_name || '',
+      s.professor || '',
       s.affiliation || '',
-      classifyEquipAffiliation(s.affiliation),
+      s.campusGroup || classifyEquipAffiliation(s.affiliation, { campus_type: s.campus_type, is_center: s.is_center }),
       mins,
       Number((mins / 60).toFixed(2))
     ];
@@ -6234,6 +6338,7 @@ function renderEquipmentUtilizationPanel(allSessions){
       '<td style="text-align:right;white-space:nowrap;">' + r.hResearch.toFixed(1) + 'h</td>' +
       '<td style="text-align:right;white-space:nowrap;">' + r.hCampus.toFixed(1) + 'h</td>' +
       '<td style="text-align:right;white-space:nowrap;">' + r.hExternal.toFixed(1) + 'h</td>' +
+      '<td style="text-align:right;white-space:nowrap;color:' + ((r.hUnclassified || 0) > 0 ? '#b45309' : 'var(--ink-light)') + ';font-weight:' + ((r.hUnclassified || 0) > 0 ? '700' : '400') + ';">' + (r.hUnclassified || 0).toFixed(1) + 'h</td>' +
       '<td style="text-align:right;white-space:nowrap;font-weight:700;color:#2563eb;">' + r.cost1m.toLocaleString() + '원' + costHint + '</td>' +
       '<td style="text-align:right;white-space:nowrap;font-weight:700;color:#059669;">' + r.cost1y.toLocaleString() + '원' + costHint + '</td>' +
     '</tr>';
@@ -6246,6 +6351,7 @@ function renderEquipmentUtilizationPanel(allSessions){
       '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
         '<label for="inputSessAsisExcel" class="btn btn-sm" style="background:#d97706;color:#ffffff;border:none;font-weight:700;padding:7px 12px;border-radius:8px;cursor:pointer;margin:0;">📤 SESS 예약 엑셀(.xlsx/.csv)</label>' +
         '<input type="file" id="inputSessAsisExcel" accept=".xlsx,.xls,.csv" style="display:none;">' +
+        ((typeof isAdmin === 'function' && isAdmin()) ? '<button type="button" id="btnEnrichUtilLogs" class="btn btn-sm" style="background:#7c3aed;color:#ffffff;border:none;font-weight:700;padding:7px 12px;border-radius:8px;cursor:pointer;">🪄 사람정보 자동 보완</button>' : '') +
         '<label for="inputEquipCostCsv" class="btn btn-sm" style="background:#2563eb;color:#ffffff;border:none;font-weight:700;padding:7px 12px;border-radius:8px;cursor:pointer;margin:0;">📂 CSV 금액 불러오기</label>' +
         '<input type="file" id="inputEquipCostCsv" accept=".csv" style="display:none;">' +
         '<button type="button" id="btnExportUtilExcel" class="btn btn-sm" style="background:#059669;color:#ffffff;border:none;font-weight:700;padding:7px 12px;border-radius:8px;cursor:pointer;">📊 가동률 엑셀(.xlsx)</button>' +
@@ -6263,6 +6369,7 @@ function renderEquipmentUtilizationPanel(allSessions){
             '<th style="padding:8px;text-align:right;">연구단</th>' +
             '<th style="padding:8px;text-align:right;">교내</th>' +
             '<th style="padding:8px;text-align:right;">외부</th>' +
+            '<th style="padding:8px;text-align:right;">미분류</th>' +
             '<th style="padding:8px;text-align:right;">1개월 금액</th>' +
             '<th style="padding:8px;text-align:right;">연간 금액</th>' +
           '</tr></thead>' +
@@ -6277,6 +6384,20 @@ function renderEquipmentUtilizationPanel(allSessions){
   if(csvIn) csvIn.onchange = function(ev){ if(ev.target.files && ev.target.files[0]) handleEquipCostCsvFile(ev.target.files[0]); ev.target.value = ''; };
   const expBtn = $('btnExportUtilExcel');
   if(expBtn) expBtn.onclick = function(ev){ ev.preventDefault(); ev.stopPropagation(); exportEquipmentUtilizationExcel(); };
+  const enrichBtn = $('btnEnrichUtilLogs');
+  if(enrichBtn) enrichBtn.onclick = async function(ev){
+    ev.preventDefault(); ev.stopPropagation();
+    if(!window.LabUserResolver || typeof window.LabUserResolver.enrichStoredLogs !== 'function') return;
+    enrichBtn.disabled = true;
+    try {
+      const r = await window.LabUserResolver.enrichStoredLogs({ overwriteWithProfile: false });
+      toast('✓ 사람정보 보완 완료: 로컬 ' + r.localUpdated + '건 · DB ' + r.dbUpdated + '건' + (r.skippedAmbiguous ? (' (동명이인 ' + r.skippedAmbiguous + '건 보류)') : ''));
+      if(typeof renderXrdLogs === 'function') renderXrdLogs();
+      if(typeof renderEquipmentAnalyticsDashboard === 'function') renderEquipmentAnalyticsDashboard();
+    } finally {
+      enrichBtn.disabled = false;
+    }
+  };
 }
 
 function renderEquipmentAnalyticsDashboard(){
@@ -6460,9 +6581,9 @@ function renderEquipmentAnalyticsOverview(periodSessions, targetSessions, allSes
   const activeSessionsForStats = (periodSessions && periodSessions.length > 0) ? periodSessions : [];
   
   activeSessionsForStats.forEach(function(s){
-    let aff = s.affiliation || '2DQH 페로브스카이트팀';
+    let aff = s.affiliation || '미분류';
     if(!aff || aff === '1' || /^\d+$/.test(aff)){
-      aff = '2DQH 연구단';
+      aff = '미분류';
     }
     affilCounts[aff] = (affilCounts[aff] || 0) + (s.sample_count || 1);
     if(s.sample_name){
@@ -6521,7 +6642,7 @@ function renderEquipmentAnalyticsOverview(periodSessions, targetSessions, allSes
         mins += (s.duration_min || 0);
         samples += (s.sample_count || 1);
         if(s.user_name) users.add(s.user_name);
-        const a = s.affiliation || '2DQH';
+        const a = s.affiliation || '미분류';
         affMap[a] = (affMap[a] || 0) + (s.sample_count || 1);
       });
 
@@ -6636,7 +6757,7 @@ function renderEquipmentAnalyticsOverview(periodSessions, targetSessions, allSes
         mins += (s.duration_min || 0);
         samples += (s.sample_count || 1);
         if(s.user_name) { users.add(s.user_name); allUsers.add(s.user_name); }
-        const a = s.affiliation || '2DQH';
+        const a = s.affiliation || '미분류';
         affMap[a] = (affMap[a] || 0) + (s.sample_count || 1);
       });
 
@@ -6749,7 +6870,7 @@ function renderEquipmentAnalyticsOverview(periodSessions, targetSessions, allSes
         mins += (s.duration_min || 0);
         samples += (s.sample_count || 1);
         if(s.user_name) users.add(s.user_name);
-        const a = s.affiliation || '2DQH';
+        const a = s.affiliation || '미분류';
         affMap[a] = (affMap[a] || 0) + (s.sample_count || 1);
       });
 
@@ -6877,7 +6998,7 @@ function renderEquipmentAnalyticsOverview(periodSessions, targetSessions, allSes
     pSessions.forEach(function(s){
       pMins += (s.duration_min || 0);
       pSamples += (s.sample_count || 1);
-      const aff = s.affiliation || '2DQH';
+      const aff = s.affiliation || '미분류';
       affilMap[aff] = (affilMap[aff] || 0) + (s.sample_count || 1);
       const u = s.user_name || '연구원';
       userMap[u] = (userMap[u] || 0) + 1;
@@ -7088,7 +7209,7 @@ function exportAnalyticsSummaryCsv(){
       grandPeriodMins += (s.duration_min || 0);
       grandPeriodSamples += (s.sample_count || 1);
       if(s.user_name) userSet.add(s.user_name);
-      const af = s.affiliation || '2DQH';
+      const af = s.affiliation || '미분류';
       affilMap[af] = (affilMap[af] || 0) + (s.sample_count || 1);
     });
 
@@ -7149,7 +7270,7 @@ function exportAnalyticsSummaryCsv(){
           mSamples += (s.sample_count || 1);
           const u = s.user_name || '연구원';
           mUsers[u] = (mUsers[u] || 0) + 1;
-          const a = s.affiliation || '2DQH';
+          const a = s.affiliation || '미분류';
           mAffils[a] = (mAffils[a] || 0) + (s.sample_count || 1);
         });
 
@@ -7214,7 +7335,7 @@ function exportAnalyticsSummaryCsv(){
           wSamples += (s.sample_count || 1);
           const u = s.user_name || '연구원';
           wUsers[u] = (wUsers[u] || 0) + 1;
-          const a = s.affiliation || '2DQH';
+          const a = s.affiliation || '미분류';
           wAffils[a] = (wAffils[a] || 0) + (s.sample_count || 1);
         });
 
@@ -7347,7 +7468,7 @@ function exportAnalyticsSummaryCsv(){
         eqSessions.forEach(function(s){
           pMins += (s.duration_min || 0);
           pSamples += (s.sample_count || 1);
-          const a = s.affiliation || '2DQH';
+          const a = s.affiliation || '미분류';
           eqAffMap[a] = (eqAffMap[a] || 0) + (s.sample_count || 1);
           const u = s.user_name || '연구원';
           eqUserMap[u] = (eqUserMap[u] || 0) + 1;
@@ -7403,7 +7524,7 @@ function exportAnalyticsSummaryCsv(){
         s.equipment_name || s.equipment_code || '연구장비',
         s.equipment_code || '',
         s.user_name || '연구원',
-        s.affiliation || '2DQH',
+        s.affiliation || '미분류',
         s.professor || '',
         s.duration_min || 0,
         s.sample_name || '-',
@@ -7568,16 +7689,19 @@ function renderEquipmentCalendarDateDetail(dateStr, allSessions){
     sessions.forEach(function(s){
       const eqName = s.equipment_name || s.equipment_code || '연구장비';
       const userName = s.user_name || '연구원';
-      const affil = s.affiliation || '2DQH';
+      const affil = s.affiliation || '미분류';
       const durMins = s.duration_min || 0;
       const sample = s.sample_name || '시료 미지정';
       const sampleCnt = s.sample_count || 1;
       const timeRange = (s.start_time || '') + (s.end_time ? ' ~ ' + s.end_time : '');
       const purpose = s.purpose || (s.parameters && s.parameters.mode) || s.scan_type || '장비 가동';
+      const calBadges = (window.LabUserResolver && typeof window.LabUserResolver.renderOriginAndCampusBadges === 'function' && s._resolved)
+        ? (' ' + window.LabUserResolver.renderOriginAndCampusBadges(s._resolved, { isUnloggedOrBooking: !!s.is_unlogged_booking || !!s.reservation_no }))
+        : '';
 
       html += '<div class="eq-cal-user-card" style="border-left:3px solid var(--primary);">';
       html += '  <div class="user-top">';
-      html += '    <span class="user-name" style="font-size:13px;">👤 <b class="no-translate" translate="no" style="color:var(--ink);">' + safe(userName) + '</b> <span style="font-size:11.5px;color:var(--ink-light);font-weight:600;">(' + safe(affil) + (s.professor ? ' · ' + safe(s.professor) : '') + ')</span></span>';
+      html += '    <span class="user-name" style="font-size:13px;">👤 <b class="no-translate" translate="no" style="color:var(--ink);">' + safe(userName) + '</b> <span style="font-size:11.5px;color:var(--ink-light);font-weight:600;">(' + safe(affil) + (s.professor ? ' · ' + safe(s.professor) : '') + ')</span>' + calBadges + '</span>';
       html += '    <span style="font-size:12px;font-weight:700;color:var(--primary);">⏱️ ' + durMins + '분' + (timeRange ? ' <span style="font-weight:normal;color:#64748b;font-size:11px;">(' + safe(timeRange) + ')</span>' : '') + '</span>';
       html += '  </div>';
       html += '  <div class="user-meta" style="margin-top:4px;">';
@@ -9831,6 +9955,9 @@ async function saveForm(e){
       }
       saveRegisteredUsers(registered);
       setCurrentUser(curU);
+      if(window.LabUserResolver && typeof window.LabUserResolver.upsertLocalProfile === 'function'){
+        window.LabUserResolver.upsertLocalProfile(curU);
+      }
 
       // Supabase user_profiles 업데이트 시도
       if(db && !isLocalMode){
@@ -9904,6 +10031,9 @@ async function saveForm(e){
 
       registered.push(newUserObj);
       saveRegisteredUsers(registered);
+      if(window.LabUserResolver && typeof window.LabUserResolver.upsertLocalProfile === 'function'){
+        window.LabUserResolver.upsertLocalProfile(newUserObj);
+      }
 
       // Supabase user_profiles 저장 시도
       if(db && !isLocalMode){
