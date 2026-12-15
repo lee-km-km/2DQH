@@ -3469,10 +3469,14 @@ function renderXrdInUse(){
 }
 
 function renderXrdAdminKpis(){
-  const unloggedXrd = (typeof window.getUnloggedBookingLogs === 'function')
+  const isAdm = (typeof isAdmin === 'function' && isAdmin());
+  const baseXrdLogs = xrdLogs.filter(function(l){
+    return isAdm || (l.status !== 'unlogged_booking' && !l.is_unlogged_booking);
+  });
+  const unloggedXrd = (isAdm && typeof window.getUnloggedBookingLogs === 'function')
     ? window.getUnloggedBookingLogs('EQ-XRD-01', xrdLogs)
     : [];
-  const allXrdRaw = xrdLogs.concat(unloggedXrd);
+  const allXrdRaw = baseXrdLogs.concat(unloggedXrd);
   const allXrdForKpi = (typeof window.filterOutSupersededUnlogged === 'function') ? window.filterOutSupersededUnlogged(allXrdRaw) : allXrdRaw;
   const totalMin = allXrdForKpi.reduce(function(acc, l){
     let m = Number(l.duration_min) || 0;
@@ -3550,10 +3554,14 @@ function renderXrdLogs(){
     ? resolver.buildPersonDirectory()
     : null;
 
-  const unloggedXrd = (typeof window.getUnloggedBookingLogs === 'function')
+  const isAdm = (typeof isAdmin === 'function' && isAdmin());
+  const visibleXrdLogs = xrdLogs.filter(function(l){
+    return isAdm || (l.status !== 'unlogged_booking' && !l.is_unlogged_booking);
+  });
+  const unloggedXrd = (isAdm && typeof window.getUnloggedBookingLogs === 'function')
     ? window.getUnloggedBookingLogs('EQ-XRD-01', xrdLogs)
     : [];
-  const combinedXrdRaw = xrdLogs.map(function(l){
+  const combinedXrdRaw = visibleXrdLogs.map(function(l){
       return Object.assign({}, l, { is_unlogged_booking: (l.status === 'unlogged_booking' || !!l.is_unlogged_booking) });
     })
     .concat(unloggedXrd)
@@ -3574,7 +3582,7 @@ function renderXrdLogs(){
       return dbStr.localeCompare(da);
     });
 
-  const filterMode = window._xrdLogFilterMode || 'all';
+  const filterMode = isAdm ? (window._xrdLogFilterMode || 'all') : 'all';
   const filtered = combinedXrd.filter(function(l){
     if(filterMode === 'logged' && l.is_unlogged_booking) return false;
     if(filterMode === 'unlogged' && !l.is_unlogged_booking) return false;
@@ -3583,17 +3591,19 @@ function renderXrdLogs(){
     const hay = [
       l.sample_name, l.meas_info, l.user_name, l.affiliation, l.professor,
       l.scan_type, l.reservation_no, l.memo,
-      rMeta.campusGroup, rMeta.syncSource === 'asis' ? 'asis' : (rMeta.syncSource === 'sess_auto' ? 'sess 자동' : '')
+      rMeta.campusGroup, (rMeta.syncSource === 'asis' || rMeta.syncSource === 'sess_auto') ? 'sess 연동' : ''
     ].join(' ').toLowerCase();
     return hay.includes(q);
   });
 
   const isEnXrd = (localStorage.getItem('labstock_lang') === 'en');
-  const filterBarHtml = '<div class="xrd-log-filter-bar" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;align-items:center;">' +
-      '<button type="button" class="xrd-filter-pill' + (filterMode==='all'?' active':'') + '" data-xrd-filter="all" style="padding:5px 12px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid ' + (filterMode==='all'?'#2563eb':'#cbd5e1') + ';background:' + (filterMode==='all'?'#2563eb':'#fff') + ';color:' + (filterMode==='all'?'#fff':'#475569') + ';cursor:pointer;">' + (isEnXrd ? 'All Logs' : '전체 일지') + ' (' + combinedXrd.length + ')</button>' +
-      '<button type="button" class="xrd-filter-pill' + (filterMode==='logged'?' active':'') + '" data-xrd-filter="logged" style="padding:5px 12px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid ' + (filterMode==='logged'?'#15803d':'#cbd5e1') + ';background:' + (filterMode==='logged'?'#15803d':'#fff') + ';color:' + (filterMode==='logged'?'#fff':'#475569') + ';cursor:pointer;">📝 ' + (isEnXrd ? 'Logged' : '로그북 작성분') + ' (' + combinedXrd.filter(function(x){ return !x.is_unlogged_booking; }).length + ')</button>' +
-      '<button type="button" class="xrd-filter-pill' + (filterMode==='unlogged'?' active':'') + '" data-xrd-filter="unlogged" style="padding:5px 12px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid ' + (filterMode==='unlogged'?'#d97706':'#cbd5e1') + ';background:' + (filterMode==='unlogged'?'#d97706':'#fff') + ';color:' + (filterMode==='unlogged'?'#fff':'#475569') + ';cursor:pointer;">📅 ' + (isEnXrd ? 'Unlogged Bookings' : '예약기반 미작성') + ' (' + combinedXrd.filter(function(x){ return x.is_unlogged_booking; }).length + ')</button>' +
-    '</div>';
+  const filterBarHtml = isAdm
+    ? ('<div class="xrd-log-filter-bar" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;align-items:center;">' +
+        '<button type="button" class="xrd-filter-pill' + (filterMode==='all'?' active':'') + '" data-xrd-filter="all" style="padding:5px 12px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid ' + (filterMode==='all'?'#2563eb':'#cbd5e1') + ';background:' + (filterMode==='all'?'#2563eb':'#fff') + ';color:' + (filterMode==='all'?'#fff':'#475569') + ';cursor:pointer;">' + (isEnXrd ? 'All Logs' : '전체 일지') + ' (' + combinedXrd.length + ')</button>' +
+        '<button type="button" class="xrd-filter-pill' + (filterMode==='logged'?' active':'') + '" data-xrd-filter="logged" style="padding:5px 12px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid ' + (filterMode==='logged'?'#15803d':'#cbd5e1') + ';background:' + (filterMode==='logged'?'#15803d':'#fff') + ';color:' + (filterMode==='logged'?'#fff':'#475569') + ';cursor:pointer;">📝 ' + (isEnXrd ? 'Logged' : '로그북 작성분') + ' (' + combinedXrd.filter(function(x){ return !x.is_unlogged_booking; }).length + ')</button>' +
+        '<button type="button" class="xrd-filter-pill' + (filterMode==='unlogged'?' active':'') + '" data-xrd-filter="unlogged" style="padding:5px 12px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid ' + (filterMode==='unlogged'?'#d97706':'#cbd5e1') + ';background:' + (filterMode==='unlogged'?'#d97706':'#fff') + ';color:' + (filterMode==='unlogged'?'#fff':'#475569') + ';cursor:pointer;">📅 ' + (isEnXrd ? 'Unlogged Bookings' : '예약기반 미작성') + ' (' + combinedXrd.filter(function(x){ return x.is_unlogged_booking; }).length + ')</button>' +
+      '</div>')
+    : '';
 
   if(filtered.length === 0){
     rows.innerHTML = filterBarHtml + '<div style="text-align:center;padding:36px;color:#64748b;font-size:14px;">해당 조건의 HR-XRD 사용일지가 없습니다.</div>';
@@ -4720,7 +4730,9 @@ function renderEquipmentTestSessions(code){
   const currentEq = researchEquipments.find(function(e){ return e.id === currentSelectedEquipment; });
   const eqId = currentEq ? currentEq.id : 'EQ-' + code;
 
+  const isAdmTestSess = (typeof isAdmin === 'function' && isAdmin());
   const matches = equipmentSessions.filter(function(s){
+    if(!isAdmTestSess && (s.status === 'unlogged_booking' || s.is_unlogged_booking)) return false;
     return s.equipment_id === eqId || s.equipment_code === code;
   });
 
@@ -5779,6 +5791,7 @@ function showEquipmentCatalogHub(opts){
 
 function getUnifiedEquipmentSessions(){
   const list = [];
+  const isAdm = (typeof isAdmin === 'function' && isAdmin());
   const resolver = (typeof window !== 'undefined' && window.LabUserResolver) ? window.LabUserResolver : null;
   const personDir = (resolver && typeof resolver.buildPersonDirectory === 'function')
     ? resolver.buildPersonDirectory()
@@ -5788,6 +5801,7 @@ function getUnifiedEquipmentSessions(){
   if(Array.isArray(xrdLogs)){
     xrdLogs.forEach(function(l){
       const isUnloggedRow = (l.status === 'unlogged_booking' || !!l.is_unlogged_booking);
+      if(!isAdm && isUnloggedRow) return;
       list.push({
         id: 'xrd_' + (l.id || l.created_at || Math.random()),
         raw_id: l.id,
@@ -5832,6 +5846,7 @@ function getUnifiedEquipmentSessions(){
       if(s.equipment_code === 'BOOKING' || s.equipment_code === 'ACTIVE_USE' || s.equipment_code === 'VIP_CONFIG' || s.equipment_code === 'SESS_MONTH_CACHE' || s.equipment_code === 'SESS_PORTAL_META') return;
       const eq = researchEquipments.find(function(e){ return e.id === s.equipment_id || e.code === s.equipment_code; }) || {};
       const isUnloggedRow = (s.status === 'unlogged_booking' || !!s.is_unlogged_booking);
+      if(!isAdm && isUnloggedRow) return;
       list.push({
         id: 'sess_' + (s.id || s.created_at || Math.random()),
         raw_id: s.id,
@@ -5861,8 +5876,8 @@ function getUnifiedEquipmentSessions(){
     });
   }
 
-  // 3. 예약 기반 미작성 세션 자동 포함 (예약 활성화 장비 동적 반영)
-  if(typeof window.getUnloggedBookingLogs === 'function'){
+  // 3. 예약 기반 미작성 세션 자동 포함 (관리자 전용)
+  if(isAdm && typeof window.getUnloggedBookingLogs === 'function'){
     const bookingIds = (typeof window.getBookingEnabledEqIds === 'function')
       ? window.getBookingEnabledEqIds()
       : ['EQ-XRD-01', 'EQ-OM-ZEISS', 'EQ-UVVIS-01', 'EQ-FTIR-01'];
@@ -6267,7 +6282,7 @@ function exportEquipmentUtilizationExcel(){
   allSessions.forEach(function(s){
     const mins = Number(s.duration_min) || 0;
     const kind = s.is_unlogged_booking ? ('예약기반 미작성(' + (s.booking_source || 'BOOKING') + ')') : '로그북 작성';
-    const srcTxt = s.syncSource === 'asis' ? 'ASIS 엑셀' : (s.syncSource === 'sess_auto' ? 'SESS 자동' : (s.syncSource === 'lab' ? '자체예약' : '직접작성'));
+    const srcTxt = s.syncSource === 'asis' ? 'SESS 엑셀' : (s.syncSource === 'sess_auto' ? 'SESS 자동' : (s.syncSource === 'lab' ? '자체예약' : '직접작성'));
     const row = [
       kind,
       srcTxt,

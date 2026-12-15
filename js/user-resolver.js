@@ -531,11 +531,9 @@
     if(!resolved) return '';
     const o = opts || {};
     const parts = [];
-    if(o.showSource !== false){
-      if(resolved.syncSource === 'asis'){
-        parts.push('<span class="badge-src badge-src-asis" title="SESS 관리자 엑셀(ASIS)에서 불러온 예약/매칭 데이터">ASIS</span>');
-      } else if(resolved.syncSource === 'sess_auto' && o.isUnloggedOrBooking !== false){
-        parts.push('<span class="badge-src badge-src-sess" title="SESS 웹 캘린더 자동 연동 데이터">SESS 자동</span>');
+    if(o.showSource !== false && o.isUnloggedOrBooking !== false){
+      if(resolved.syncSource === 'asis' || resolved.syncSource === 'sess_auto'){
+        parts.push('<span class="badge-src badge-src-sess" title="SESS 예약 연동 데이터">SESS 연동</span>');
       } else if(resolved.syncSource === 'lab'){
         parts.push('<span class="badge-src badge-src-lab" title="연구실 포털 자체 예약 데이터">자체예약</span>');
       }
@@ -554,10 +552,8 @@
     }
     if(resolved.resolveSource === 'profile'){
       parts.push('<span class="badge-auto-fill" title="가입 회원 정보에서 자동 보완됨">회원연동</span>');
-    } else if(resolved.resolveSource === 'asis' && !resolved.fromAsis){
-      parts.push('<span class="badge-auto-fill" title="ASIS 기록에서 자동 보완됨">ASIS보완</span>');
-    } else if(resolved.resolveSource === 'history'){
-      parts.push('<span class="badge-auto-fill" title="이전 사용 이력에서 자동 보완됨">이력보완</span>');
+    } else if(resolved.resolveSource === 'history' || (resolved.resolveSource === 'asis' && !resolved.fromAsis)){
+      parts.push('<span class="badge-auto-fill" title="이전 사용·예약 이력에서 자동 보완됨">이력보완</span>');
     }
     return parts.join(' ');
   }

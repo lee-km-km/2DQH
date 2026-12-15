@@ -357,7 +357,7 @@ window.renderAdminUnloggedPanel = function(){
         (u.affiliation || '').toLowerCase().includes(q) ||
         (u.professor || '').toLowerCase().includes(q) ||
         (u.campusGroup || '').toLowerCase().includes(q) ||
-        (u.syncSource === 'asis' ? 'asis' : (u.syncSource === 'sess_auto' ? 'sess' : '')).includes(q) ||
+        ((u.syncSource === 'asis' || u.syncSource === 'sess_auto') ? 'sess 연동' : '').includes(q) ||
         (u.eqCode || '').toLowerCase().includes(q);
       if(!hit) return false;
     }
@@ -389,7 +389,7 @@ window.renderAdminUnloggedPanel = function(){
     '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">' +
       '<div>' +
         '<h3 style="margin:0;font-size:16px;font-weight:800;">🧹 미작성 예약 일지 일괄 점검·정리 (' + filtered.length + '건)</h3>' +
-        '<p style="margin:4px 0 0;font-size:12.5px;color:var(--ink-light);">SESS·ASIS·자체 예약 후 일지가 미작성된 내역을 확정/제외하고, 가입 회원·이전 이력을 기준으로 소속·지도교수를 자동 보완합니다.</p>' +
+        '<p style="margin:4px 0 0;font-size:12.5px;color:var(--ink-light);">SESS·자체 예약 후 일지가 미작성된 내역을 확정/제외하고, 가입 회원·이전 이력을 기준으로 소속·지도교수를 자동 보완합니다.</p>' +
       '</div>' +
       '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">' +
         '<label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--ink-light);cursor:pointer;margin-right:4px;"><input type="checkbox" id="chkOverwriteWithProfile" /> 기존 값도 회원정보로 덮어쓰기</label>' +
@@ -407,7 +407,7 @@ window.renderAdminUnloggedPanel = function(){
         '<option value="all">전체 월</option>' +
         months.map(function(m){ return '<option value="' + m + '"' + (_adminUnloggedMonthFilter === m ? ' selected' : '') + '>' + m + '</option>'; }).join('') +
       '</select>' +
-      '<input type="search" id="admUnlogSearch" value="' + safe(_adminUnloggedQuery) + '" placeholder="예약자, 소속, 지도교수, ASIS/SESS, 날짜, 예약번호 검색..." style="flex:1;min-width:180px;padding:6px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;" />' +
+      '<input type="search" id="admUnlogSearch" value="' + safe(_adminUnloggedQuery) + '" placeholder="예약자, 소속, 지도교수, 날짜, 예약번호 검색..." style="flex:1;min-width:180px;padding:6px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;" />' +
       '<label class="adm-archive-toggle"><input type="checkbox" id="chkAdminUnlogArchive"' + (_adminUnloggedArchive ? ' checked' : '') + ' /> 과거 전체 기간 포함</label>' +
     '</div>' +
     (shown.length === 0

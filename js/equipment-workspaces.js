@@ -869,32 +869,37 @@
 
   function getLogsForEquipment(eqOrId){
     const cfg = getWorkspaceConfig(eqOrId);
+    const isAdm = (typeof isAdmin === 'function' && isAdmin());
     const list = [];
     if(cfg.isXrd && typeof xrdLogs !== 'undefined' && Array.isArray(xrdLogs)){
       xrdLogs.forEach(function(l){
+        const isUnlog = (l.status === 'unlogged_booking' || !!l.is_unlogged_booking);
+        if(!isAdm && isUnlog) return;
         list.push(Object.assign({}, l, {
           equipment_id: 'EQ-XRD-01',
           equipment_code: 'XRD',
           source_table: 'xrd_logs',
-          is_unlogged_booking: (l.status === 'unlogged_booking' || !!l.is_unlogged_booking)
+          is_unlogged_booking: isUnlog
         }));
       });
     } else if(typeof equipmentSessions !== 'undefined' && Array.isArray(equipmentSessions)){
       equipmentSessions.forEach(function(s){
         if(isSystemControlRow(s)) return;
+        const isUnlog = (s.status === 'unlogged_booking' || !!s.is_unlogged_booking);
+        if(!isAdm && isUnlog) return;
         const matchId = s.equipment_id === cfg.id || s.equipment_id === cfg.canonicalId;
         const matchTbl = s.source_table && s.source_table === cfg.tableName;
         const matchCode = s.equipment_code && cfg.code && String(s.equipment_code).toLowerCase() === String(cfg.code).toLowerCase();
         if(matchId || matchTbl || matchCode){
           list.push(Object.assign({}, s, {
             source_table: s.source_table || cfg.tableName,
-            is_unlogged_booking: (s.status === 'unlogged_booking' || !!s.is_unlogged_booking)
+            is_unlogged_booking: isUnlog
           }));
         }
       });
     }
 
-    const unlogged = (typeof window.getUnloggedBookingLogs === 'function' && cfg.bookingEnabled)
+    const unlogged = (isAdm && typeof window.getUnloggedBookingLogs === 'function' && cfg.bookingEnabled)
       ? window.getUnloggedBookingLogs(cfg.id, list)
       : [];
     const mergedRaw = list.concat(unlogged);
@@ -1073,13 +1078,14 @@
     }
 
     // 3. Tier 1 KPI Dashboard Bar (category-styled!)
+    const isAdmWs = (typeof isAdmin === 'function' && isAdmin());
     if(cfg.tier === 1){
       html +=
         '<div class="eq-ws-kpi-grid">' +
           '<div class="eq-ws-kpi-card"><span>⏱️ 누적 가동 시간</span><b>' + (totalMins / 60).toFixed(1) + 'h</b></div>' +
           '<div class="eq-ws-kpi-card"><span>📋 작성 완료 일지</span><b>' + writtenLogs.length + '건</b></div>' +
           '<div class="eq-ws-kpi-card"><span>⚡ 현재 상태</span><b style="color:' + (activeLogs.length ? '#2563eb' : '#10b981') + ';">' + (activeLogs.length ? ('가동중 (' + activeLogs.length + ')') : safe(cfg.statusLabel || '대기 중')) + '</b></div>' +
-          '<div class="eq-ws-kpi-card"><span>🗓️ 미작성 예약/확인</span><b style="color:' + (unloggedCnt > 0 ? '#d97706' : '#64748b') + ';">' + unloggedCnt + '건</b></div>' +
+          (isAdmWs ? ('<div class="eq-ws-kpi-card"><span>🗓️ 미작성 예약/확인</span><b style="color:' + (unloggedCnt > 0 ? '#d97706' : '#64748b') + ';">' + unloggedCnt + '건</b></div>') : '') +
         '</div>';
     }
 
@@ -1105,7 +1111,7 @@
 
     // 5. Dedicated Per-Equipment Table Logbook Panel (All Tiers 1, 2, 3 backed by dedicated *_logs table!)
     const prevQuery = ($('eqWsSearch') && $('eqWsSearch').dataset.eqId === cfg.id) ? $('eqWsSearch').value : '';
-    const filterMode = window._eqWsFilterMode || 'all';
+    const filterMode = isAdmWs ? (window._eqWsFilterMode || 'all') : 'all';
     const q = prevQuery.trim().toLowerCase();
     const shownList = (cfg.tier === 2 ? allLogs.slice(0, 30) : allLogs).filter(function(l){
       if(filterMode === 'logged' && l.is_unlogged_booking) return false;
@@ -1115,7 +1121,7 @@
       const hay = [
         l.sample_name, l.user_name, l.affiliation, l.professor,
         l.scan_type, l.purpose, l.memo, l.notes, l.reservation_no,
-        rm.campusGroup, rm.syncSource === 'asis' ? 'asis' : (rm.syncSource === 'sess_auto' ? 'sess 자동' : '')
+        rm.campusGroup, (rm.syncSource === 'asis' || rm.syncSource === 'sess_auto') ? 'sess 연동' : ''
       ].join(' ').toLowerCase();
       return hay.includes(q);
     });
@@ -1127,11 +1133,13 @@
             '<h3>📋 ' + safe(cfg.code) + ' 사용일지 (' + allLogs.length + '건)</h3>' +
             '<span class="eq-ws-logs-sub">저장 테이블: <code>public.' + safe(cfg.tableName) + '</code></span>' +
           '</div>' +
-          '<div class="eq-ws-filter-pills">' +
-            '<button type="button" class="eq-ws-pill' + (filterMode === 'all' ? ' active' : '') + '" data-eqws-filter="all">전체 (' + allLogs.length + ')</button>' +
-            '<button type="button" class="eq-ws-pill' + (filterMode === 'logged' ? ' active' : '') + '" data-eqws-filter="logged">작성완료 (' + writtenLogs.length + ')</button>' +
-            (cfg.bookingEnabled ? '<button type="button" class="eq-ws-pill' + (filterMode === 'unlogged' ? ' active' : '') + '" data-eqws-filter="unlogged">미작성 예약 (' + unloggedCnt + ')</button>' : '') +
-          '</div>' +
+          (isAdmWs
+            ? ('<div class="eq-ws-filter-pills">' +
+                '<button type="button" class="eq-ws-pill' + (filterMode === 'all' ? ' active' : '') + '" data-eqws-filter="all">전체 (' + allLogs.length + ')</button>' +
+                '<button type="button" class="eq-ws-pill' + (filterMode === 'logged' ? ' active' : '') + '" data-eqws-filter="logged">작성완료 (' + writtenLogs.length + ')</button>' +
+                (cfg.bookingEnabled ? '<button type="button" class="eq-ws-pill' + (filterMode === 'unlogged' ? ' active' : '') + '" data-eqws-filter="unlogged">미작성 예약 (' + unloggedCnt + ')</button>' : '') +
+              '</div>')
+            : '') +
         '</div>' +
         '<div class="search-input-box" style="margin:10px 0 12px;">' +
           '<span class="search-input-icon">🔍</span>' +
