@@ -58,11 +58,11 @@
     })();
   </script>
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-  <link rel="stylesheet" href="style.css?v=20261210_step15">
-  <link rel="stylesheet" href="styles/chemicals.css?v=20261210_step15">
-  <link rel="stylesheet" href="styles/mobile-modals.css?v=20261210_step15">
-  <link rel="stylesheet" href="styles/theme-patches.css?v=20261210_step15">
-  <link rel="stylesheet" href="styles/equipment-workspaces.css?v=20261210_step15">
+  <link rel="stylesheet" href="style.css?v=20261210_step16">
+  <link rel="stylesheet" href="styles/chemicals.css?v=20261210_step16">
+  <link rel="stylesheet" href="styles/mobile-modals.css?v=20261210_step16">
+  <link rel="stylesheet" href="styles/theme-patches.css?v=20261210_step16">
+  <link rel="stylesheet" href="styles/equipment-workspaces.css?v=20261210_step16">
   <script>
     (function(){
       try {
@@ -2454,11 +2454,11 @@
 </div>
 
 
-<!-- 모바일 설정 시트 모달 (캘린더형: 테마·언어·도움말·로그인) -->
+<!-- 설정 모달 (계정 · 테마 · 언어 · 개인 설정 초기화 · 모바일 전용 바로가기) -->
 <div id="mobileSettingsModalBackdrop" class="backdrop" style="display:none;z-index:2650;">
   <section class="modal" role="dialog" aria-modal="true" style="max-width:420px;width:min(420px,94vw);border-radius:16px;overflow:hidden;background:var(--bg-card,#ffffff);">
     <div class="modal-head" style="padding:14px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
-      <h3 style="margin:0;font-size:16px;font-weight:800;">⚙️ 설정 및 가이드</h3>
+      <h3 style="margin:0;font-size:16px;font-weight:800;">⚙️ 설정</h3>
       <button type="button" id="btnCloseMobileSettings" class="icon-btn" aria-label="설정 모달 닫기"><span aria-hidden="true">✕</span></button>
     </div>
     <div style="padding:16px;display:flex;flex-direction:column;gap:12px;">
@@ -2483,11 +2483,19 @@
         </div>
       </div>
 
-      <button type="button" id="btnMobSetHelp" class="btn" style="width:100%;min-height:44px;border-radius:10px;font-weight:700;text-align:left;padding:0 14px;display:flex;justify-content:space-between;align-items:center;">
-        <span>📖 도움말 &amp; 이용 가이드</span><span>→</span>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;">
+        <div style="min-width:0;">
+          <div id="mobSetResetTitle" style="font-size:13.5px;font-weight:700;">↺ 개인 설정 초기화</div>
+          <div id="mobSetResetDesc" style="font-size:11.5px;color:var(--ink-light);line-height:1.35;">맞춤 양식 · 직전 입력 · 번역 캐시</div>
+        </div>
+        <button type="button" id="btnResetLocalPrefs" class="btn btn-sm btn-settings-reset">초기화</button>
+      </div>
+
+      <button type="button" id="btnMobSetHelp" class="btn mobile-only" style="width:100%;min-height:44px;border-radius:10px;font-weight:700;text-align:left;padding:0 14px;display:flex;justify-content:space-between;align-items:center;">
+        <span>📖 이용 안내 · Q&amp;A</span><span>→</span>
       </button>
 
-      <button type="button" id="btnMobSetMail" class="btn admin-only hidden" style="width:100%;min-height:44px;border-radius:10px;font-weight:700;text-align:left;padding:0 14px;display:flex;justify-content:space-between;align-items:center;">
+      <button type="button" id="btnMobSetMail" class="btn admin-only hidden mobile-only" style="width:100%;min-height:44px;border-radius:10px;font-weight:700;text-align:left;padding:0 14px;display:flex;justify-content:space-between;align-items:center;">
         <span>✉️ 업무 메일 발송 (관리자)</span><span>→</span>
       </button>
     </div>
@@ -2520,14 +2528,14 @@
   </button>
 </nav>
 
-<script src="js/equipments-catalog.js?v=20261210_step15"></script>
-<script src="consumables_catalog.js?v=20261210_step15"></script>
-<script src="app.js?v=20261210_step15"></script>
-<script src="js/equipment-workspaces.js?v=20261210_step15"></script>
-<script src="js/lab-mail.js?v=20261210_step15"></script>
-<script src="js/equip-quick-workflow.js?v=20261210_step15"></script>
-<script src="js/sess-sync.js?v=20261210_step15"></script>
-<script src="js/admin-panels.js?v=20261210_step15"></script>
-<script src="js/i18n-settings.js?v=20261210_step15"></script>
+<script src="js/equipments-catalog.js?v=20261210_step16"></script>
+<script src="consumables_catalog.js?v=20261210_step16"></script>
+<script src="app.js?v=20261210_step16"></script>
+<script src="js/equipment-workspaces.js?v=20261210_step16"></script>
+<script src="js/lab-mail.js?v=20261210_step16"></script>
+<script src="js/equip-quick-workflow.js?v=20261210_step16"></script>
+<script src="js/sess-sync.js?v=20261210_step16"></script>
+<script src="js/admin-panels.js?v=20261210_step16"></script>
+<script src="js/i18n-settings.js?v=20261210_step16"></script>
 </body>
 </html>

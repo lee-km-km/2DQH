@@ -8975,5 +8975,20 @@ body:not(.is-admin) .admin-only {
   line-height: 1.6;
   color: var(--ink);
 }
+.btn-settings-reset {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-weight: 700;
+  flex-shrink: 0;
+  color: #dc2626;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+}
+[data-theme="dark"] .btn-settings-reset {
+  color: #f87171;
+  background: rgba(220, 38, 38, 0.16);
+  border-color: rgba(248, 113, 113, 0.4);
+}
 
 
