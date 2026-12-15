@@ -9361,14 +9361,6 @@ function openModal(mode, id){
     parts.push('  <button type="button" class="auth-modal-tab" id="btnSwitchToSignupTab">Sign Up (회원가입)</button>');
     parts.push('</div>');
 
-    parts.push('<div class="auth-login-brand-banner">');
-    parts.push('  <span class="auth-login-brand-icon">🔬</span>');
-    parts.push('  <div class="auth-login-brand-text">');
-    parts.push('    <span class="auth-login-brand-title">IBS 2DQH 연구지원 포털</span>');
-    parts.push('    <span class="auth-login-brand-sub">성균관대 양자기술첨단기기센터 통합 시스템</span>');
-    parts.push('  </div>');
-    parts.push('</div>');
-
     parts.push('<label class="field">User ID / Email (아이디 또는 이메일) *<input name="username" required placeholder="User ID or Email" autocomplete="username"></label>');
     parts.push('<p style="margin:6px 0 0;font-size:11.5px;color:var(--ink-light,#64748b);line-height:1.4;">💡 일반 연구원: 개인 아이디 · 관리자(기술원): <b>2DQH</b> 또는 <b>admin</b> 입력</p>');
     parts.push('<label class="field" style="margin-top:10px">Password (비밀번호) *<input name="password" type="password" required autocomplete="current-password" placeholder="Password"></label>');

@@ -1857,7 +1857,7 @@ tbody tr:hover .asset-thumb-box {
     grid-template-columns: 1fr 1.6fr !important;
     gap: 12px !important;
   }
-  .modal-foot .btn {
+  .modal-foot .btn:not(.hidden) {
     height: 50px !important;
     font-size: 16px !important;
     font-weight: 700 !important;
@@ -1867,6 +1867,10 @@ tbody tr:hover .asset-thumb-box {
     justify-content: center !important;
     white-space: nowrap !important;
     padding: 0 10px !important;
+  }
+  .modal-foot .btn.hidden,
+  #deleteModalItem.hidden {
+    display: none !important;
   }
   .modal-foot #cancelModal {
     background: #f1f5f9 !important;
