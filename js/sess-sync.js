@@ -1221,34 +1221,8 @@
       renderEquipmentAnalyticsDashboard();
     }
 
-    // 3. 도움말 화면(#view-help)에 SESS 공지사항 · 교육/세미나 · 자료실(data.do) 실시간 카드 렌더링
-    const helpView = $('view-help');
-    if(helpView && ((d.notices && d.notices.length) || (d.seminars && d.seminars.length) || (d.dataDocs && d.dataDocs.length))){
-      let box = $('sessNoticeSeminarPanel');
-      if(!box){
-        box = document.createElement('section');
-        box.id = 'sessNoticeSeminarPanel';
-        box.className = 'panel';
-        box.style.cssText = 'margin-top:16px;padding:16px;border-radius:12px;';
-        helpView.appendChild(box);
-      }
-      const mkList = function(items){
-        if(!items || !items.length) return '<div style="font-size:12.5px;color:var(--ink-light);">게시된 항목이 없습니다.</div>';
-        return '<ul style="margin:6px 0 0;padding-left:16px;font-size:13px;line-height:1.7;">' +
-          items.map(function(it){
-            return '<li><a class="sess-board-link" href="' + safe(it.url) + '" target="_blank" rel="noopener">' + safe(it.title) + '</a>' +
-              (it.date ? ' <span style="font-size:11.5px;color:var(--ink-light);">(' + safe(it.date) + ')</span>' : '') + '</li>';
-          }).join('') +
-        '</ul>';
-      };
-      box.innerHTML =
-        '<h3 style="margin:0 0 10px;font-size:15.5px;font-weight:800;color:var(--ink);">📢 SESS 공지사항 · 교육·세미나 · 자료실</h3>' +
-        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;">' +
-          '<div><b style="font-size:13px;">📌 SESS 공지사항</b>' + mkList(d.notices) + '</div>' +
-          '<div><b style="font-size:13px;">🎓 교육 및 세미나</b>' + mkList(d.seminars) + '</div>' +
-          '<div><b style="font-size:13px;">📁 SESS 자료실 · 양식</b>' + mkList(d.dataDocs) + '</div>' +
-        '</div>';
-    }
+    const oldNoticePanel = $('sessNoticeSeminarPanel');
+    if(oldNoticePanel) oldNoticePanel.remove();
   }
 
   async function runSessPortalSync(){
@@ -1259,7 +1233,7 @@
       const localRaw = localStorage.getItem(SESS_META_LOCAL_KEY);
       if(localRaw){
         const localObj = JSON.parse(localRaw);
-        if(localObj && (localObj.equipDetails || localObj.notices)) applySessPortalMeta(localObj);
+        if(localObj && (localObj.equipDetails || localObj.equipments)) applySessPortalMeta(localObj);
       }
     } catch(_) {}
 
@@ -1272,7 +1246,7 @@
           .limit(1);
         if(!error && Array.isArray(data) && data[0] && data[0].notes){
           const parsed = JSON.parse(data[0].notes);
-          if(parsed && (parsed.equipDetails || parsed.notices)){
+          if(parsed && (parsed.equipDetails || parsed.equipments)){
             loadedFromSupa = true;
             try { localStorage.setItem(SESS_META_LOCAL_KEY, JSON.stringify(parsed)); } catch(_) {}
             applySessPortalMeta(parsed);

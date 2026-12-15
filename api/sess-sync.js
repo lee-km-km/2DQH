@@ -184,15 +184,12 @@ function parseSessResultDetail(html, equipId) {
 const handler = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   try {
-    const [pBase, pXrd, pTem, pUv, pFtir, noticeHtml, semHtml, dataHtml] = await Promise.all([
+    const [pBase, pXrd, pTem, pUv, pFtir] = await Promise.all([
       fetchText('https://sess.skku.edu/sess/reserve/search.do?code1=place&code2=610'),
       fetchText('https://sess.skku.edu/sess/reserve/search.do?code1=place&code2=610&srSearchVal=HRXRD'),
       fetchText('https://sess.skku.edu/sess/reserve/search.do?code1=place&code2=610&srSearchVal=TEM'),
       fetchText('https://sess.skku.edu/sess/reserve/search.do?code1=place&code2=610&srSearchVal=UV'),
-      fetchText('https://sess.skku.edu/sess/reserve/search.do?code1=place&code2=610&srSearchVal=FT-IR'),
-      fetchText('https://sess.skku.edu/sess/community/notice.do'),
-      fetchText('https://sess.skku.edu/sess/education/seminar.do'),
-      fetchText('https://sess.skku.edu/sess/community/data.do')
+      fetchText('https://sess.skku.edu/sess/reserve/search.do?code1=place&code2=610&srSearchVal=FT-IR')
     ]);
 
     const seen = new Set();
@@ -205,16 +202,12 @@ const handler = async (req, res) => {
       }
     }
 
-    const notices = parseSessBoard(noticeHtml, '/sess/community/notice.do');
-    const seminars = parseSessBoard(semHtml, '/sess/education/seminar.do');
-    const dataDocs = parseSessBoard(dataHtml, '/sess/community/data.do');
-
     return res.status(200).json({
       success: true,
       equipments,
-      notices,
-      seminars,
-      dataDocs
+      notices: [],
+      seminars: [],
+      dataDocs: []
     });
   } catch (err) {
     return res.status(500).json({ error: err.message || String(err), equipments: [], notices: [], seminars: [], dataDocs: [] });

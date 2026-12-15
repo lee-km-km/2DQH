@@ -151,14 +151,11 @@ async function syncSessPortalMeta(discoveredItems, forceMeta) {
     updatedAt: nowTs,
     metaUpdatedAt: targetIds.length > 0 && refreshedCount > 0 ? nowTs : (prevMeta.metaUpdatedAt || nowTs),
     equipments: syncData.equipments || [],
-    equipDetails,
-    notices: syncData.notices || [],
-    seminars: syncData.seminars || [],
-    dataDocs: syncData.dataDocs || []
+    equipDetails
   };
 
   const res = await upsertSupaCacheRow('SESS_PORTAL_META', '2026-01-01', metaFetch.rows, Object.keys(equipDetails).length, nextMeta);
-  console.log(`[${new Date().toISOString()}] Synced SESS_PORTAL_META: ${Object.keys(equipDetails).length} equips (${refreshedCount} refreshed), notices=${nextMeta.notices.length}, seminars=${nextMeta.seminars.length}, dataDocs=${nextMeta.dataDocs.length} (status ${res.status})`);
+  console.log(`[${new Date().toISOString()}] Synced SESS_PORTAL_META: ${Object.keys(equipDetails).length} equips (${refreshedCount} refreshed) (status ${res.status})`);
 }
 
 async function run() {
