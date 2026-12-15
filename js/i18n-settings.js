@@ -1436,7 +1436,7 @@
     }
     setTxt('#mobileSettingsModalBackdrop .modal-head h3', '⚙️ 설정', '⚙️ Settings');
     setTxt('#mobSetResetTitle', '↺ 개인 설정 초기화', '↺ Reset Local Preferences');
-    setTxt('#mobSetResetDesc', '맞춤 양식 · 직전 입력 · 번역 캐시', 'Custom forms · saved inputs · translation cache');
+    setTxt('#mobSetResetDesc', '저장된 장비 양식 · 이전 입력값', 'Saved equipment forms · previous inputs');
     setTxt('#btnResetLocalPrefs', '초기화', 'Reset');
     setTxt('#btnMobSetHelp span:first-child', '📖 이용 안내 · Q&A', '📖 Guide & FAQ');
     setTxt('#btnMobSetMail span:first-child', '✉️ 업무 메일 발송 (관리자)', '✉️ Lab Mail (Admin)');
@@ -1543,8 +1543,8 @@
       resetPrefsBtn.onclick = function(){
         const isEn = (localStorage.getItem('labstock_lang') || 'ko') === 'en';
         const msg = isEn
-          ? 'Reset personal equipment form customizations, remembered presets, and cached translations in this browser?\n(Your account login and saved logbook records are kept safe.)'
-          : '이 브라우저에 저장된 개인 맞춤 장비 양식, 직전 입력 설정, 번역 캐시를 초기화할까요?\n(로그인 정보와 실제 저장된 사용일지는 삭제되지 않습니다.)';
+          ? 'Reset saved equipment forms and previous input values in this browser?\n(Your account login and saved logbooks are kept safe.)'
+          : '이 브라우저에 저장된 장비 맞춤 양식과 이전 입력값을 기본값으로 되돌릴까요?\n(로그인 정보와 작성된 사용일지는 삭제되지 않습니다.)';
         if(typeof window.confirm === 'function' && !window.confirm(msg)) return;
         try {
           localStorage.removeItem('labstock_user_schema_override_v1');
@@ -1568,7 +1568,7 @@
           window.LabEquipmentEngine.renderDynamicWorkspace(currentSelectedEquipment);
         }
         applyLang(localStorage.getItem('labstock_lang') || 'ko');
-        toast(isEn ? '↺ Custom forms, saved inputs & translation cache reset.' : '↺ 맞춤 양식 · 직전 입력 · 번역 캐시를 초기화했습니다.');
+        toast(isEn ? '↺ Saved equipment forms and input settings reset.' : '↺ 저장된 장비 양식과 이전 입력값을 초기화했습니다.');
       };
     }
 
