@@ -83,21 +83,7 @@ function setPortalModule(mod, options){
   if(groupLims) groupLims.classList.remove('hidden');
   if(groupInventory) groupInventory.classList.remove('hidden');
 
-  // 4. 사이드바 연구실 안내 카드 정보 갱신
-  const infoBadge = $('sidebarInfoBadge');
-  const infoTitle = $('sidebarInfoTitle');
-  const infoDesc = $('sidebarInfoDesc');
-  if(mod === 'lims'){
-    if(infoBadge) infoBadge.textContent = 'IBS 2DQH';
-    if(infoTitle) infoTitle.textContent = _isEnMod ? 'SKKU Quantum Tech Center' : '성균관대 양자기술첨단기기센터';
-    if(infoDesc) infoDesc.textContent = _isEnMod ? 'SESS Equipment Booking & Logbook' : 'SESS 연동 장비 예약 및 사용일지';
-  } else {
-    if(infoBadge) infoBadge.textContent = 'IBS 2DQH';
-    if(infoTitle) infoTitle.textContent = _isEnMod ? 'Inventory & Supply' : '비품 및 소모품 관리';
-    if(infoDesc) infoDesc.textContent = _isEnMod ? 'Shared Equipment & Supplies Status' : '공용 비품 & 소모품 실시간 현황';
-  }
-
-  // 5. 모듈 전환 시 해당 도메인 메인 뷰로 라우팅
+  // 4. 모듈 전환 시 해당 도메인 메인 뷰로 라우팅
   if(options.switchView !== false){
     const curView = sessionStorage.getItem('labstock_active_view') || 'logbook';
     if(mod === 'lims'){
@@ -3506,7 +3492,7 @@ function renderXrdAdminKpis(){
       kpiActive.textContent = activeLogs.length + '건 진행 중';
       kpiActive.style.color = '#3b82f6';
     } else {
-      kpiActive.textContent = '대기 중 (Idle)';
+      kpiActive.textContent = '대기 중';
       kpiActive.style.color = '#10b981';
     }
   }
@@ -4934,7 +4920,7 @@ function openEquipmentTestDrive(code, editSessionOrId){
     ? (editSess.scan_type || tdScanTypes[0] || '')
     : ((prev && prev.scanType && tdScanTypes.indexOf(prev.scanType) >= 0) ? prev.scanType : (tdScanTypes[0] || ''));
   formHtml += '  <div class="qe-field-block" style="margin-top:6px;">';
-  formHtml += '    <div class="qe-field-label"><span>🔬 측정 / 스캔 모드</span><span class="qe-field-sub">1탭 선택 · 직접 추가</span></div>';
+  formHtml += '    <div class="qe-field-label"><span>🔬 측정 / 스캔 모드</span><span class="qe-field-sub">선택 · 직접 추가</span></div>';
   formHtml += '    <div class="qe-pill-group">';
   tdScanTypes.forEach(function(st){
     formHtml += '      <button type="button" class="qe-pill' + (st === curScanType ? ' active' : '') + '" data-td-scan-chip="' + safe(st) + '">' + safe(st) + '</button>';
@@ -4961,7 +4947,7 @@ function openEquipmentTestDrive(code, editSessionOrId){
     schema.options.forEach(function(opt){
       const curOpt = prevParams[opt.key] !== undefined ? prevParams[opt.key] : opt.default;
       formHtml += '  <div class="qe-field-block" style="margin-bottom:10px;">';
-      formHtml += '    <div class="qe-field-label"><span>🔧 ' + safe(opt.label) + '</span><span class="qe-field-sub">1탭 전환</span></div>';
+      formHtml += '    <div class="qe-field-label"><span>🔧 ' + safe(opt.label) + '</span><span class="qe-field-sub">선택</span></div>';
       formHtml += '    <div class="qe-pill-group">';
       opt.choices.forEach(function(c){
         formHtml += '      <button type="button" class="qe-pill' + (c === curOpt ? ' active' : '') + '" data-td-opt-chip="' + safe(opt.key) + '" data-td-opt-val="' + safe(c) + '">' + safe(c) + '</button>';
@@ -5603,7 +5589,6 @@ function renderEquipmentPortalGrid(){
         (isEnCat ? c.en : c.ko) + ' <span class="tab-cnt">' + c.count + '</span></button>';
     }).join('');
   }
-  if($('eqSecondaryCountBadge')) $('eqSecondaryCountBadge').textContent = isEnCat ? 'Booking & Logbooks' : '예약 · 사용일지';
 
   const searchInput = $('eqSearchInput');
   const q = searchInput ? searchInput.value.trim().toLowerCase() : '';
@@ -5620,8 +5605,10 @@ function renderEquipmentPortalGrid(){
     toggleWrap.style.cssText = 'display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;';
     grid.parentNode.insertBefore(toggleWrap, grid);
   }
+  const eqSecHeader = document.querySelector('#eqCatalogViewContainer .eq-secondary-header');
   const eqSearchBox = document.querySelector('#eqCatalogViewContainer .eq-search-box');
   const eqCatToolbar = document.querySelector('#eqCatalogViewContainer .eq-catalog-toolbar');
+  if(eqSecHeader) eqSecHeader.style.display = window._showAllPortalEquips ? '' : 'none';
   if(eqSearchBox) eqSearchBox.style.display = window._showAllPortalEquips ? '' : 'none';
   if(eqCatToolbar) eqCatToolbar.classList.toggle('hidden', !window._showAllPortalEquips);
   grid.classList.toggle('core-4-grid', !window._showAllPortalEquips && !q && selectedEquipmentCategory === 'all');
@@ -8155,9 +8142,9 @@ function selectResearchEquipment(eqId){
     const noticeEl = $('eqStandbyNoticeText');
     if(noticeEl){
       if(isActive){
-        noticeEl.innerHTML = '<b>장비 운영 안내:</b><br>하단의 <b>[📝 장비 사용 기록 작성]</b> 버튼을 통해 장비별 측정 조건과 사용일지를 전산으로 등록할 수 있습니다.';
+        noticeEl.innerHTML = '<b>장비 운영 안내:</b><br>하단의 <b>[📝 장비 사용 기록 작성]</b> 버튼을 통해 장비별 측정 조건과 사용일지를 등록할 수 있습니다.';
       } else {
-        noticeEl.innerHTML = '<b>장비 사용 안내 (현장 수기 + 전산 보조):</b><br>현장 수기 일지를 병행하며, 필요 시 하단 <b>[📝 장비 사용 기록 작성]</b> 버튼으로 전산 가동 기록을 함께 남길 수 있습니다.';
+        noticeEl.innerHTML = '<b>장비 사용 안내:</b><br>현장 수기 일지와 병행 운영 중이며, 필요 시 하단 <b>[📝 장비 사용 기록 작성]</b> 버튼으로 사용 기록을 함께 남길 수 있습니다.';
       }
     }
 

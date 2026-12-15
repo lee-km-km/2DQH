@@ -1107,7 +1107,7 @@
       '<section class="panel eq-ws-logs-card">' +
         '<div class="eq-ws-logs-head">' +
           '<div>' +
-            '<h3>📋 ' + safe(cfg.code) + ' 전용 사용일지 (' + allLogs.length + '건)</h3>' +
+            '<h3>📋 ' + safe(cfg.code) + ' 사용일지 (' + allLogs.length + '건)</h3>' +
             '<span class="eq-ws-logs-sub">저장 테이블: <code>public.' + safe(cfg.tableName) + '</code></span>' +
           '</div>' +
           '<div class="eq-ws-filter-pills">' +
@@ -1414,7 +1414,7 @@
             '</div>' +
 
             '<div class="sc-edit-sec">' +
-              '<h4><span>2. 자주 바꾸는 모드·스캔 버튼 (1탭 칩)</span></h4>' +
+              '<h4><span>2. 자주 바꾸는 모드·스캔 버튼 (선택 버튼)</span></h4>' +
               '<div class="qe-pill-group" id="scScanTagList" style="margin-bottom:8px;">' +
                 (draft.scanTypes.length
                   ? draft.scanTypes.map(function(s, i){
@@ -1429,7 +1429,7 @@
             '</div>' +
 
             '<div class="sc-edit-sec">' +
-              '<h4><span>3. 추가 1탭 옵션 그룹 (예: 렌즈 배율, 파장, 가스)</span><button type="button" id="btnScAddOpt" class="btn btn-sm">+ 그룹 추가</button></h4>' +
+              '<h4><span>3. 추가 선택 옵션 그룹 (예: 렌즈 배율, 파장, 가스)</span><button type="button" id="btnScAddOpt" class="btn btn-sm">+ 그룹 추가</button></h4>' +
               (draft.options.length
                 ? draft.options.map(function(o, i){
                     return '<div class="sc-edit-row" data-sc-opt-row="' + i + '">' +
@@ -1438,7 +1438,7 @@
                       '<button type="button" class="sc-edit-del" data-sc-del-opt="' + i + '">삭제</button>' +
                     '</div>';
                   }).join('')
-                : '<p style="margin:0;font-size:12px;color:var(--muted,#64748b);">필요한 경우 [+ 그룹 추가]를 눌러 1탭 선택 옵션을 만드세요.</p>') +
+                : '<p style="margin:0;font-size:12px;color:var(--muted,#64748b);">필요한 경우 [+ 그룹 추가]를 눌러 선택 옵션을 만드세요.</p>') +
             '</div>' +
 
             '<div class="sc-edit-sec">' +

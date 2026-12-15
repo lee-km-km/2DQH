@@ -58,11 +58,11 @@
     })();
   </script>
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-  <link rel="stylesheet" href="style.css?v=20261210_step14">
-  <link rel="stylesheet" href="styles/chemicals.css?v=20261210_step14">
-  <link rel="stylesheet" href="styles/mobile-modals.css?v=20261210_step14">
-  <link rel="stylesheet" href="styles/theme-patches.css?v=20261210_step14">
-  <link rel="stylesheet" href="styles/equipment-workspaces.css?v=20261210_step14">
+  <link rel="stylesheet" href="style.css?v=20261210_step15">
+  <link rel="stylesheet" href="styles/chemicals.css?v=20261210_step15">
+  <link rel="stylesheet" href="styles/mobile-modals.css?v=20261210_step15">
+  <link rel="stylesheet" href="styles/theme-patches.css?v=20261210_step15">
+  <link rel="stylesheet" href="styles/equipment-workspaces.css?v=20261210_step15">
   <script>
     (function(){
       try {
@@ -162,7 +162,6 @@
     <!-- A. 비품 및 소모품 관리 메뉴 (일반 연구원 기본) -->
     <div class="sidebar-section-header">
       <span class="sidebar-section-title">비품 및 소모품</span>
-      <span class="sidebar-section-pill">비품·소모품</span>
     </div>
     <div class="sidebar-nav-group" id="sidebarGroupInventory">
       <button type="button" class="nav active" data-view="inventory" id="sidebarNavInventory">
@@ -214,7 +213,6 @@
     <!-- D. 이용 안내 및 설정 -->
     <div class="sidebar-section-header" style="margin-top:16px;">
       <span class="sidebar-section-title">안내 · 설정</span>
-      <span class="sidebar-section-pill">Q&amp;A</span>
     </div>
     <div class="sidebar-nav-group" id="sidebarGroupHelp">
       <button type="button" class="nav" data-view="help" id="sidebarNavHelp">
@@ -262,11 +260,6 @@
       </div>
     </div>
 
-    <div class="sidebar-info desktop-only">
-      <div class="sidebar-info-badge" id="sidebarInfoBadge">IBS 2DQH</div>
-      <div class="sidebar-info-title" id="sidebarInfoTitle">성균관대 양자기술첨단기기센터</div>
-      <p class="sidebar-info-desc" id="sidebarInfoDesc">연구장비 예약 및 사용일지</p>
-    </div>
   </nav>
 
   <main>
@@ -1287,11 +1280,7 @@
         <!-- A. 장비 목록 뷰 -->
         <div id="eqCatalogViewContainer">
           <div class="eq-secondary-section" style="margin-top:0;">
-            <div class="eq-secondary-header">
-              <div class="eq-secondary-title-box">
-                <h3 class="eq-secondary-title">보유 · 공동활용 연구장비</h3>
-                <span class="count-badge" id="eqSecondaryCountBadge">예약 · 사용일지</span>
-              </div>
+            <div class="eq-secondary-header" style="display:none;">
               <div class="search-input-box eq-search-box">
                 <span class="search-input-icon">🔍</span>
                 <input id="eqSearchInput" placeholder="장비명, 코드, 모델, 위치, 규격 검색">
@@ -1825,7 +1814,7 @@
               </div>
               <div class="xrd-kpi-card">
                 <span class="xrd-kpi-label">⚡ 현재 장비 상태</span>
-                <b class="xrd-kpi-val" id="xrdKpiActive" style="color:#10b981;">대기 중 (Idle)</b>
+                <b class="xrd-kpi-val" id="xrdKpiActive" style="color:#10b981;">대기 중</b>
               </div>
               <div class="xrd-kpi-card">
                 <span class="xrd-kpi-label">⚠️ 이상/점검 필요</span>
@@ -1872,7 +1861,6 @@
               <h2 class="eq-standby-title" id="placeholderEqName">AFM (원자간력현미경)</h2>
             </div>
           </div>
-          <p class="eq-standby-desc">성균관대학교 양자기술첨단기기센터(AQT / SESS) 공용 연구장비 정보 및 표준 규격 관리 시스템입니다.</p>
 
           <div class="eq-standby-meta-grid">
             <div class="eq-meta-item">
@@ -1905,7 +1893,7 @@
             <span class="notice-icon">ℹ️</span>
             <div class="notice-text" id="eqStandbyNoticeText">
               <b>장비 사용 및 수기 일지 안내:</b><br>
-              현재 오프라인 현장 일지로 운영되고 있습니다. 장비 사용 예약, 트레이닝 교육 이수 및 로그북 전산화 요청은 담당 오퍼레이터에게 문의 바랍니다.
+              현재 현장 수기 일지와 병행 운영 중입니다. 예약·교육 및 이용 문의는 담당자에게 연락해 주세요.
             </div>
           </div>
 
@@ -1973,14 +1961,14 @@
             <div class="step-num-badge">STEP 01</div>
             <div class="step-icon">🔬</div>
             <h4 class="step-title">장비 상태 · 예약 확인 (또는 QR 스캔)</h4>
-            <p class="step-desc"><code>[연구장비 사용·예약]</code>에서 6개 분야별 장비 목록(전체 37종)과 24시간 예약 현황(<code>📅 예약하기</code>)을 확인하거나, 장비에 부착된 QR 코드를 스마트폰으로 바로 스캔합니다.</p>
+            <p class="step-desc"><code>[연구장비 사용·예약]</code>에서 6개 분야별 장비 목록(전체 37종)과 24시간 예약 현황(<code>📅 예약하기</code>)을 확인하거나, 장비에 부착된 QR 코드를 스캔해 바로 열 수 있습니다.</p>
           </div>
           <div class="roadmap-step-arrow">➔</div>
           <div class="roadmap-step-card">
             <div class="step-num-badge">STEP 02</div>
             <div class="step-icon">⚡</div>
             <h4 class="step-title">사용 시작 → 종료 시 바뀐 항목만 선택</h4>
-            <p class="step-desc"><code>[▶ 사용 시작]</code> 후 끝날 때 <code>[⏹ 사용 종료]</code>(또는 <code>[📝 상세 일지 작성]</code>)를 누릅니다. 첫 기록 이후 고정 수치·SOP 점검은 자동 기억되므로, 장비별로 자주 바뀌는 모드·주요 조건·시료 정보만 탭해 바로 저장하세요.</p>
+            <p class="step-desc"><code>[▶ 사용 시작]</code> 후 사용을 마치면 <code>[⏹ 사용 종료]</code>(또는 <code>[📝 상세 일지 작성]</code>)를 누릅니다. 첫 기록 이후 고정 수치·점검 항목은 자동 유지되므로, 매번 달라지는 모드·주요 조건·시료 정보만 골라 저장하세요.</p>
           </div>
           <div class="roadmap-step-arrow">➔</div>
           <div class="roadmap-step-card">
@@ -2022,7 +2010,7 @@
           <div class="help-card-body">
             <ul class="help-card-list">
               <li><b>간편 대여 신청</b>: <code>[비품]</code> 목록에서 공구·계측기의 <code>[⚡ 대여 신청]</code>을 누르면 1인 최대 3점까지 즉시 대여됩니다.</li>
-              <li><b>보관 위치 자동 안내</b>: 반납 시 원래 넣어두어야 할 캐비닛·선반 위치를 자동으로 띄워 분실을 막습니다.</li>
+              <li><b>보관 위치 자동 안내</b>: 반납 시 원래 넣어두어야 할 캐비닛·선반 위치를 바로 안내해 제자리에 반납할 수 있습니다.</li>
               <li><b>+24시간 연장</b>: 반납 기한이 임박했을 때 <code>[+24시간 연장]</code> 버튼으로 기한을 연장할 수 있습니다.</li>
             </ul>
           </div>
@@ -2039,7 +2027,7 @@
           <div class="help-card-body">
             <ul class="help-card-list">
               <li><b>보관 위치 빠른 검색</b>: 보호구(글러브 등), 배관·테이프 등의 보관 위치(호실·캐비닛/선반 번호)와 규격을 바로 찾습니다.</li>
-              <li><b>카드 · 목록 전환</b>: <code>[소모품]</code> 화면에서 <code>[📇 카드]</code> / <code>[📋 컴팩트]</code> 보기를 전환하고 분류 필터로 위치 안내 전용 목록을 조회합니다.</li>
+              <li><b>카드 · 목록 전환</b>: <code>[소모품]</code> 화면에서 <code>[📇 카드]</code> / <code>[📋 컴팩트]</code> 보기를 전환하고 분류별로 필요한 소모품 위치를 찾을 수 있습니다.</li>
             </ul>
           </div>
         </div>
@@ -2055,7 +2043,7 @@
           <div class="help-card-body">
             <ul class="help-card-list">
               <li><b>사용량 자동 차감</b>: N센터 86291호 보유 시약의 <code>[취급일지 작성]</code>에서 사용량(g/mL)을 적으면 남은 잔량이 자동 계산됩니다.</li>
-              <li><b>MSDS &amp; 보호구 확인</b>: 각 시약 카드에서 <code>[MSDS 요약]</code>으로 유해성과 필수 보호구(흄후드·마스크·장갑)를 바로 확인하고, <code>[이력]</code>에서 이전 사용 내역을 열람합니다.</li>
+              <li><b>MSDS &amp; 보호구 확인</b>: 각 시약 카드에서 <code>[MSDS 요약]</code>으로 유해성과 필수 보호구(흄후드·마스크·장갑)를 바로 확인하고, <code>[이력]</code>에서 이전 사용 내역을 확인합니다.</li>
             </ul>
           </div>
         </div>
@@ -2077,7 +2065,7 @@
             </button>
             <div class="faq-accordion-answer">
               <p>아니요. 처음 한 번만 기본 수치와 SOP 안전점검을 체크해 저장하면 다음부터는 <b>직전 설정이 자동으로 채워진 상태</b>로 열립니다.</p>
-              <p>고정 항목은 접어두었으므로 장비별로 매번 달라지는 측정 모드·주요 조건과 시료명·수량(또는 횟수)만 1탭으로 고르고 저장하면 됩니다.</p>
+              <p>고정 항목은 접어두었으므로 장비별로 매번 달라지는 측정 모드·주요 조건과 시료명·수량(또는 횟수)만 선택해 저장하면 됩니다.</p>
             </div>
           </div>
 
@@ -2089,7 +2077,7 @@
             </button>
             <div class="faq-accordion-answer">
               <p>장비 화면이나 일지 입력 창 상단의 <code>[⚙️ 양식 수정]</code>(또는 <code>[⚙️ 양식 맞춤 설정]</code>) 버튼을 누르면, 해당 장비의 입력 방식을 <b>시료 개수(개) / 작업·측정 횟수(회) / 입력 안 함</b> 중 원하는 형태로 바꿀 수 있습니다.</p>
-              <p>자주 쓰는 측정 모드가 없다면 버튼 목록 끝의 <code>[+ 모드 추가]</code>를 눌러 2초 만에 나만의 버튼을 추가해 바로 쓸 수 있습니다.</p>
+              <p>자주 쓰는 측정 모드가 없다면 버튼 목록 끝의 <code>[+ 모드 추가]</code>를 눌러 원하는 모드 버튼을 바로 추가할 수 있습니다.</p>
             </div>
           </div>
 
@@ -2112,7 +2100,7 @@
               <span class="faq-accordion-chevron">▼</span>
             </button>
             <div class="faq-accordion-answer">
-              <p>• <b>연구장비 사용일지</b>: 로그인한 연구원 계정의 이름·아이디와 일치하는 본인 사용일지는 완료 저장 후에도 일지 목록 우측의 <code>[수정]</code> 버튼으로 직접 고칠 수 있습니다. (타인의 일지 수정 및 완료 일지 삭제는 기록 보전을 위해 제한됩니다.)</p>
+              <p>• <b>연구장비 사용일지</b>: 로그인한 연구원 계정의 이름·아이디와 일치하는 본인 사용일지는 완료 저장 후에도 일지 목록 우측의 <code>[수정]</code> 버튼으로 바로 고칠 수 있습니다. (다른 사람의 일지 수정 및 완료된 일지 삭제는 제한됩니다.)</p>
               <p>• <b>비품 대여 · 시약 취급일지</b>: 비품 대여 기록은 대여한 계정·브라우저에서 바로 수정·반납할 수 있으며, 완료된 시약 취급일지 정정·삭제는 담당자에게 문의해 주세요.</p>
             </div>
           </div>
@@ -2124,7 +2112,7 @@
               <span class="faq-accordion-chevron">▼</span>
             </button>
             <div class="faq-accordion-answer">
-              <p>좌측 <code>[시약]</code> 메뉴에서 물질을 검색한 뒤 <code>[취급일지 작성]</code>을 누르면 사용량(g/mL)만큼 재고에서 자동 차감됩니다. 특별관리물질은 법적 보존 기준(30년)에 맞춰 착용 보호구 점검 후 저장됩니다.</p>
+              <p>좌측 <code>[시약]</code> 메뉴에서 물질을 검색한 뒤 <code>[취급일지 작성]</code>을 누르면 사용량(g/mL)만큼 재고에서 자동 차감됩니다. 특별관리물질은 착용 보호구를 확인한 뒤 저장합니다.</p>
               <p>물질의 위험성·응급조치가 궁금할 때는 카드의 <code>[MSDS 요약]</code>을, 누가 언제 썼는지 확인하려면 <code>[이력]</code> 또는 상단 <code>[취급 이력]</code> 달력을 클릭하세요.</p>
             </div>
           </div>
@@ -2136,7 +2124,7 @@
               <span class="faq-accordion-chevron">▼</span>
             </button>
             <div class="faq-accordion-answer">
-              <p>• <b>비품 대여/반납</b>: <code>[비품]</code>에서 <code>[⚡ 대여 신청]</code> 후 사용하고, 반납 시 팝업에 표시되는 원래 캐비닛·선반 위치에 제자리 보관해 주세요.</p>
+              <p>• <b>비품 대여/반납</b>: <code>[비품]</code>에서 <code>[⚡ 대여 신청]</code> 후 사용하고, 반납 시 안내된 원래 캐비닛·선반 위치에 반납해 주세요.</p>
               <p>• <b>현장 QR 스캔</b>: 장비 본체나 시약장·비품함에 붙은 QR 코드를 휴대폰 카메라로 찍으면 해당 장비의 사용일지 또는 시약 취급일지 작성 화면으로 바로 열립니다.</p>
             </div>
           </div>
@@ -2532,14 +2520,14 @@
   </button>
 </nav>
 
-<script src="js/equipments-catalog.js?v=20261210_step14"></script>
-<script src="consumables_catalog.js?v=20261210_step14"></script>
-<script src="app.js?v=20261210_step14"></script>
-<script src="js/equipment-workspaces.js?v=20261210_step14"></script>
-<script src="js/lab-mail.js?v=20261210_step14"></script>
-<script src="js/equip-quick-workflow.js?v=20261210_step14"></script>
-<script src="js/sess-sync.js?v=20261210_step14"></script>
-<script src="js/admin-panels.js?v=20261210_step14"></script>
-<script src="js/i18n-settings.js?v=20261210_step14"></script>
+<script src="js/equipments-catalog.js?v=20261210_step15"></script>
+<script src="consumables_catalog.js?v=20261210_step15"></script>
+<script src="app.js?v=20261210_step15"></script>
+<script src="js/equipment-workspaces.js?v=20261210_step15"></script>
+<script src="js/lab-mail.js?v=20261210_step15"></script>
+<script src="js/equip-quick-workflow.js?v=20261210_step15"></script>
+<script src="js/sess-sync.js?v=20261210_step15"></script>
+<script src="js/admin-panels.js?v=20261210_step15"></script>
+<script src="js/i18n-settings.js?v=20261210_step15"></script>
 </body>
 </html>

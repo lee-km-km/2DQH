@@ -385,10 +385,10 @@
 
     const prevNotice = prev
       ? '<div class="qe-preset-banner">' +
-          '<div><b>💡 이전 설정 자동 불러옴</b> · 고정 수치와 SOP 점검은 자동 유지됩니다. <b>자주 바뀌는 항목만 1탭으로 고르고 종료</b>하세요.</div>' +
+          '<div><b>💡 이전 설정 자동 불러옴</b> · 고정 수치와 SOP 점검은 자동 유지됩니다. <b>자주 바뀌는 항목만 선택해 저장</b>하세요.</div>' +
           '<button type="button" class="qe-preset-reset-btn" id="btnResetQuickPreset">↺ 초기화</button>' +
         '</div>'
-      : '<div style="padding:10px 12px;background:var(--bg-subtle,#f8fafc);border:1px solid var(--border);border-radius:10px;margin-bottom:12px;font-size:12.5px;color:var(--ink);">첫 기록 시 입력한 기본 설정·점검값은 <b>자동 저장</b>되어, 다음부터는 자주 바꾸는 항목만 1탭으로 수정해 종료할 수 있습니다.</div>';
+      : '<div style="padding:10px 12px;background:var(--bg-subtle,#f8fafc);border:1px solid var(--border);border-radius:10px;margin-bottom:12px;font-size:12.5px;color:var(--ink);">첫 기록 시 입력한 기본 설정·점검값은 <b>자동 저장</b>되어, 다음부터는 자주 바꾸는 항목만 선택해 저장할 수 있습니다.</div>';
 
     let frequentHtml = '';
     let staticFieldsHtml = '';
@@ -403,7 +403,7 @@
 
       frequentHtml +=
         '<div class="qe-field-block">' +
-          '<div class="qe-field-label"><span>🎯 광학 정렬 (Optics)</span><span class="qe-field-sub">1탭 전환</span></div>' +
+          '<div class="qe-field-label"><span>🎯 광학 정렬 (Optics)</span><span class="qe-field-sub">선택</span></div>' +
           '<div class="qe-pill-group">' +
             '<button type="button" class="qe-pill' + (curAlign === 'PB' ? ' active' : '') + '" data-qe-align="PB">PB (Parallel Beam)</button>' +
             '<button type="button" class="qe-pill' + (curAlign === 'BB' ? ' active' : '') + '" data-qe-align="BB">BB (Bragg-Brentano)</button>' +
@@ -453,7 +453,7 @@
           const curOpt = prevParams[opt.key] !== undefined ? prevParams[opt.key] : opt.default;
           frequentHtml +=
             '<div class="qe-field-block">' +
-              '<div class="qe-field-label"><span>🔧 ' + safe(opt.label) + '</span><span class="qe-field-sub">1탭 선택</span></div>' +
+              '<div class="qe-field-label"><span>🔧 ' + safe(opt.label) + '</span><span class="qe-field-sub">선택</span></div>' +
               '<div class="qe-pill-group">' +
                 (opt.choices || []).map(function(c){
                   return '<button type="button" class="qe-pill' + (c === curOpt ? ' active' : '') + '" data-qe-opt-chip="' + safe(opt.key) + '" data-qe-opt-val="' + safe(c) + '">' + safe(c) + '</button>';
@@ -470,7 +470,7 @@
         const curScan = (prev && prev.scanType && stList.indexOf(prev.scanType) >= 0) ? prev.scanType : (stList[0] || '');
         frequentHtml +=
           '<div class="qe-field-block">' +
-            '<div class="qe-field-label"><span>🔬 측정 / 공정 모드</span><span class="qe-field-sub">1탭 선택 · 직접 추가</span></div>' +
+            '<div class="qe-field-label"><span>🔬 측정 / 공정 모드</span><span class="qe-field-sub">선택 · 직접 추가</span></div>' +
             '<div class="qe-pill-group">' +
               stList.map(function(st){
                 return '<button type="button" class="qe-pill' + (st === curScan ? ' active' : '') + '" data-qe-scan-chip="' + safe(st) + '">' + safe(st) + '</button>';
