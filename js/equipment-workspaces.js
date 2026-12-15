@@ -1055,7 +1055,7 @@
           '<div class="eq-ws-fee-item"><span>교외 시료당</span><b>' + (sessFees.sampleExternal ? Number(sessFees.sampleExternal).toLocaleString() + '원' : '-') + '</b></div>' +
         '</div>';
       } else {
-        html += '<p style="margin:6px 0 0;font-size:13px;color:var(--ink-light);">서비스 구분: <b>' + safe(eq.serviceMode || '전담 오퍼레이터 / 측정지원') + '</b> · 문의처: <b>' + safe(cfg.contact) + '</b></p>';
+        html += '<p style="margin:6px 0 0;font-size:13px;color:var(--ink-light);">담당 문의처: <b>' + safe(cfg.contact) + '</b> · 세부 이용 기준은 담당자 또는 SESS 안내 페이지를 확인하세요.</p>';
       }
       html += '</section>';
     }

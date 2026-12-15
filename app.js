@@ -531,7 +531,7 @@ function loadLocalStorage(forceReset){
     consumables = [...DEFAULT_2DQH_CONSUMABLES];
   }
 
-  const SESS_EQUIP_DATA_VER = '20261214_canonical_cats_v11';
+  const SESS_EQUIP_DATA_VER = '20261215_no_servicemode_v12';
   try {
     const savedVer = localStorage.getItem('labstock_sess_eq_ver');
     const savedEqs = JSON.parse(localStorage.getItem('labstock_research_equipments') || 'null');
@@ -560,7 +560,9 @@ function loadLocalStorage(forceReset){
     } else {
       researchEquipments = savedEqs.map(function(e){
         const def = e && defMap[e.id];
-        return def ? Object.assign({}, e, { category: def.category, categoryName: def.categoryName }) : e;
+        const cleanCopy = def ? Object.assign({}, e, { category: def.category, categoryName: def.categoryName }) : Object.assign({}, e);
+        delete cleanCopy.serviceMode;
+        return cleanCopy;
       });
     }
   } catch(e){
@@ -4621,7 +4623,6 @@ function renderEquipmentSchemaPreview(code){
     }
     html += '<span>🏷️ <b>장비모델:</b> ' + safe(eq.model) + '</span>';
     html += '<span>📍 <b>설치장소:</b> ' + safe(eq.location) + '</span>';
-    html += '<span>🛠️ <b>서비스구분:</b> ' + safe(eq.serviceMode || '직접사용 / 측정지원') + '</span>';
     html += '</div>';
   }
 
@@ -5631,7 +5632,7 @@ function renderEquipmentPortalGrid(){
     const matchCat = (selectedEquipmentCategory === 'all' || eq.category === selectedEquipmentCategory);
     if(!matchCat) return false;
     if(!q) return true;
-    const hay = [eq.code, eq.name, eq.categoryName, eq.model, eq.location, eq.manager, eq.assetNo || '', eq.serviceMode || '', eq.spec || ''].join(' ').toLowerCase();
+    const hay = [eq.code, eq.name, eq.categoryName, eq.model, eq.location, eq.manager, eq.assetNo || '', eq.spec || ''].join(' ').toLowerCase();
     return hay.includes(q);
   });
 
@@ -5659,7 +5660,6 @@ function renderEquipmentPortalGrid(){
     const cfg = (window.LabEquipmentEngine && typeof window.LabEquipmentEngine.getWorkspaceConfig === 'function')
       ? window.LabEquipmentEngine.getWorkspaceConfig(eq)
       : null;
-    const serviceSimple = (eq.serviceMode || '직접사용').split('/')[0].trim();
     const isXrd = (eq.code === 'XRD');
     const isBonder = (eq.code === 'WireBonder');
     const isXps = (eq.code === 'XPS');
@@ -5698,7 +5698,6 @@ function renderEquipmentPortalGrid(){
           '<p class="eq-compact-spec-line">' + safe(eq.spec) + '</p>' +
           '<div class="eq-compact-footer">' +
             '<span class="eq-compact-loc">📍 ' + safe(eq.location || (isEnCat ? '2DQH Lab' : 'N센터 2DQH 연구실')) + '</span>' +
-            '<span class="eq-compact-mode-pill">' + safe(serviceSimple) + '</span>' +
           '</div>' +
           actionBtnHtml +
         '</div>' +
@@ -8134,7 +8133,6 @@ function selectResearchEquipment(eqId){
     const assetPillEl = $('placeholderEqAssetPill');
     const locEl = $('placeholderEqLocation');
     const modelEl = $('placeholderEqModel');
-    const serviceModeEl = $('placeholderEqServiceMode');
     const specEl = $('placeholderEqSpec');
     const mgrEl = $('placeholderEqManager');
     const contactEl = $('placeholderEqContact');
@@ -8150,7 +8148,6 @@ function selectResearchEquipment(eqId){
     if(assetPillEl) assetPillEl.textContent = selected.code || selected.id;
     if(locEl) locEl.textContent = selected.location || '성균관대 양자기술첨단기기센터 (AQT)';
     if(modelEl) modelEl.textContent = selected.model || selected.code || '-';
-    if(serviceModeEl) serviceModeEl.textContent = selected.serviceMode || '직접사용 / 측정지원';
     if(specEl) specEl.textContent = selected.spec || '표준 분석/공정 규격 (SESS 연동)';
     if(mgrEl) mgrEl.textContent = selected.manager || 'AQT 전담 오퍼레이터';
     if(contactEl) contactEl.textContent = selected.contact || '031-299-6512 (AQT 행정실)';

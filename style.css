@@ -5915,7 +5915,7 @@ tr.row-overdue:hover {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 65%;
+  max-width: 100%;
 }
 .eq-compact-mode-pill {
   font-size: 10.5px;
