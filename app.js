@@ -1509,8 +1509,7 @@ function renderDashboard(){
       const isOverdue = l.due_date && l.due_date < today();
 
       rowsHtml += '<tr><td data-label="비품"><b>' + safe(fmtName(l.asset_id)) +
-        '</b><div class="asset-id">' + safe(l.asset_id) +
-        '</div></td><td data-label="대여자">' + safe(l.borrower_name) +
+        '</b></td><td data-label="대여자">' + safe(l.borrower_name) +
         '</td><td data-label="대여일">' + dateText(l.borrowed_at) +
         '</td><td data-label="상태">' + (isOverdue ? '<span class="status-chip overdue-chip">⚠️ 기간 지남</span>' : '<span class="status borrowed">대여 중</span>') + '</td></tr>';
     }
@@ -1844,7 +1843,6 @@ function renderInventory(){
                 cardMetaHtml +
               '</div>' +
               '<b class="asset-name">' + safe(a.name) + '</b>' +
-              '<span class="asset-id hide-mobile">' + safe(a.id) + '</span>' +
               '<div class="asset-loc">📍 ' + safe(loc) + '</div>' +
             '</div>' +
           '</div>' +
@@ -1901,10 +1899,10 @@ function renderInventory(){
     const bannerSlot = $('inventoryBannerSlot');
     if(bannerSlot){
       bannerSlot.innerHTML = personalBannerHtml;
-      $('inventoryRows').innerHTML = '<table aria-label="비품 목록"><thead><tr><th scope="col">비품명 / 식별번호</th><th scope="col">분류</th><th scope="col">보관 위치</th><th scope="col">상태</th><th scope="col">현재 대여자</th><th scope="col">작업</th></tr></thead><tbody>' +
+      $('inventoryRows').innerHTML = '<table aria-label="비품 목록"><thead><tr><th scope="col">비품명</th><th scope="col">분류</th><th scope="col">보관 위치</th><th scope="col">상태</th><th scope="col">현재 대여자</th><th scope="col">작업</th></tr></thead><tbody>' +
         listHtml + '</tbody></table>';
     } else {
-      $('inventoryRows').innerHTML = personalBannerHtml + '<table aria-label="비품 목록"><thead><tr><th scope="col">비품명 / 식별번호</th><th scope="col">분류</th><th scope="col">보관 위치</th><th scope="col">상태</th><th scope="col">현재 대여자</th><th scope="col">작업</th></tr></thead><tbody>' +
+      $('inventoryRows').innerHTML = personalBannerHtml + '<table aria-label="비품 목록"><thead><tr><th scope="col">비품명</th><th scope="col">분류</th><th scope="col">보관 위치</th><th scope="col">상태</th><th scope="col">현재 대여자</th><th scope="col">작업</th></tr></thead><tbody>' +
         listHtml + '</tbody></table>';
     }
   } else {
@@ -1929,7 +1927,7 @@ function updateBorrowCategory(category){
   if(available.length > 0){
     select.innerHTML = available.map(function(a){
       return '<option value="' + safe(a.id) + '">' +
-        safe(a.id) + ' · ' + safe(a.name) + ' (' + safe(a.location || '위치 미지정') + ')' + '</option>';
+        safe(a.name) + ' (' + safe(a.location || '위치 미지정') + ')' + '</option>';
     }).join('');
     select.disabled = false;
     $('saveModal').disabled = false;
@@ -2273,7 +2271,7 @@ function renderLoans(){
             : dateText(l.due_date));
 
       loanHtml += '<tr data-status="' + (isReturned ? 'returned' : (info.isOverdue ? 'overdue' : 'active')) + '"' + (info.isOverdue && !isReturned ? ' class="row-overdue"' : '') + '>' +
-        '<td data-label="비품"><b>' + safe(fmtName(l.asset_id)) + '</b><div class="asset-id">' + safe(l.asset_id) + '</div></td>' +
+        '<td data-label="비품"><b>' + safe(fmtName(l.asset_id)) + '</b></td>' +
         '<td data-label="대여자">' + safe(l.borrower_name) + '</td>' +
         '<td data-label="대여일">' + dateText(l.borrowed_at) + '</td>' +
         '<td data-label="상태">' + statusCell + '</td>' +
@@ -8687,7 +8685,7 @@ function renderHistory(){
     sortedAssets.forEach(function(a){
       const opt = document.createElement('option');
       opt.value = a.id;
-      opt.textContent = a.name + ' (' + a.id + ')';
+      opt.textContent = a.name;
       assetFilterEl.appendChild(opt);
     });
     if(selectedAsset && selectedAsset !== 'all') assetFilterEl.value = selectedAsset;
@@ -8737,7 +8735,7 @@ function renderHistory(){
       const statText = isRet ? '반납 완료' : '대여 중';
 
       histHtml += '<tr>' +
-        '<td data-label="비품 / 식별번호"><b>' + safe(fmtName(l.asset_id)) + '</b><div class="asset-id">' + safe(l.asset_id) + '</div></td>' +
+        '<td data-label="비품"><b>' + safe(fmtName(l.asset_id)) + '</b></td>' +
         '<td data-label="대여자">' + safe(l.borrower_name) + '</td>' +
         '<td data-label="대여 시작일">' + dateText(l.borrowed_at) + '</td>' +
         '<td data-label="반납 예정일">' + dateText(l.due_date) + '</td>' +
@@ -8748,7 +8746,7 @@ function renderHistory(){
     }
 
     $('historyRows').innerHTML = '<div class="table-wrap"><table aria-label="전체 비품 대여 및 반납 이력"><thead><tr>' +
-      '<th scope="col">비품 / 식별번호</th><th scope="col">대여자</th><th scope="col">대여 시작일</th><th scope="col">반납 예정일</th><th scope="col">실제 반납일</th><th scope="col">상태</th><th scope="col">메모</th>' +
+      '<th scope="col">비품</th><th scope="col">대여자</th><th scope="col">대여 시작일</th><th scope="col">반납 예정일</th><th scope="col">실제 반납일</th><th scope="col">상태</th><th scope="col">메모</th>' +
       '</tr></thead><tbody>' + histHtml + '</tbody></table></div>';
   } else {
     $('historyRows').innerHTML = '<div class="empty">선택한 조건에 일치하는 대여 이력이 없습니다.</div>';
@@ -8832,17 +8830,16 @@ function openModal(mode, id){
     const aName = a && a.name ? a.name : '';
     const aLoc = a && a.location ? a.location : '';
     const aNote = a && a.note ? a.note : '';
-    const isReadonly = a ? 'readonly' : '';
     const selAvail = (!a || a.status === 'available') ? 'selected' : '';
     const selMaint = (a && a.status === 'maintenance') ? 'selected' : '';
 
+    parts.push('<input type="hidden" name="id" value="' + safe(aId) + '">');
     parts.push('<div class="form-grid">');
-    parts.push('<label class="field">식별번호 *<input name="id" required value="' + safe(aId) + '" ' + isReadonly + ' placeholder="EQ-001"></label>');
-    parts.push('<label class="field">분류 *<input name="category" required value="' + safe(aCat) + '" placeholder="측정공구"></label>');
     parts.push('<label class="field full">비품명 *<input name="name" required value="' + safe(aName) + '"></label>');
-    parts.push('<label class="field full">보관 위치<input name="location" value="' + safe(aLoc) + '" placeholder="분석실 캐비닛 A"></label>');
+    parts.push('<label class="field">분류 *<input name="category" required value="' + safe(aCat) + '" placeholder="측정공구"></label>');
     parts.push('<label class="field">상태<select name="status"><option value="available" ' + selAvail + '>사용 가능</option><option value="maintenance" ' + selMaint + '>수리 중</option></select></label>');
-    parts.push('<label class="field">비고<input name="note" value="' + safe(aNote) + '"></label>');
+    parts.push('<label class="field full">보관 위치<input name="location" value="' + safe(aLoc) + '" placeholder="분석실 캐비닛 A"></label>');
+    parts.push('<label class="field full">비고<input name="note" value="' + safe(aNote) + '"></label>');
     parts.push('</div>');
   } else if(mode === 'borrow'){
     const avail = assets.filter(function(x){
@@ -8864,7 +8861,7 @@ function openModal(mode, id){
       parts.push('<div class="selected-asset-box has-modal-thumb">');
       parts.push('<div class="modal-asset-thumb-wrap">' + getEquipmentImageHtml(preselectedAsset, 'modal') + '</div>');
       parts.push('<div class="modal-asset-info">');
-      parts.push('<div class="selected-asset-badge"><span class="status available">대여 가능</span><span class="asset-id">' + safe(preselectedAsset.id) + '</span></div>');
+      parts.push('<div class="selected-asset-badge"><span class="status available">대여 가능</span></div>');
       parts.push('<div class="selected-asset-title">' + safe(preselectedAsset.name) + '</div>');
       parts.push('<div class="selected-asset-sub">📍 보관 위치: ' + safe(preselectedAsset.location || '연구실 지정 장소') + (preselectedAsset.category ? ' · ' + safe(preselectedAsset.category) : '') + '</div>');
       parts.push('</div>');
@@ -8875,7 +8872,7 @@ function openModal(mode, id){
       if(avail.length > 0){
         for(let i=0; i<avail.length; i++){
           const x = avail[i];
-          optHtml += '<option value="' + safe(x.id) + '">' + safe(x.id) + ' · ' + safe(x.name) + ' (' + safe(x.location || '위치 미지정') + ')' + '</option>';
+          optHtml += '<option value="' + safe(x.id) + '">' + safe(x.name) + ' (' + safe(x.location || '위치 미지정') + ')' + '</option>';
         }
       } else {
         optHtml = '<option value="" disabled selected>대여 가능한 비품이 없습니다 (모두 대여 중)</option>';
@@ -9163,7 +9160,7 @@ function openModal(mode, id){
         const a = assetFor(l.asset_id);
         const loc = a && a.location ? ' (보관: ' + a.location + ')' : '';
         return '<option value="' + safe(l.id) + '">' +
-          safe(l.asset_id) + ' · ' + safe(fmtName(l.asset_id)) +
+          safe(fmtName(l.asset_id)) +
           ' · ' + safe(l.borrower_name || '') + loc + '</option>';
       }).join('');
 
@@ -9225,7 +9222,7 @@ function openModal(mode, id){
 
       parts.push('<div class="extend-period-modal">');
       parts.push('<div class="extend-asset-header">');
-      parts.push('  <div style="font-size:15px;font-weight:700;color:var(--text-primary);margin-bottom:4px;">' + safe(fmtName(target.asset_id)) + ' <span class="asset-id">' + safe(target.asset_id) + '</span></div>');
+      parts.push('  <div style="font-size:15px;font-weight:700;color:var(--text-primary);margin-bottom:4px;">' + safe(fmtName(target.asset_id)) + '</div>');
       parts.push('  <div class="extend-current-status">대여자: <b>' + safe(target.borrower_name) + '</b> · ' + (info.isOverdue ? '<span style="color:#dc2626;font-weight:700;">⚠️ 현재 대여 기간 지남 (' + safe(info.text) + ')</span>' : '현재 예정일: <b>' + dateText(target.due_date) + '</b> (' + safe(info.text) + ')') + '</div>');
       parts.push('</div>');
 
@@ -9269,7 +9266,6 @@ function openModal(mode, id){
       parts.push('  <div class="modal-asset-info">');
       parts.push('    <div class="selected-asset-badge">');
       parts.push('      <span class="status return-pending">대여 반납</span>');
-      parts.push('      <span class="asset-id">' + safe(aId) + '</span>');
       parts.push('    </div>');
       parts.push('    <div class="selected-asset-title">' + safe(aName) + '</div>');
       parts.push('    <div class="selected-asset-sub">대여자: <b>' + safe(lBorrower) + '</b> · 대여일: ' + safe(lStartDate) + '</div>');
@@ -9864,7 +9860,7 @@ function friendlyError(err){
 
   if(code === '23505'){
     if(modalMode === 'borrow') return '이미 다른 사람이 대여한 비품입니다. 목록을 새로고침했습니다.';
-    if(modalMode === 'asset') return '이미 사용 중인 식별번호입니다.';
+    if(modalMode === 'asset') return '이미 등록된 비품입니다.';
   }
 
   if(code === '23503'){
@@ -21772,8 +21768,7 @@ function renderDashboardOverview(){
       const l = active[i];
       const isOverdue = l.due_date && l.due_date < today();
       rowsHtml += '<tr><td data-label="비품"><b>' + safe(fmtName(l.asset_id)) +
-        '</b><div class="asset-id">' + safe(l.asset_id) +
-        '</div></td><td data-label="대여자">' + safe(l.borrower_name) +
+        '</b></td><td data-label="대여자">' + safe(l.borrower_name) +
         '</td><td data-label="대여일">' + dateText(l.borrowed_at) +
         '</td><td data-label="상태">' + (isOverdue ? '<span class="status-chip overdue-chip">⚠️ 기간 지남</span>' : '<span class="status borrowed">대여 중</span>') + '</td></tr>';
     }
@@ -21872,7 +21867,7 @@ function renderDashLoans(){
     const actionBtn = buildSubLoanActionHtml(l, isReturned);
 
     html += '<tr>' +
-      '<td><b>' + safe(fmtName(l.asset_id)) + '</b><div class="asset-id">' + safe(l.asset_id) + '</div></td>' +
+      '<td><b>' + safe(fmtName(l.asset_id)) + '</b></td>' +
       '<td>' + safe(l.borrower_name) + '</td>' +
       '<td>' + dateText(l.borrowed_at) + '</td>' +
       '<td>' + (l.due_date ? dateText(l.due_date) : '-') + '</td>' +
@@ -21903,7 +21898,7 @@ function renderDashHistory(){
     sortedAssets.forEach(function(a){
       const opt = document.createElement('option');
       opt.value = a.id;
-      opt.textContent = a.name + ' (' + a.id + ')';
+      opt.textContent = a.name;
       assetFilterEl.appendChild(opt);
     });
   }
@@ -21938,7 +21933,7 @@ function renderDashHistory(){
     const isReturned = !!l.returned_at;
     const statusLabel = isReturned ? '<span class="status available">반납 완료</span>' : '<span class="status borrowed">대여 중</span>';
     html += '<tr>' +
-      '<td><b>' + safe(fmtName(l.asset_id)) + '</b><div class="asset-id">' + safe(l.asset_id) + '</div></td>' +
+      '<td><b>' + safe(fmtName(l.asset_id)) + '</b></td>' +
       '<td>' + safe(l.borrower_name) + '</td>' +
       '<td>' + dateText(l.borrowed_at) + '</td>' +
       '<td>' + (l.returned_at ? dateText(l.returned_at) : '-') + '</td>' +
@@ -22131,7 +22126,7 @@ function renderInvSubLoans(){
     const actionBtn = buildSubLoanActionHtml(l, isReturned);
 
     html += '<tr>' +
-      '<td><b>' + safe(fmtName(l.asset_id)) + '</b><div class="asset-id">' + safe(l.asset_id) + '</div></td>' +
+      '<td><b>' + safe(fmtName(l.asset_id)) + '</b></td>' +
       '<td>' + safe(l.borrower_name) + '</td>' +
       '<td>' + dateText(l.borrowed_at) + '</td>' +
       '<td>' + (l.due_date ? dateText(l.due_date) : '-') + '</td>' +
