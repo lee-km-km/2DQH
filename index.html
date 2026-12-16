@@ -116,7 +116,7 @@
         <span class="mod-icon">🔬</span>
         <span class="mod-label">연구장비</span>
       </button>
-      <button type="button" class="portal-module-btn" data-portal-module="inventory" id="btnModuleInventory" role="tab" aria-selected="false" title="연구실 소모품 재고 및 공용 비품 대여 관리">
+      <button type="button" class="portal-module-btn" data-portal-module="inventory" id="btnModuleInventory" role="tab" aria-selected="false" title="소모품 보관 위치 안내 및 공용 비품 대여 관리">
         <span class="mod-icon">📦</span>
         <span class="mod-label">비품·소모품</span>
       </button>
@@ -312,7 +312,7 @@
           <div class="toolbar" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
             <div class="search-input-box" style="flex:1;min-width:200px;">
               <span class="search-input-icon" aria-hidden="true">🔍</span>
-              <input id="assetSearch" aria-label="비품 검색" placeholder="비품명, 이니셜(m=멀티미터), 위치 검색...">
+              <input id="assetSearch" aria-label="비품 검색" placeholder="비품명, 분류(공구·측정공구), 보관 위치 검색...">
               <button id="btnClearSearch" class="btn-clear-search hidden" type="button" aria-label="검색어 지우기">✕</button>
             </div>
             <select id="assetFilter" aria-label="비품 상태 필터" class="hide-mobile">
@@ -422,7 +422,7 @@
             <div class="kpi-info">
               <span class="kpi-label">현재 대여 중</span>
               <div class="kpi-num" id="kpiDashLoanActive">0건</div>
-              <span class="kpi-sub" id="kpiDashLoanActiveSub">실시간 운용</span>
+              <span class="kpi-sub" id="kpiDashLoanActiveSub">현재 대여 중</span>
             </div>
           </div>
           <div class="eq-kpi-card">
@@ -430,7 +430,7 @@
             <div class="kpi-info">
               <span class="kpi-label">반납 지연 / 임박</span>
               <div class="kpi-num" id="kpiDashLoanOverdue">0건</div>
-              <span class="kpi-sub" id="kpiDashLoanOverdueSub">기한 확인 필요</span>
+              <span class="kpi-sub" id="kpiDashLoanOverdueSub">반납 기한 확인</span>
             </div>
           </div>
           <div class="eq-kpi-card">
@@ -450,19 +450,19 @@
         <!-- 통계 차트 위젯 -->
         <section class="panel chart-panel">
           <div class="panel-head">
-            <b>📊 인기 비품 TOP 5 &amp; 누적 대여 빈도</b>
+            <b>📊 자주 대여되는 비품 TOP 5</b>
             <span class="stat-badge" id="statTotalLoans">총 대여 0건</span>
           </div>
           <div class="chart-container" style="position: relative; height: 220px; padding: 12px 16px;">
             <div id="topAssetsEmptyNotice" class="empty hidden">대여 기록이 충분하지 않습니다.</div>
-            <canvas id="topAssetsChart" role="img" aria-label="연구실 비품별 누적 대여 빈도 TOP 5 차트"></canvas>
+            <canvas id="topAssetsChart" role="img" aria-label="자주 대여되는 비품 TOP 5 차트"></canvas>
           </div>
         </section>
 
         <div class="grid2">
           <section class="panel">
             <div class="panel-head">
-              <b>반납 임박 비품</b>
+              <b>현재 대여 중인 비품</b>
               <button class="text-btn" type="button" id="btnDashGotoLoans">대여 현황 바로가기</button>
             </div>
             <div id="dashboardLoans" class="table-wrap"></div>
@@ -500,7 +500,7 @@
       <div id="dashTabContentHistory" class="dash-tab-content hidden">
         <section class="panel">
           <div class="panel-head" style="display:flex;justify-content:space-between;align-items:center;">
-            <b>📜 전체 비품 대여 및 반납 히스토리</b>
+            <b>📜 전체 비품 대여·반납 이력</b>
             <span class="count-badge" id="dashHistoryBadge">총 0건</span>
           </div>
           <div class="toolbar" style="flex-wrap:wrap;gap:10px;align-items:center;padding:12px 16px;">
@@ -578,12 +578,12 @@
           <div class="toolbar">
             <div class="search-input-box">
               <span class="search-input-icon" aria-hidden="true">🔍</span>
-              <input id="consumableSearch" aria-label="소모품 및 시약 검색" placeholder="소모품명, 모델명, 제조사, 보관위치 검색...">
+              <input id="consumableSearch" aria-label="소모품 및 시약 검색" placeholder="소모품명, 규격, 보관 위치(선반·캐비닛) 검색...">
               <button id="btnClearConsumableSearch" class="btn-clear-search hidden" type="button" aria-label="검색어 지우기">✕</button>
             </div>
             <div class="view-mode-toggle" id="consumableViewModeToggle" role="group" aria-label="보기 모드 전환">
               <button type="button" class="btn-view-mode active" data-consumable-view="card" title="카드형 보기">📇 카드</button>
-              <button type="button" class="btn-view-mode" data-consumable-view="compact" title="컴팩트 목록형 보기">📋 컴팩트</button>
+              <button type="button" class="btn-view-mode" data-consumable-view="compact" title="목록형 보기">📋 목록형</button>
             </div>
           </div>
           <div id="consumableCategories" class="inventory-categories"></div>
@@ -2012,12 +2012,12 @@
             <span class="card-icon">🛠️</span>
             <div>
               <h4 class="card-title">공용 비품 대여 · 반납</h4>
-              <span class="card-badge bg-green">최대 3점 · 위치 안내</span>
+              <span class="card-badge bg-green">최대 3개 · 위치 안내</span>
             </div>
           </div>
           <div class="help-card-body">
             <ul class="help-card-list">
-              <li><b>간편 대여 신청</b>: <code>[비품]</code> 목록에서 공구·계측기의 <code>[⚡ 대여 신청]</code>을 누르면 1인 최대 3점까지 즉시 대여됩니다.</li>
+              <li><b>간편 대여 신청</b>: <code>[비품]</code> 목록에서 공구·계측기의 <code>[⚡ 대여 신청]</code>을 누르면 1인 최대 3개까지 즉시 대여됩니다.</li>
               <li><b>보관 위치 자동 안내</b>: 반납 시 원래 넣어두어야 할 캐비닛·선반 위치를 바로 안내해 제자리에 반납할 수 있습니다.</li>
               <li><b>+24시간 연장</b>: 반납 기한이 임박했을 때 <code>[+24시간 연장]</code> 버튼으로 기한을 연장할 수 있습니다.</li>
             </ul>
@@ -2035,7 +2035,7 @@
           <div class="help-card-body">
             <ul class="help-card-list">
               <li><b>보관 위치 빠른 검색</b>: 보호구(글러브 등), 배관·테이프 등의 보관 위치(호실·캐비닛/선반 번호)와 규격을 바로 찾습니다.</li>
-              <li><b>카드 · 목록 전환</b>: <code>[소모품]</code> 화면에서 <code>[📇 카드]</code> / <code>[📋 컴팩트]</code> 보기를 전환하고 분류별로 필요한 소모품 위치를 찾을 수 있습니다.</li>
+              <li><b>카드 · 목록 전환</b>: <code>[소모품]</code> 화면에서 <code>[📇 카드]</code> / <code>[📋 목록형]</code> 보기를 전환하고 분류별로 필요한 소모품 위치를 찾을 수 있습니다.</li>
             </ul>
           </div>
         </div>
@@ -2133,7 +2133,7 @@
             </button>
             <div class="faq-accordion-answer">
               <p>• <b>비품 대여/반납</b>: <code>[비품]</code>에서 <code>[⚡ 대여 신청]</code> 후 사용하고, 반납 시 안내된 원래 캐비닛·선반 위치에 반납해 주세요.</p>
-              <p>• <b>현장 QR 스캔</b>: 장비 본체나 시약장·비품함에 붙은 QR 코드를 휴대폰 카메라로 찍으면 해당 장비의 사용일지 또는 시약 취급일지 작성 화면으로 바로 열립니다.</p>
+              <p>• <b>현장 QR 스캔</b>: 장비 본체나 시약장·비품함에 붙은 QR 코드를 휴대폰 카메라로 찍으면 해당 장비의 사용일지, 비품 대여, 또는 시약 취급일지 화면으로 바로 열립니다.</p>
             </div>
           </div>
 

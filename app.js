@@ -1468,7 +1468,7 @@ function renderMetrics(){
     ['사용 가능', assets.filter(function(a){
       return statusFor(a) === 'available';
     }).length, '바로 대여 가능'],
-    ['반납 기한 초과', overdue.length, '확인이 필요한 품목']
+    ['반납 지연', overdue.length, '확인이 필요한 품목']
   ];
 
   // 소모품 입출고/재주문 알람 비활성화 (보관 위치 안내 전용 모드)
@@ -1514,7 +1514,7 @@ function renderDashboard(){
       rowsHtml += '<tr><td data-label="비품"><b>' + safe(fmtName(l.asset_id)) +
         '</b></td><td data-label="대여자">' + safe(l.borrower_name) +
         '</td><td data-label="대여일">' + dateText(l.borrowed_at) +
-        '</td><td data-label="상태">' + (isOverdue ? '<span class="status-chip overdue-chip">⚠️ 기간 지남</span>' : '<span class="status borrowed">대여 중</span>') + '</td></tr>';
+        '</td><td data-label="상태">' + (isOverdue ? '<span class="status-chip overdue-chip">⚠️ 반납 지연</span>' : '<span class="status borrowed">대여 중</span>') + '</td></tr>';
     }
 
     $('dashboardLoans').innerHTML = '<table aria-label="현재 대여 중인 비품"><thead><tr><th scope="col">비품</th><th scope="col">대여자</th><th scope="col">대여일</th><th scope="col">상태</th></tr></thead><tbody>' +
@@ -1828,7 +1828,7 @@ function renderInventory(){
         const borrowerBadgeText = isMine ? '내 대여' : safe(bName);
         cardMetaHtml += ' <span class="loan-user-tag ' + (isMine ? 'is-me' : '') + '">👤 ' + borrowerBadgeText + '</span>';
         if(isOverdue){
-          cardMetaHtml += ' <span class="loan-overdue-tag">⚠️ 기한초과</span>';
+          cardMetaHtml += ' <span class="loan-overdue-tag">⚠️ 반납 지연</span>';
         }
       }
 
@@ -1872,15 +1872,15 @@ function renderInventory(){
 
       if(info.isOverdue){
         bannerTitle = safe(l.borrower_name || '연구원') + '님, [' + safe(fmtName(l.asset_id)) + '] 반납 기한이 지났습니다';
-        bannerSub = '반납 기한이 <b>' + safe(info.text) + '</b> (지금 반납하거나 24시간 연장해 주세요)';
+        bannerSub = '반납 기한: <b>' + safe(info.text) + '</b> (지금 반납하거나 24시간 연장해 주세요)';
         bannerExtendBtn = '<button type="button" class="text-btn btn-banner-extend" data-extend-loan="' + l.id + '" title="대여 기한을 24시간 연장합니다">⏰ 24시간 연장</button>';
       } else if(info.canExtend){
         bannerTitle = safe(l.borrower_name || '연구원') + '님, [' + safe(fmtName(l.asset_id)) + '] 대여 중입니다';
-        bannerSub = '반납 기한까지 <b>' + safe(info.text) + '</b> (계속 사용하시려면 24시간 연장해 주세요)';
+        bannerSub = '반납 기한: <b>' + safe(info.text) + '</b> (계속 사용하시려면 24시간 연장해 주세요)';
         bannerExtendBtn = '<button type="button" class="text-btn btn-banner-extend" data-extend-loan="' + l.id + '" title="대여 기한을 24시간 연장합니다">⏰ 24시간 연장</button>';
       } else {
         bannerTitle = safe(l.borrower_name || '연구원') + '님, [' + safe(fmtName(l.asset_id)) + '] 대여 중입니다';
-        bannerSub = '반납 기한까지 <b>' + safe(info.text) + '</b> (24시간 미만 시 연장 버튼 활성화)';
+        bannerSub = '반납 기한: <b>' + safe(info.text) + '</b> (반납 24시간 전부터 연장 가능)';
         bannerExtendBtn = '';
       }
 
@@ -1902,10 +1902,10 @@ function renderInventory(){
     const bannerSlot = $('inventoryBannerSlot');
     if(bannerSlot){
       bannerSlot.innerHTML = personalBannerHtml;
-      $('inventoryRows').innerHTML = '<table aria-label="비품 목록"><thead><tr><th scope="col">비품명</th><th scope="col">분류</th><th scope="col">보관 위치</th><th scope="col">상태</th><th scope="col">현재 대여자</th><th scope="col">작업</th></tr></thead><tbody>' +
+      $('inventoryRows').innerHTML = '<table aria-label="비품 목록"><thead><tr><th scope="col">비품명</th><th scope="col">분류</th><th scope="col">보관 위치</th><th scope="col">상태</th><th scope="col">현재 대여자</th><th scope="col">관리</th></tr></thead><tbody>' +
         listHtml + '</tbody></table>';
     } else {
-      $('inventoryRows').innerHTML = personalBannerHtml + '<table aria-label="비품 목록"><thead><tr><th scope="col">비품명</th><th scope="col">분류</th><th scope="col">보관 위치</th><th scope="col">상태</th><th scope="col">현재 대여자</th><th scope="col">작업</th></tr></thead><tbody>' +
+      $('inventoryRows').innerHTML = personalBannerHtml + '<table aria-label="비품 목록"><thead><tr><th scope="col">비품명</th><th scope="col">분류</th><th scope="col">보관 위치</th><th scope="col">상태</th><th scope="col">현재 대여자</th><th scope="col">관리</th></tr></thead><tbody>' +
         listHtml + '</tbody></table>';
     }
   } else {
@@ -1935,7 +1935,7 @@ function updateBorrowCategory(category){
     select.disabled = false;
     $('saveModal').disabled = false;
   } else {
-    select.innerHTML = '<option value="" disabled selected>선택한 분류에 대여 가능한 비품이 없습니다 ("전체" 탭 권장)</option>';
+    select.innerHTML = '<option value="" disabled selected>선택한 분류에 현재 대여 가능한 비품이 없습니다</option>';
     select.disabled = true;
     $('saveModal').disabled = true;
   }
@@ -2262,7 +2262,7 @@ function renderLoans(){
       if(isReturned){
         statusCell = '<span class="status available">반납 완료</span>';
       } else if(info.isOverdue){
-        statusCell = '<span class="status-chip overdue-chip">⚠️ 기간 지남</span>';
+        statusCell = '<span class="status-chip overdue-chip">⚠️ 반납 지연</span>';
       } else {
         statusCell = '<span class="status borrowed">대여 중</span>';
       }
@@ -2270,7 +2270,7 @@ function renderLoans(){
       const returnOrDueCell = isReturned
         ? dateText(l.returned_at)
         : (info.isOverdue
-            ? '<span style="color:#b91c1c;font-weight:700;">' + dateText(l.due_date) + ' (지남)</span>'
+            ? '<span style="color:#b91c1c;font-weight:700;">' + dateText(l.due_date) + ' (지연)</span>'
             : dateText(l.due_date));
 
       loanHtml += '<tr data-status="' + (isReturned ? 'returned' : (info.isOverdue ? 'overdue' : 'active')) + '"' + (info.isOverdue && !isReturned ? ' class="row-overdue"' : '') + '>' +
@@ -2279,10 +2279,10 @@ function renderLoans(){
         '<td data-label="대여일">' + dateText(l.borrowed_at) + '</td>' +
         '<td data-label="상태">' + statusCell + '</td>' +
         '<td data-label="반납(예정)일">' + returnOrDueCell + '</td>' +
-        '<td data-label="처리">' + action + '</td></tr>';
+        '<td data-label="관리">' + action + '</td></tr>';
     }
 
-    $('loanRows').innerHTML = '<table aria-label="대여 현황"><thead><tr><th scope="col">비품</th><th scope="col">대여자</th><th scope="col">대여일</th><th scope="col">상태</th><th scope="col">반납(예정)일</th><th scope="col">처리</th></tr></thead><tbody>' +
+    $('loanRows').innerHTML = '<table aria-label="대여 현황"><thead><tr><th scope="col">비품</th><th scope="col">대여자</th><th scope="col">대여일</th><th scope="col">상태</th><th scope="col">반납(예정)일</th><th scope="col">관리</th></tr></thead><tbody>' +
       loanHtml + '</tbody></table>';
   } else {
     $('loanRows').innerHTML = '<div class="empty">' +
@@ -2314,6 +2314,12 @@ const CONSUMABLE_CATEGORIES = [
   '자주찾는 소모품',
   '보호구',
   '배관·테이프'
+];
+
+const CONSUMABLE_EDIT_CATEGORIES = [
+  '보호구',
+  '배관·테이프',
+  '일반소모품'
 ];
 
 function isReagentCategory(cat){
@@ -2623,7 +2629,7 @@ function renderConsumables(){
       matchCategory = !isReagentCategory(c.category);
     } else if(selectedConsumableCategory === '자주찾는 소모품'){
       // 자주찾는 소모품: 일상 핵심 소모품만 노출 (CS-001 ~ CS-010 등)
-      matchCategory = !isReagentCategory(c.category) && (c.is_common || c.isCommon || (c.code && /^CS-00[1-9]/.test(c.code)) || (c.id && /^CS-00[1-9]/.test(c.id)));
+      matchCategory = !isReagentCategory(c.category) && (c.is_common || c.isCommon || (c.code && /^CS-0(?:0[1-9]|10)$/.test(c.code)) || (c.id && /^CS-0(?:0[1-9]|10)$/.test(c.id)));
     } else if(isReagentCategory(selectedConsumableCategory)){
       const isReagent = isReagentCategory(c.category);
       if(!isReagent) return false;
@@ -2701,7 +2707,7 @@ function renderConsumables(){
         '</div>';
       }
     } else if(selectedConsumableCategory === '자주찾는 소모품'){
-      summaryHtml = '<div class="summary-line"><span class="summary-icon">⭐</span> 연구실 핵심 일상 소모품 <strong>' + filteredCount + '</strong>종 (글러브·와이퍼·테이프 등 위치 안내)</div>';
+      summaryHtml = '<div class="summary-line"><span class="summary-icon">⭐</span> 자주 찾는 소모품 <strong>' + filteredCount + '</strong>종 (글러브·와이퍼·테이프 등 보관 위치 안내)</div>';
     } else {
       summaryHtml = '<div class="summary-line"><span class="summary-icon">🏷️</span> <strong>' + safe(selectedConsumableCategory) + '</strong>: ' + filteredCount + '개 품목</div>';
     }
@@ -2759,9 +2765,9 @@ function renderConsumables(){
             '</div>' +
             '<div class="compact-row-bottom">' +
               getRoomBadgeHtml(c.location) +
-              '<span class="compact-sub-loc">📍 ' + safe(c.sub_location || '위치 지정') + '</span>' +
+              '<span class="compact-sub-loc">📍 ' + safe(c.sub_location || '상세 위치 미등록') + '</span>' +
               getMakerBadgeHtml(meta.maker) +
-              (meta.qty ? '<span class="maker-badge">재고: ' + safe(meta.qty) + '</span>' : '') +
+              (isReagentCategory(c.category) && meta.qty ? '<span class="maker-badge">수량: ' + safe(meta.qty) + '</span>' : '') +
             '</div>' +
           '</div>';
 
@@ -2813,12 +2819,11 @@ function renderConsumables(){
               '<h3 class="consumable-name">' + safe(c.name) + '</h3>' +
               (meta.cas ? '<div>' + getCasBadgeHtml(meta.cas) + '</div>' : '') +
             '</div>' +
-            '<span class="consumable-id-tag hide-mobile">' + safe(c.id) + '</span>' +
           '</div>' +
           '<div class="consumable-location-box">' +
             '<div class="location-breadcrumbs">' +
               getRoomBadgeHtml(c.location) +
-              '<span class="sub-loc-text">📍 ' + safe(c.sub_location || '위치 지정') + '</span>' +
+              '<span class="sub-loc-text">📍 ' + safe(c.sub_location || '상세 위치 미등록') + '</span>' +
             '</div>' +
           '</div>' +
           (spec ? '<div class="consumable-spec-text">💡 ' + safe(spec) + '</div>' : '');
@@ -2861,9 +2866,9 @@ function renderConsumables(){
     container.innerHTML = '<div class="consumables-empty-state">' +
       '<div class="empty-icon">🔍</div>' +
       '<h3>' + (q ? "'" + safe(q) + "' 검색 결과가 없습니다" : '등록된 소모품이 없습니다') + '</h3>' +
-      '<p>연구실에 새로 입고되었거나 위치가 등록되지 않았나요?</p>' +
+      '<p>찾으시는 소모품이 없거나 보관 위치가 아직 등록되지 않았나요?</p>' +
       '<div class="empty-actions">' +
-        (isAdmin() ? '<button type="button" class="btn primary" id="btnEmptyAddConsumable">＋ 새 소모품 위치 등록하기</button>' : '') +
+        (isAdmin() ? '<button type="button" class="btn primary" id="btnEmptyAddConsumable">＋ 소모품 등록</button>' : '') +
       '</div>' +
     '</div>';
   }
@@ -8901,7 +8906,7 @@ function openModal(mode, id){
           optHtml += '<option value="' + safe(x.id) + '">' + safe(x.name) + ' (' + safe(x.location || '위치 미지정') + ')' + '</option>';
         }
       } else {
-        optHtml = '<option value="" disabled selected>대여 가능한 비품이 없습니다 (모두 대여 중)</option>';
+        optHtml = '<option value="" disabled selected>현재 대여 가능한 비품이 없습니다</option>';
       }
       parts.push('<div class="form-grid">');
       parts.push('<label class="field full">대여 비품 선택 *<select name="asset_id" required ' + (avail.length === 0 ? 'disabled' : '') + '>' + optHtml + '</select></label>');
@@ -8942,18 +8947,21 @@ function openModal(mode, id){
       parts.push('<p>소모품 등록 및 수정은 관리자 로그인이 필요합니다.</p>');
     } else {
       const c = consumableFor(id);
-      const cat = c ? (c.category || '기판·박리') : '기판·박리';
+      const rawCat = c && c.category ? String(c.category).trim() : '';
+      const cat = (rawCat && rawCat !== '전체 소모품' && rawCat !== '자주찾는 소모품') ? rawCat : '일반소모품';
+      const editCats = CONSUMABLE_EDIT_CATEGORIES.slice();
+      if(cat && editCats.indexOf(cat) === -1) editCats.push(cat);
 
-      const catOpts = CONSUMABLE_CATEGORIES.map(function(k){
+      const catOpts = editCats.map(function(k){
         return '<option value="' + safe(k) + '" ' + (cat === k ? 'selected' : '') + '>' + safe(k) + '</option>';
       }).join('');
 
       parts.push('<div class="form-grid">');
-      parts.push('<label class="field full">소모품명 *<input name="name" required maxlength="160" value="' + safe(c ? c.name : '') + '" placeholder="예: 4인치 Si/SiO2 웨이퍼 (300nm)"></label>');
+      parts.push('<label class="field full">소모품명 *<input name="name" required maxlength="160" value="' + safe(c ? c.name : '') + '" placeholder="예: 라텍스/니트릴 글러브 (M), 킴와이프스"></label>');
       parts.push('<label class="field">분류 *<select name="category" required>' + catOpts + '</select></label>');
-      parts.push('<label class="field">보관 구역 (호실) *<input name="location" required maxlength="100" value="' + safe(c ? c.location : '') + '" placeholder="예: 클린룸 광학실, 화학실험실"></label>');
-      parts.push('<label class="field full">상세 위치 (캐비닛/선반) *<input name="sub_location" required maxlength="150" value="' + safe(c ? (c.sub_location || '') : '') + '" placeholder="예: 진공 데시케이터 A 2단, 시약장 1단"></label>');
-      parts.push('<label class="field full">규격 / 주의사항 (선택)<textarea name="specification" rows="2" maxlength="500" placeholder="예: P-type, 500µm 두께, 개봉 후 질소 퍼지">' + safe(c ? (c.specification || c.note || '') : '') + '</textarea></label>');
+      parts.push('<label class="field">보관 구역 (호실) *<input name="location" required maxlength="100" value="' + safe(c ? c.location : '') + '" placeholder="예: 클린룸 입구, 장비실, 화학실험실"></label>');
+      parts.push('<label class="field full">상세 위치 (캐비닛/선반) *<input name="sub_location" required maxlength="150" value="' + safe(c ? (c.sub_location || '') : '') + '" placeholder="예: 소모품 보관 캐비닛 2층, 공용 공구함 서랍 1단"></label>');
+      parts.push('<label class="field full">규격 / 주의사항 (선택)<textarea name="specification" rows="2" maxlength="500" placeholder="예: 파우더프리 100매, 개봉 후 밀봉 보관">' + safe(c ? (c.specification || c.note || '') : '') + '</textarea></label>');
       parts.push('</div>');
     }
   } else if(mode === 'chemicalLog'){
@@ -9210,8 +9218,8 @@ function openModal(mode, id){
       parts.push('  <label class="field-label" style="display:block;margin-bottom:6px;font-size:12.5px;font-weight:600;color:var(--text-secondary);">비품 상태 점검 및 메모 (선택)</label>');
       parts.push('  <div class="preset-chips-wrap" style="margin-bottom:8px;">');
       parts.push('    <button type="button" class="btn-preset-chip active" data-set-field="return_memo" data-set-val="이상 없음 (정상 반납)">✅ 이상 없음</button>');
-      parts.push('    <button type="button" class="btn-preset-chip" data-set-field="return_memo" data-set-val="소모품/부속품 보충 필요">⚠️ 부속품 보충 필요</button>');
-      parts.push('    <button type="button" class="btn-preset-chip" data-set-field="return_memo" data-set-val="장비 이상 / 수리 점검 요망">🚨 수리 점검 필요</button>');
+      parts.push('    <button type="button" class="btn-preset-chip" data-set-field="return_memo" data-set-val="부속품·배터리 보충 필요">⚠️ 부속품·배터리 보충</button>');
+      parts.push('    <button type="button" class="btn-preset-chip" data-set-field="return_memo" data-set-val="고장·파손 점검 필요">🚨 고장·파손 점검</button>');
       parts.push('  </div>');
       parts.push('  <input name="return_memo" maxlength="200" placeholder="기타 특이사항 메모 (선택사항, 생략 가능)" value="이상 없음 (정상 반납)">');
       parts.push('</div>');
@@ -9249,7 +9257,7 @@ function openModal(mode, id){
       parts.push('<div class="extend-period-modal">');
       parts.push('<div class="extend-asset-header">');
       parts.push('  <div style="font-size:15px;font-weight:700;color:var(--text-primary);margin-bottom:4px;">' + safe(fmtName(target.asset_id)) + '</div>');
-      parts.push('  <div class="extend-current-status">대여자: <b>' + safe(target.borrower_name) + '</b> · ' + (info.isOverdue ? '<span style="color:#dc2626;font-weight:700;">⚠️ 현재 대여 기간 지남 (' + safe(info.text) + ')</span>' : '현재 예정일: <b>' + dateText(target.due_date) + '</b> (' + safe(info.text) + ')') + '</div>');
+      parts.push('  <div class="extend-current-status">대여자: <b>' + safe(target.borrower_name) + '</b> · ' + (info.isOverdue ? '<span style="color:#dc2626;font-weight:700;">⚠️ 반납 지연 (' + safe(info.text) + ')</span>' : '현재 예정일: <b>' + dateText(target.due_date) + '</b> (' + safe(info.text) + ')') + '</div>');
       parts.push('</div>');
 
       parts.push('<div class="form-grid" style="margin-top:12px;">');
@@ -9491,7 +9499,6 @@ function openModal(mode, id){
   else if(mode === 'profile') btnText = '수정 내용 저장 (Save Changes)';
   else if(mode === 'login') btnText = 'Log In (로그인)';
   else if(mode === 'return') btnText = '✅ 반납 완료';
-  else if(mode === 'login') btnText = '로그인';
   else if(mode === 'editLoan') btnText = '수정 저장';
   else if(mode === 'extendPeriod') btnText = '✓ 기간 연장 완료';
   else if(mode === 'consumable') btnText = id ? '수정 저장' : '소모품 등록';
@@ -9516,12 +9523,14 @@ function openModal(mode, id){
     delBtnEl.classList.toggle('hidden', !canDelItem);
     delBtnEl.disabled = false;
     delBtnEl.onclick = canDelItem ? async function(){
-      const itemLabel = mode === 'asset' ? '비품/장비' : '소모품';
+      const itemLabel = mode === 'asset' ? '비품' : '소모품';
+      const targetObj = mode === 'asset' ? assetFor(id) : consumableFor(id);
+      const itemTitle = (targetObj && targetObj.name) ? targetObj.name : id;
       if(mode === 'asset' && loans.some(function(l){ return String(l.asset_id) === String(id) && !l.returned_at; })){
         toast('⚠️ 현재 대여 중인 비품은 삭제할 수 없습니다. 먼저 반납 처리해 주세요.');
         return;
       }
-      if(!confirm('[' + id + '] ' + itemLabel + '을(를) 완전히 삭제하시겠습니까?')) return;
+      if(!confirm('[' + itemTitle + '] ' + itemLabel + '을(를) 완전히 삭제하시겠습니까?')) return;
       delBtnEl.disabled = true;
       try {
         if(db && !isLocalMode){
@@ -9889,7 +9898,7 @@ function friendlyError(err){
   }
 
   if(code === '23503'){
-    return '선택하신 비품이 데이터베이스에 등록되어 있지 않습니다. seed_2dqh_assets.sql 스크립트를 Supabase SQL Editor에서 실행해 주세요.';
+    return '선택하신 비품이 아직 등록되어 있지 않습니다. 관리자에게 문의해 주세요.';
   }
 
   if(code === '42501'){
@@ -9897,7 +9906,7 @@ function friendlyError(err){
   }
 
   if(msg.includes('paused') || msg.includes('503') || (err && err.status === 503)){
-    return 'Supabase 데이터베이스가 일시 휴면(Paused) 상태입니다. Supabase 대시보드에서 Restore를 진행해 주세요.';
+    return '서버 데이터베이스가 일시 중지 상태입니다. 관리자에게 문의해 주세요.';
   }
 
   return msg || '요청 처리에 실패했습니다.';
@@ -11144,7 +11153,7 @@ function bindEvents(){
 
     if(target.dataset.resetMock){
       loadLocalStorage(true);
-      toast('테스트 비품 데이터 7종이 복구되었습니다.');
+      toast('기본 비품 목록이 복구되었습니다.');
       openModal('borrow');
       return;
     }
@@ -12113,7 +12122,7 @@ function calculateLoanStats(){
     const avg = (stats[aid].totalDays / cnt).toFixed(1);
     return {
       id: aid,
-      name: a ? a.name : ('미등록 (' + aid + ')'),
+      name: a ? a.name : '삭제된 비품',
       count: cnt,
       avgDays: avg
     };
@@ -21787,18 +21796,18 @@ function renderDashboardOverview(){
   if($('kpiDashLoanActiveSub')) $('kpiDashLoanActiveSub').textContent = active.length > 0 ? '실시간 대여 중' : '대여 없음';
 
   if($('kpiDashLoanOverdue')) $('kpiDashLoanOverdue').textContent = overdue.length + '건';
-  if($('kpiDashLoanOverdueSub')) $('kpiDashLoanOverdueSub').textContent = overdue.length > 0 ? '확인 및 반납 안내 필요' : '연체 없음 (양호)';
+  if($('kpiDashLoanOverdueSub')) $('kpiDashLoanOverdueSub').textContent = overdue.length > 0 ? '확인 및 반납 안내 필요' : '반납 지연 없음';
 
   if($('kpiDashLoanTotal')) $('kpiDashLoanTotal').textContent = loans.length + '건';
   if($('kpiDashLoanReturnSub')) $('kpiDashLoanReturnSub').textContent = '반납 완료 ' + returned.length + '건';
 
-  if($('statsSubBadge')) $('statsSubBadge').textContent = '총 비품 ' + assets.length + '종 · 실시간 대여 ' + active.length + '건';
+  if($('statsSubBadge')) $('statsSubBadge').textContent = '전체 비품 ' + assets.length + '개 · 현재 대여 ' + active.length + '건';
 
   // 2. 소모품 입출고·발주 비활성화에 따라 알림 배너 비움
   const notice = $('lowStockNotice');
   if(notice) notice.innerHTML = '';
 
-  // 3. 반납 임박 비품 리스트
+  // 3. 현재 대여 중인 비품 리스트
   if(active.length > 0){
     let rowsHtml = '';
     const limit = Math.min(active.length, 7);
@@ -21808,7 +21817,7 @@ function renderDashboardOverview(){
       rowsHtml += '<tr><td data-label="비품"><b>' + safe(fmtName(l.asset_id)) +
         '</b></td><td data-label="대여자">' + safe(l.borrower_name) +
         '</td><td data-label="대여일">' + dateText(l.borrowed_at) +
-        '</td><td data-label="상태">' + (isOverdue ? '<span class="status-chip overdue-chip">⚠️ 기간 지남</span>' : '<span class="status borrowed">대여 중</span>') + '</td></tr>';
+        '</td><td data-label="상태">' + (isOverdue ? '<span class="status-chip overdue-chip">⚠️ 반납 지연</span>' : '<span class="status borrowed">대여 중</span>') + '</td></tr>';
     }
     if($('dashboardLoans')){
       $('dashboardLoans').innerHTML = '<table aria-label="현재 대여 중인 비품"><thead><tr><th scope="col">비품</th><th scope="col">대여자</th><th scope="col">대여일</th><th scope="col">상태</th></tr></thead><tbody>' +
@@ -21852,9 +21861,9 @@ function buildSubLoanActionHtml(l, isReturned){
   }
   let actionBtn = '';
   if(!isReturned){
-    actionBtn += '<button class="btn btn-sm" type="button" data-extend-loan="' + safe(l.id) + '" title="대여 기한을 24시간 연장합니다" style="margin-right:4px;">24h 연장</button>';
+    actionBtn += '<button class="btn btn-sm" type="button" data-extend-loan="' + safe(l.id) + '" title="대여 기한을 24시간 연장합니다" style="margin-right:4px;">24시간 연장</button>';
     actionBtn += '<button class="btn btn-sm" type="button" data-extend-custom="' + safe(l.id) + '" title="원하는 반납 예정일로 연장합니다" style="margin-right:4px;">기간 연장</button>';
-    actionBtn += '<button class="btn btn-sm" type="button" data-return="' + safe(l.id) + '">반납 처리</button>';
+    actionBtn += '<button class="btn btn-sm" type="button" data-return="' + safe(l.id) + '">반납</button>';
   } else {
     actionBtn += '<span class="status available">반납 완료</span>';
   }
@@ -22156,7 +22165,7 @@ function renderInvSubLoans(){
     if(isReturned){
       statusBadge = '<span class="status available">반납 완료</span>';
     } else if(deadlineInfo.isOverdue){
-      statusBadge = '<span class="status-chip overdue-chip">⚠️ 기한 초과</span>';
+      statusBadge = '<span class="status-chip overdue-chip">⚠️ 반납 지연</span>';
     } else {
       statusBadge = '<span class="status borrowed">대여 중</span>';
     }
