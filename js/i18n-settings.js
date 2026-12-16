@@ -1198,7 +1198,6 @@
     ['회원·권한 · HRXRD VIP · 미작성 일지 정리', 'Members · Permissions · HR-XRD VIP · Unlogged Cleanup'],
     ['관리자 회원정보 (Admin)', 'Admin Profile'],
     ['🚪 로그아웃', '🚪 Log Out'],
-    ['💡 일반 연구원: 개인 아이디 · 관리자(기술원): ', '💡 Researcher: personal ID · Admin (Technician): '],
     [' 또는 ', ' or '],
     [' 입력', '']
   ];

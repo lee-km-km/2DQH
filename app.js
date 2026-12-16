@@ -9358,7 +9358,6 @@ function openModal(mode, id){
     parts.push('</div>');
 
     parts.push('<label class="field">User ID / Email (아이디 또는 이메일) *<input name="username" required placeholder="User ID or Email" autocomplete="username"></label>');
-    parts.push('<p style="margin:6px 0 0;font-size:11.5px;color:var(--ink-light,#64748b);line-height:1.4;">💡 일반 연구원: 개인 아이디 · 관리자(기술원): <b>2DQH</b> 또는 <b>admin</b> 입력</p>');
     parts.push('<label class="field" style="margin-top:10px">Password (비밀번호) *<input name="password" type="password" required autocomplete="current-password" placeholder="Password"></label>');
 
     parts.push('<div style="display:flex;justify-content:flex-end;align-items:center;margin-top:10px;">');
