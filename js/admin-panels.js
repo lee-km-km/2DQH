@@ -32,13 +32,13 @@ function renderMembersPanelContent(panel, list, isSyncing){
 
   const emptyMessage = isSyncing
     ? '⏳ 회원 정보를 불러오는 중...'
-    : '등록된 일반 회원이 아직 0명입니다.<br><span style="font-size:12px;">(기본 내장 관리자 계정은 제외되며, 연구원이 회원가입 시 이곳에 표시됩니다.)</span>';
+    : '등록된 연구원 회원이 아직 없습니다.<br><span style="font-size:12px;">(연구원이 회원가입하면 이곳에 표시되며, 소속 정보와 시간외 사용 권한을 관리할 수 있습니다.)</span>';
 
   panel.innerHTML =
     '<details open>' +
       '<summary style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;cursor:pointer;list-style:none;">' +
         '<div><h3 style="margin:0;font-size:15px;font-weight:800;color:var(--ink);">👥 회원 관리 (' + list.length + '명' + (isSyncing ? ' · 동기화 중...' : '') + ')</h3>' +
-        '<span style="font-size:12px;color:var(--ink-light);">Supabase(user_profiles) 및 웹 가입 회원 조회 · 소속 구분 수정 · 시간외 제한 장비 허가</span></div>' +
+        '<span style="font-size:12px;color:var(--ink-light);">가입 연구원 조회 · 소속 구분 수정 · 시간외 사용 허가 관리</span></div>' +
       '</summary>' +
       '<div class="table-wrap" style="margin-top:12px;overflow-x:auto;-webkit-overflow-scrolling:touch;">' +
         '<table style="width:100%;border-collapse:collapse;font-size:12.5px;">' +
@@ -128,7 +128,7 @@ function renderMembersPanelContent(panel, list, isSyncing){
             role: target.role || 'researcher', updated_at: new Date().toISOString()
           }, { onConflict: 'username' });
           if(profUpErr){
-            toast('⚠️ Supabase 회원 수정 실패: ' + profUpErr.message);
+            toast('⚠️ 회원 정보 수정 실패: ' + profUpErr.message);
             return;
           }
         }
@@ -388,14 +388,14 @@ window.renderAdminUnloggedPanel = function(){
   panel.innerHTML =
     '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">' +
       '<div>' +
-        '<h3 style="margin:0;font-size:16px;font-weight:800;">🧹 미작성 예약 일지 일괄 점검·정리 (' + filtered.length + '건)</h3>' +
-        '<p style="margin:4px 0 0;font-size:12.5px;color:var(--ink-light);">SESS·자체 예약 후 일지가 미작성된 내역을 확정/제외하고, 가입 회원·이전 이력을 기준으로 소속·지도교수를 자동 보완합니다.</p>' +
+        '<h3 style="margin:0;font-size:15.5px;font-weight:800;">🧹 미작성 사용일지 정리 (' + filtered.length + '건)</h3>' +
+        '<p style="margin:4px 0 0;font-size:12.5px;color:var(--ink-light);">예약 후 사용일지가 작성되지 않은 내역을 사용 확정 또는 미사용 제외로 정리하고, 소속·지도교수 정보를 보완합니다.</p>' +
       '</div>' +
       '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">' +
-        '<label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--ink-light);cursor:pointer;margin-right:4px;"><input type="checkbox" id="chkOverwriteWithProfile" /> 기존 값도 회원정보로 덮어쓰기</label>' +
-        '<button type="button" id="btnBatchEnrichLogs" class="btn btn-sm" style="background:#7c3aed;color:#fff;border:none;font-weight:700;">🪄 사람정보 일괄 보완</button>' +
-        '<button type="button" id="btnBatchConfirmUnlog" class="btn btn-sm btn-adm-batch-confirm">✅ 선택 건 정상 확정</button>' +
-        '<button type="button" id="btnBatchExcludeUnlog" class="btn btn-sm btn-adm-batch-exclude">🗑️ 선택 건 취소/제외</button>' +
+        '<label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--ink-light);cursor:pointer;margin-right:4px;"><input type="checkbox" id="chkOverwriteWithProfile" /> 기존 입력값도 회원 정보로 덮어쓰기</label>' +
+        '<button type="button" id="btnBatchEnrichLogs" class="btn btn-sm" style="background:#7c3aed;color:#fff;border:none;font-weight:700;">🪄 소속·지도교수 보완</button>' +
+        '<button type="button" id="btnBatchConfirmUnlog" class="btn btn-sm btn-adm-batch-confirm">✅ 선택 건 사용 확정</button>' +
+        '<button type="button" id="btnBatchExcludeUnlog" class="btn btn-sm btn-adm-batch-exclude">🗑️ 선택 건 미사용 제외</button>' +
       '</div>' +
     '</div>' +
     '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">' +
@@ -411,9 +411,9 @@ window.renderAdminUnloggedPanel = function(){
       '<label class="adm-archive-toggle"><input type="checkbox" id="chkAdminUnlogArchive"' + (_adminUnloggedArchive ? ' checked' : '') + ' /> 과거 전체 기간 포함</label>' +
     '</div>' +
     (shown.length === 0
-      ? '<div style="padding:24px;text-align:center;color:var(--ink-light);background:var(--bg-subtle);border-radius:8px;">정리할 미작성 예약 일지가 없습니다.</div>'
+      ? '<div style="padding:24px;text-align:center;color:var(--ink-light);background:var(--bg-subtle);border-radius:8px;">정리할 미작성 사용일지가 없습니다.</div>'
       : '<div class="adm-unlogged-scroll" style="overflow-x:auto;max-height:420px;overflow-y:auto;"><table class="table adm-unlogged-table" style="width:100%;font-size:13px;">' +
-          '<thead><tr><th style="width:36px;text-align:center;"><input type="checkbox" id="chkAllUnlog" /></th><th>장비</th><th>사용일</th><th>시간</th><th>예약자 · 구분</th><th>소속 / 지도교수</th><th>예약번호</th><th>처리</th></tr></thead>' +
+          '<thead><tr><th style="width:36px;text-align:center;"><input type="checkbox" id="chkAllUnlog" /></th><th>장비</th><th>사용일</th><th>시간</th><th>예약자</th><th>소속 / 지도교수</th><th>예약번호</th><th>처리</th></tr></thead>' +
           '<tbody>' + rowsHtml + '</tbody>' +
         '</table></div>' +
         (filtered.length > 100 ? '<div style="margin-top:8px;font-size:12px;color:var(--ink-light);">* 상위 100건만 표시됩니다 (월별 필터 또는 검색을 이용하세요).</div>' : ''));
@@ -539,7 +539,7 @@ window.renderAdminUnloggedPanel = function(){
     toast(action === 'confirm' ? ('✓ ' + items.length + '건 정상 가동으로 확정했습니다.') : ('✓ ' + items.length + '건 취소/미사용 처리하여 제외했습니다.'));
     renderAdminUnloggedPanel();
     } catch(err){
-      toast('⚠️ 처리 실패: ' + (err && err.message ? err.message : 'Supabase 권한 또는 네트워크를 확인하세요.'));
+      toast('⚠️ 처리 실패: ' + (err && err.message ? err.message : '권한 또는 네트워크 상태를 확인하세요.'));
     }
   }
 
@@ -573,7 +573,7 @@ window.renderAdminUnloggedPanel = function(){
     btnEnrich.disabled = true;
     try {
       const r = await window.LabUserResolver.enrichStoredLogs({ overwriteWithProfile: overwrite });
-      toast('✓ 사람정보 보완 완료: 로컬 ' + r.localUpdated + '건 · DB ' + r.dbUpdated + '건' + (r.skippedAmbiguous ? (' (동명이인 ' + r.skippedAmbiguous + '건 보류)') : ''));
+      toast('✓ 소속·지도교수 보완 완료: ' + r.localUpdated + '건 반영 (서버 ' + r.dbUpdated + '건)' + (r.skippedAmbiguous ? (' · 동명이인 ' + r.skippedAmbiguous + '건 보류') : ''));
       renderAdminUnloggedPanel();
       if(typeof renderXrdLogs === 'function') renderXrdLogs();
       if(typeof renderEquipmentAnalyticsDashboard === 'function') renderEquipmentAnalyticsDashboard();
@@ -634,7 +634,7 @@ window.renderAdminEquipmentConfigsPanel = function(){
         return '<option value="' + safe(k) + '"' + (cfg.layoutGroup === k ? ' selected' : '') + '>' + safe(layouts[k].badge) + '</option>';
       }).join('');
       return '<tr data-cfg-eq-row="' + safe(cfg.canonicalId || cfg.id) + '">' +
-        '<td><b>' + safe(cfg.code) + '</b><div style="font-size:11px;color:var(--ink-light);">' + safe(cfg.name) + '</div><code style="font-size:10.5px;color:#2563eb;">' + safe(cfg.tableName) + '</code></td>' +
+        '<td><b>' + safe(cfg.code) + '</b><div style="font-size:11px;color:var(--ink-light);">' + safe(cfg.name) + '</div>' + (cfg.location ? '<div style="font-size:11px;color:var(--ink-light);opacity:0.85;">📍 ' + safe(cfg.location) + '</div>' : '') + '</td>' +
         '<td><select class="cfg-layout-sel" style="height:32px;border-radius:6px;border:1px solid var(--border);padding:2px 6px;">' + layoutOpts + '</select></td>' +
         '<td><select class="cfg-tier-sel" style="height:32px;border-radius:6px;border:1px solid var(--border);padding:2px 6px;">' +
           '<option value="1"' + (cfg.tier === 1 ? ' selected' : '') + '>상세일지</option>' +
@@ -664,13 +664,13 @@ window.renderAdminEquipmentConfigsPanel = function(){
   panel.innerHTML =
     '<details' + (wasOpen ? ' open' : '') + '>' +
       '<summary style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;cursor:pointer;list-style:none;">' +
-        '<div><h3 id="admEqCfgTitle" style="margin:0;font-size:15.5px;font-weight:800;color:var(--ink);">⚙️ 연구장비 37종 운영 · 공지 · 예약 설정 (' + configs.length + '대)</h3>' +
-        '<span style="font-size:12px;color:var(--ink-light);">장비별 양식(⚙️), 일지 방식, 카테고리, 예약 캘린더, 공지사항을 즉시 수정·저장합니다.</span></div>' +
+        '<div><h3 id="admEqCfgTitle" style="margin:0;font-size:15.5px;font-weight:800;color:var(--ink);">⚙️ 연구장비 운영 · 예약 · 공지 설정 (' + configs.length + '대)</h3>' +
+        '<span style="font-size:12px;color:var(--ink-light);">장비별 운영 상태, 예약 캘린더, 시간외 사용 제한, 전용 공지 및 입력 양식을 관리합니다.</span></div>' +
       '</summary>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0;">' +
-        '<input type="search" id="admEqCfgSearch" value="' + safe(_admEqCfgQuery) + '" placeholder="장비명, 코드, 테이블명 검색..." style="flex:1;min-width:180px;padding:6px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;" />' +
+        '<input type="search" id="admEqCfgSearch" value="' + safe(_admEqCfgQuery) + '" placeholder="장비명, 모델명, 위치 검색..." style="flex:1;min-width:180px;padding:6px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;" />' +
         '<select id="admEqCfgLayoutSel" style="padding:6px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;">' +
-          '<option value="all">전체 레이아웃(5종)</option>' +
+          '<option value="all">전체 분류</option>' +
           Object.keys(layouts).map(function(k){ return '<option value="' + safe(k) + '"' + (_admEqCfgLayout === k ? ' selected' : '') + '>' + safe(layouts[k].badge) + '</option>'; }).join('') +
         '</select>' +
         '<select id="admEqCfgTierSel" style="padding:6px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;">' +
@@ -682,7 +682,7 @@ window.renderAdminEquipmentConfigsPanel = function(){
       '</div>' +
       '<div class="adm-eq-cfg-scroll" style="overflow-x:auto;max-height:460px;overflow-y:auto;padding:0 8px 8px 0;">' +
         '<table class="adm-eq-cfg-table">' +
-          '<thead><tr><th>장비 / 테이블</th><th>카테고리 레이아웃</th><th>일지 방식</th><th>상태</th><th>예약</th><th>시간외제한</th><th>전용 공지사항</th><th>문의처</th><th>저장</th></tr></thead>' +
+          '<thead><tr><th>장비</th><th>장비 분류</th><th>일지 방식</th><th>상태</th><th>예약</th><th>시간외 제한</th><th>전용 공지사항</th><th>문의처</th><th>관리</th></tr></thead>' +
           '<tbody id="admEqCfgTbody">' + (rowsHtml || '<tr><td colspan="9" style="text-align:center;padding:20px;color:var(--ink-light);">조건에 맞는 장비가 없습니다.</td></tr>') + '</tbody>' +
         '</table>' +
       '</div>' +
@@ -749,7 +749,7 @@ window.renderAdminEquipmentConfigsPanel = function(){
     const filtered = filterConfigs();
     const tbody = $('admEqCfgTbody');
     const titleEl = $('admEqCfgTitle');
-    if(titleEl) titleEl.textContent = '⚙️ 연구장비 37종 운영 · 공지 · 예약 설정 (' + filtered.length + '대)';
+    if(titleEl) titleEl.textContent = '⚙️ 연구장비 운영 · 예약 · 공지 설정 (' + filtered.length + '대)';
     if(tbody){
       tbody.innerHTML = buildRowsHtml(filtered) || '<tr><td colspan="9" style="text-align:center;padding:20px;color:var(--ink-light);">조건에 맞는 장비가 없습니다.</td></tr>';
       bindRowButtons();
