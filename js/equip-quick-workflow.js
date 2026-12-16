@@ -87,6 +87,19 @@
     return bar;
   }
 
+  function formatQuickUserAffil(u){
+    if(!u) return '';
+    const base = String(u.affiliation || '').trim();
+    const ctr = String(u.is_center || '').trim();
+    const cmp = String(u.campus_type || '').trim();
+    const dept = String(u.is_energy_dept || '').trim();
+    const tags = [ctr, cmp, dept].filter(Boolean);
+    if(base && tags.length) return base + ' (' + tags.join('/') + ')';
+    if(base) return base;
+    if(ctr === '연구단 소속') return '2DQH (' + tags.join('/') + ')';
+    return tags.join(' · ');
+  }
+
   async function syncActiveFromSupabase(eqId){
     if(typeof db === 'undefined' || !db) return;
     try {
@@ -103,7 +116,7 @@
           map[eqId] = {
             remoteId: row.id,
             user: row.user_name || '연구원',
-            affiliation: row.affiliation || '2DQH',
+            affiliation: row.affiliation || '',
             startMs: meta.startMs || Date.now(),
             startTimeText: meta.startTimeText || '',
             logId: meta.logId || ''
@@ -266,16 +279,14 @@
       const eqObj = (researchEquipments || []).find(function(e){ return e.id === eqId; });
       const eqCode = eqObj ? eqObj.code : eqId;
       const logId = 'LOG-' + now.getTime();
-      const affilStr = curUser
-        ? (curUser.affiliation || '2DQH') + ' (' + (curUser.is_center || '연구단 소속') + '/' + (curUser.campus_type || '교내') + '/' + (curUser.is_energy_dept || '에너지과학과') + ')'
-        : '2DQH';
+      const affilStr = formatQuickUserAffil(curUser);
 
       map[eqId] = {
         user: myName,
-        affiliation: curUser ? (curUser.affiliation || '2DQH') : '2DQH',
-        is_center: curUser ? (curUser.is_center || '연구단 소속') : '연구단 소속',
-        campus_type: curUser ? (curUser.campus_type || '교내') : '교내',
-        is_energy_dept: curUser ? (curUser.is_energy_dept || '에너지과학과') : '에너지과학과',
+        affiliation: curUser ? (curUser.affiliation || '') : '',
+        is_center: curUser ? (curUser.is_center || '') : '',
+        campus_type: curUser ? (curUser.campus_type || '') : '',
+        is_energy_dept: curUser ? (curUser.is_energy_dept || '') : '',
         startMs: now.getTime(),
         startTimeText: pad(now.getHours()) + ':' + pad(now.getMinutes()),
         logId: logId
@@ -712,7 +723,7 @@
       const eqTable = (eqCfg && eqCfg.tableName) || ((typeof getEquipmentLogTable === 'function') ? getEquipmentLogTable(eqId) : 'equipment_sessions');
       const nowD = new Date(nowMs);
       const endTimeText = pad(nowD.getHours()) + ':' + pad(nowD.getMinutes());
-      const affilStr = curUse.affiliation + ' (' + curUse.is_center + '/' + curUse.campus_type + '/' + curUse.is_energy_dept + ')';
+      const affilStr = formatQuickUserAffil(curUse) || formatQuickUserAffil(curUser);
       const noteStr = isXrd
         ? (sampleName ? sampleName + ' | ' : '') + align + ' / ' + scanType + (detail ? ' | ' + detail : '')
         : (sampleName ? '시료: ' + sampleName + ' | ' : '') + (scanType ? '[' + scanType + '] ' : '') + (cond ? '[' + cond + '] ' : '') + detail;

@@ -1413,6 +1413,9 @@ async function loadData(force){
     }
     _lastRemoteLoadAt = Date.now();
     render();
+    if(typeof renderEquipmentAnalyticsDashboard === 'function' && typeof currentHubView !== 'undefined' && currentHubView === 'analytics'){
+      renderEquipmentAnalyticsDashboard();
+    }
   }catch(e){
     // 예외 발생 시 로컬 캐시로 자동 전환 및 배지 갱신
     console.warn('DB 통신 예외 발생, 로컬 모드로 전환합니다:', e);
@@ -4079,7 +4082,7 @@ function getXrdExportData(){
     const dateStr = normalizeExportDate(l.used_on || '');
     const resNo = l.reservation_no || '';
     const userName = l.user_name || '';
-    const affil = l.affiliation || '2DQH';
+    const affil = l.affiliation || '미분류';
     const prof = l.professor || '';
     const startTm = l.start_time ? String(l.start_time).slice(0, 5) : '';
     const endTm = l.end_time ? String(l.end_time).slice(0, 5) : '';
@@ -4741,6 +4744,8 @@ function renderEquipmentTestSessions(code){
   }
 
   box.classList.remove('hidden');
+  const _cardResolver = (window.LabUserResolver && typeof window.LabUserResolver.resolveRecord === 'function') ? window.LabUserResolver : null;
+  const _cardDir = (_cardResolver && typeof _cardResolver.buildPersonDirectory === 'function') ? _cardResolver.buildPersonDirectory() : null;
   let html = '<div class="eq-test-sessions-container">';
   matches.forEach(function(s){
     const paramChips = [];
@@ -4781,7 +4786,13 @@ function renderEquipmentTestSessions(code){
 
     html += '  <div class="eq-test-meta-info">';
     html += '    <span>📅 ' + safe(s.used_on || today()) + ' ' + safe(s.start_time || '') + (s.end_time ? ' ~ ' + safe(s.end_time) : '') + ' (' + (s.duration_min || 0) + '분)</span>';
-    html += '    <span>👤 ' + safe(s.user_name || '연구원') + ' (' + safe(s.affiliation || '2DQH') + (s.professor ? ' · ' + safe(s.professor) : '') + ')</span>';
+    const cardRes = _cardResolver ? _cardResolver.resolveRecord(s, _cardDir, { overrideWeakDefault: true }) : null;
+    const cardAffil = (cardRes && cardRes.affiliation) || s.affiliation || '미분류';
+    const cardProf = (cardRes && cardRes.professor) || s.professor || '';
+    const logBadges = (_cardResolver && cardRes && typeof _cardResolver.renderOriginAndCampusBadges === 'function')
+      ? (' ' + _cardResolver.renderOriginAndCampusBadges(cardRes, { showSource: false }))
+      : '';
+    html += '    <span>👤 ' + safe(s.user_name || '연구원') + ' (' + safe(cardAffil) + (cardProf ? ' · ' + safe(cardProf) : '') + ')' + logBadges + '</span>';
     if(s.scan_type){
       html += '    <span class="eq-test-mode-pill">🔬 ' + safe(s.scan_type) + '</span>';
     }
@@ -4923,14 +4934,14 @@ function openEquipmentTestDrive(code, editSessionOrId){
     formHtml += '  </div>';
     formHtml += '  <div class="xrd-grid xrd-c3 hidden" id="modalUserInputsGrid" style="margin-top:6px;">';
     formHtml += '    <label class="xrd-mini">사용자 이름<input name="user_name" value="' + safe(uNameVal) + '" placeholder="사용자 성명" required></label>';
-    formHtml += '    <label class="xrd-mini">소속 연구실<input name="affiliation" value="' + safe(uAffilVal) + '" placeholder="e.g. 2DQH"></label>';
+    formHtml += '    <label class="xrd-mini">소속 연구실<input name="affiliation" value="' + safe(uAffilVal) + '" placeholder="예: 에너지과학과, 신소재공학과, 2DQH"></label>';
     formHtml += '    <label class="xrd-mini">지도교수<input name="professor" value="' + safe(uProfVal) + '" placeholder="e.g. 신현석 교수님"></label>';
     formHtml += '  </div>';
   } else {
     const userReadOnlyAttr = isSelfEditSess ? ' readonly style="background:var(--bg-subtle,#f1f5f9);color:var(--ink-light,#64748b);"' : '';
     formHtml += '  <div class="xrd-grid xrd-c3" id="modalUserInputsGrid">';
     formHtml += '    <label class="xrd-mini">사용자 이름<input name="user_name" value="' + safe(uNameVal) + '" placeholder="사용자 성명" required' + userReadOnlyAttr + '></label>';
-    formHtml += '    <label class="xrd-mini">소속 연구실<input name="affiliation" value="' + safe(uAffilVal) + '" placeholder="e.g. 2DQH"></label>';
+    formHtml += '    <label class="xrd-mini">소속 연구실<input name="affiliation" value="' + safe(uAffilVal) + '" placeholder="예: 에너지과학과, 신소재공학과, 2DQH"></label>';
     formHtml += '    <label class="xrd-mini">지도교수<input name="professor" value="' + safe(uProfVal) + '" placeholder="e.g. 신현석 교수님"></label>';
     formHtml += '  </div>';
   }
@@ -5819,6 +5830,8 @@ function getUnifiedEquipmentSessions(){
         user_name: l.user_name || '',
         affiliation: l.affiliation || '',
         professor: l.professor || '',
+        campus_type: l.campus_type || '',
+        is_center: l.is_center || '',
         sample_name: l.sample_name || '',
         sample_count: l.sample_count != null ? l.sample_count : (isUnloggedRow ? 0 : 1),
         scan_type: l.scan_type || '',
@@ -5864,6 +5877,8 @@ function getUnifiedEquipmentSessions(){
         user_name: s.user_name || '',
         affiliation: s.affiliation || '',
         professor: s.professor || '',
+        campus_type: s.campus_type || '',
+        is_center: s.is_center || '',
         sample_name: s.sample_name || '',
         sample_count: s.sample_count != null ? s.sample_count : (isUnloggedRow ? 0 : 1),
         scan_type: s.scan_type || '',
@@ -6034,7 +6049,7 @@ function renderEquipmentAnalyticsScopeChips(precomputedSessions){
       if(k1){ if(!eqStats[k1]) eqStats[k1] = { c: 0, m: 0 }; eqStats[k1].c++; eqStats[k1].m += d; }
       if(k2 && k2 !== k1){ if(!eqStats[k2]) eqStats[k2] = { c: 0, m: 0 }; eqStats[k2].c++; eqStats[k2].m += d; }
     });
-    let optHtml = '<option value="all">🌐 전체 연구장비 통합 개요 (' + researchEquipments.length + '대 · ' + allSessions.length + '건)</option>';
+    let optHtml = '<option value="all">🌐 전체 연구장비 통합 (' + researchEquipments.length + '대 · ' + allSessions.length + '건)</option>';
     researchEquipments.forEach(function(eq){
       const isSel = (selectedAnalyticsEquipmentId === eq.id);
       const st = eqStats[eq.id] || eqStats[eq.code] || { c: 0, m: 0 };
@@ -6075,7 +6090,7 @@ function renderEquipmentAnalyticsScopeChips(precomputedSessions){
     }
   }
 
-  const periodName = selectedAnalyticsPeriod === 'week' ? '주간 가동 추이 분석' : (selectedAnalyticsPeriod === 'month' ? '월별 가동 실적 분석' : '연간 가동 실적 분석');
+  const periodName = selectedAnalyticsPeriod === 'week' ? '주간 가동 추이' : (selectedAnalyticsPeriod === 'month' ? '월별 가동 실적' : '연간 누적 실적');
   if(periodDescEl){
     periodDescEl.textContent = currentCalendarYear + '년 ' + periodName;
   }
@@ -6359,13 +6374,13 @@ function renderEquipmentUtilizationPanel(allSessions){
 
   panel.innerHTML =
     '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;padding-bottom:10px;border-bottom:1px dashed var(--border);">' +
-      '<div><h3 style="margin:0;font-size:15px;font-weight:800;color:var(--ink);">📊 장비별 가동률 및 활용/비활용 통계</h3>' +
-      '<span style="font-size:12px;color:var(--ink-light);">기준: 최근 4주 160h · 연간(1/1~) 2,000h · SESS 이용료(result.do) 자동 연동 / CSV 우선</span></div>' +
+      '<div><h3 style="margin:0;font-size:15px;font-weight:800;color:var(--ink);">📊 장비별 가동률 및 소속별 사용 시간</h3>' +
+      '<span style="font-size:12px;color:var(--ink-light);">기준: 최근 4주 160h · 연간(1/1~) 2,000h · SESS 기준 이용료 자동 반영 (CSV 우선)</span></div>' +
       '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
         '<label for="inputSessAsisExcel" class="btn btn-sm" style="background:#d97706;color:#ffffff;border:none;font-weight:700;padding:7px 12px;border-radius:8px;cursor:pointer;margin:0;">📤 SESS 예약 엑셀(.xlsx/.csv)</label>' +
         '<input type="file" id="inputSessAsisExcel" accept=".xlsx,.xls,.csv" style="display:none;">' +
-        ((typeof isAdmin === 'function' && isAdmin()) ? '<button type="button" id="btnEnrichUtilLogs" class="btn btn-sm" style="background:#7c3aed;color:#ffffff;border:none;font-weight:700;padding:7px 12px;border-radius:8px;cursor:pointer;">🪄 사람정보 자동 보완</button>' : '') +
-        '<label for="inputEquipCostCsv" class="btn btn-sm" style="background:#2563eb;color:#ffffff;border:none;font-weight:700;padding:7px 12px;border-radius:8px;cursor:pointer;margin:0;">📂 CSV 금액 불러오기</label>' +
+        ((typeof isAdmin === 'function' && isAdmin()) ? '<button type="button" id="btnEnrichUtilLogs" class="btn btn-sm" style="background:#7c3aed;color:#ffffff;border:none;font-weight:700;padding:7px 12px;border-radius:8px;cursor:pointer;">🪄 소속·지도교수 보완</button>' : '') +
+        '<label for="inputEquipCostCsv" class="btn btn-sm" style="background:#2563eb;color:#ffffff;border:none;font-weight:700;padding:7px 12px;border-radius:8px;cursor:pointer;margin:0;">📂 이용료 CSV 불러오기</label>' +
         '<input type="file" id="inputEquipCostCsv" accept=".csv" style="display:none;">' +
         '<button type="button" id="btnExportUtilExcel" class="btn btn-sm" style="background:#059669;color:#ffffff;border:none;font-weight:700;padding:7px 12px;border-radius:8px;cursor:pointer;">📊 가동률 엑셀(.xlsx)</button>' +
       '</div>' +
@@ -6404,7 +6419,7 @@ function renderEquipmentUtilizationPanel(allSessions){
     enrichBtn.disabled = true;
     try {
       const r = await window.LabUserResolver.enrichStoredLogs({ overwriteWithProfile: false });
-      toast('✓ 사람정보 보완 완료: 로컬 ' + r.localUpdated + '건 · DB ' + r.dbUpdated + '건' + (r.skippedAmbiguous ? (' (동명이인 ' + r.skippedAmbiguous + '건 보류)') : ''));
+      toast('✓ 소속·지도교수 보완 완료: ' + r.localUpdated + '건 반영 (서버 ' + r.dbUpdated + '건)' + (r.skippedAmbiguous ? (' · 동명이인 ' + r.skippedAmbiguous + '건 보류') : ''));
       if(typeof renderXrdLogs === 'function') renderXrdLogs();
       if(typeof renderEquipmentAnalyticsDashboard === 'function') renderEquipmentAnalyticsDashboard();
     } finally {
@@ -6502,7 +6517,7 @@ function renderEquipmentAnalyticsDashboard(){
 
   if(isAll){
     if(kpiEqLabel) kpiEqLabel.textContent = '대상 연구장비';
-    if(kpiEqTotal) kpiEqTotal.textContent = researchEquipments.length + '대 통합 운영';
+    if(kpiEqTotal) kpiEqTotal.textContent = '전체 ' + researchEquipments.length + '대';
     if(kpiEqSub){
       const cStruct = researchEquipments.filter(function(e){ return e.category === 'structural'; }).length;
       const cOpt = researchEquipments.filter(function(e){ return e.category === 'optical'; }).length;
@@ -6521,7 +6536,7 @@ function renderEquipmentAnalyticsDashboard(){
   } else if(selectedEq) {
     if(kpiEqLabel) kpiEqLabel.textContent = selectedEq.code;
     if(kpiEqTotal) kpiEqTotal.textContent = selectedEq.name.split('(')[0].trim();
-    if(kpiEqSub) kpiEqSub.textContent = (selectedEq.categoryName || '연구장비') + ' · ' + (selectedEq.status === 'active' ? '🟢 정상 가동' : '⚪ 준비 중');
+    if(kpiEqSub) kpiEqSub.textContent = (selectedEq.categoryName || '연구장비') + ' · ' + (selectedEq.status === 'active' ? '🟢 운영 중' : '⚪ 대기 / 의뢰');
     if(kpiSessionsTotal) kpiSessionsTotal.textContent = periodSessions.length + '건';
     if(kpiSessionsSub) kpiSessionsSub.textContent = periodTag + ' 가동 (누적 ' + targetSessions.length + '건)';
     if(kpiRuntimeTotal) kpiRuntimeTotal.textContent = totalPeriodHours + '시간';
@@ -6610,22 +6625,22 @@ function renderEquipmentAnalyticsOverview(periodSessions, targetSessions, allSes
 
   let topSummaryHtml = '<div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px 16px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;font-size:12.5px;">';
   topSummaryHtml += '  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">';
-  topSummaryHtml += '    <span style="font-weight:700;color:var(--ink);">📍 소속/연구실별 측정 비중 (어디에서 가장 많이 찍었는지):</span>';
+  topSummaryHtml += '    <span style="font-weight:700;color:var(--ink);">📍 소속별 사용 비중:</span>';
   if(sortedAffils.length > 0){
     const topAffList = sortedAffils.slice(0, 4).map(function(af, idx){
       const cnt = affilCounts[af];
       const pct = totalSamplesAll > 0 ? Math.round((cnt / totalSamplesAll) * 100) : 0;
-      return '<span style="font-weight:600;color:var(--primary);">' + (idx + 1) + '위 ' + safe(af) + ' (' + cnt + '개 · ' + pct + '%)</span>';
+      return '<span style="font-weight:600;color:var(--primary);">' + (idx + 1) + '위 ' + safe(af) + ' (' + cnt + '건 · ' + pct + '%)</span>';
     }).join('<span style="color:#cbd5e1;"> | </span>');
     topSummaryHtml += topAffList;
   } else {
-    topSummaryHtml += '<span style="color:#94a3b8;">측정 기록 없음</span>';
+    topSummaryHtml += '<span style="color:#94a3b8;">사용 기록 없음</span>';
   }
   topSummaryHtml += '  </div>';
 
   if(sortedSamples.length > 0){
     topSummaryHtml += '  <div style="font-size:12px;color:var(--ink-light);">';
-    topSummaryHtml += '    <span>최다 측정 시편: <b>' + safe(sortedSamples.slice(0, 2).join(', ')) + '</b></span>';
+    topSummaryHtml += '    <span>주요 시료·공정: <b>' + safe(sortedSamples.slice(0, 2).join(', ')) + '</b></span>';
     topSummaryHtml += '  </div>';
   }
   topSummaryHtml += '</div>';
@@ -6725,7 +6740,7 @@ function renderEquipmentAnalyticsOverview(periodSessions, targetSessions, allSes
               '<th style="text-align:right;">가동(분)</th>' +
               '<th style="text-align:center;">사용 건수</th>' +
               '<th style="text-align:center;">시료수</th>' +
-              '<th>최다 측정처</th>' +
+              '<th>주요 사용 소속</th>' +
               '<th>주요 사용자</th>' +
               '<th class="col-gauge">주간 비중</th>' +
             '</tr>' +
@@ -6839,7 +6854,7 @@ function renderEquipmentAnalyticsOverview(periodSessions, targetSessions, allSes
               '<th style="text-align:right;">가동(분)</th>' +
               '<th style="text-align:center;">사용 건수</th>' +
               '<th style="text-align:center;">시료수</th>' +
-              '<th>최다 측정처</th>' +
+              '<th>주요 사용 소속</th>' +
               '<th>주요 사용자</th>' +
               '<th class="col-gauge">가동 비중</th>' +
             '</tr>' +
@@ -6949,7 +6964,7 @@ function renderEquipmentAnalyticsOverview(periodSessions, targetSessions, allSes
               '<th style="text-align:right;">총 가동(분)</th>' +
               '<th style="text-align:center;">총 사용 건수</th>' +
               '<th style="text-align:center;">총 시료수</th>' +
-              '<th>최다 측정처</th>' +
+              '<th>주요 사용 소속</th>' +
               '<th>참여 사용자</th>' +
               '<th class="col-gauge">연도별 비중</th>' +
             '</tr>' +
@@ -7105,7 +7120,7 @@ function renderEquipmentAnalyticsOverview(periodSessions, targetSessions, allSes
       '<td style="font-size:12px;color:var(--ink);"><span style="font-weight:600;">' + safe(st.topAffil) + '</span></td>' +
       '<td style="font-size:12px;color:var(--ink-light);">' + safe(st.topUser) + '</td>' +
       '<td style="text-align:center;">' +
-        '' +
+        '<button type="button" class="text-link" data-analytics-pick-eq="' + safe(eq.id) + '" style="font-size:11.5px;color:var(--primary);background:none;border:0;cursor:pointer;text-decoration:underline;white-space:nowrap;">보기 →</button>' +
       '</td>' +
     '</tr>';
   }).join('');
@@ -7114,8 +7129,8 @@ function renderEquipmentAnalyticsOverview(periodSessions, targetSessions, allSes
 
   const eqOverviewTableHtml = '<div style="margin-top:24px;">' +
     '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">' +
-      '<h4 style="margin:0;font-size:14px;font-weight:700;color:var(--ink);">🔬 연구장비별 운용 관리 현황 (' + safe(periodColName) + ')</h4>' +
-      '<span style="font-size:12px;color:var(--ink-light);">전체 연구장비 기간 실적 및 최다 측정처 요약</span>' +
+      '<h4 style="margin:0;font-size:14px;font-weight:700;color:var(--ink);">🔬 연구장비별 사용 현황 (' + safe(periodColName) + ')</h4>' +
+      '<span style="font-size:12px;color:var(--ink-light);">전체 연구장비 기간 실적 및 주요 사용 소속 요약</span>' +
     '</div>' +
     '<div class="table-wrap" style="overflow-x:auto;border:1px solid var(--border);border-radius:10px;">' +
       '<table class="eq-overview-table">' +
@@ -7127,7 +7142,7 @@ function renderEquipmentAnalyticsOverview(periodSessions, targetSessions, allSes
             '<th class="col-gauge">가동 비중</th>' +
             '<th style="text-align:center;">' + sessionColName + '</th>' +
             '<th style="text-align:center;">시료수</th>' +
-            '<th>최다 측정처 (어디에서 많이 찍었는지)</th>' +
+            '<th>주요 사용 소속</th>' +
             '<th>주요 사용자</th>' +
             '<th style="text-align:center;">상세</th>' +
           '</tr>' +
@@ -7140,7 +7155,7 @@ function renderEquipmentAnalyticsOverview(periodSessions, targetSessions, allSes
             '<td><div class="gauge-bar-wrap"><div class="gauge-bar-fill" style="width:100%;"></div></div></td>' +
             '<td style="text-align:center;">' + grandPSessions + '건</td>' +
             '<td style="text-align:center;">' + grandPSamples + '개</td>' +
-            '<td colspan="2" style="font-size:12px;color:var(--ink-light);">전체 연구단 실시간 집계</td>' +
+            '<td colspan="2" style="font-size:12px;color:var(--ink-light);">전체 장비 통합 집계</td>' +
             '<td></td>' +
           '</tr>' +
         '</tfoot>' +
@@ -7156,7 +7171,7 @@ function exportAnalyticsSummaryCsv(){
     const allSessions = getUnifiedEquipmentSessions();
     const isAll = (!selectedAnalyticsEquipmentId || selectedAnalyticsEquipmentId === 'all');
     const selectedEq = isAll ? null : (researchEquipments.find(function(e){ return e.id === selectedAnalyticsEquipmentId; }) || null);
-    const eqName = isAll ? '첨단 연구장비 10대 통합' : (selectedEq ? (selectedEq.name + ' [' + selectedEq.code + ']') : '선택 연구장비');
+    const eqName = isAll ? ('연구장비 전체 (' + researchEquipments.length + '대)') : (selectedEq ? (selectedEq.name + ' [' + selectedEq.code + ']') : '선택 연구장비');
     const eqCodeStr = isAll ? '전체장비통합' : (selectedEq ? selectedEq.code : '장비');
 
     const bom = new Uint8Array([0xEF, 0xBB, 0xBF]);
@@ -7246,7 +7261,7 @@ function exportAnalyticsSummaryCsv(){
     // ====================================================
     // 1. 총괄 운영 서머리
     // ====================================================
-    lines.push('"[1. 연구장비 총괄 운영 서머리]"');
+    lines.push('"[1. 연구장비 총괄 운영 요약]"');
     lines.push('"구분 항목","운영 통계 수치"');
     lines.push('"분석 대상 장비","' + eqName + '"');
     lines.push('"분석 기준 기간","' + periodDesc + '"');
@@ -7255,7 +7270,7 @@ function exportAnalyticsSummaryCsv(){
     lines.push('"총 가동 시간 (분)","' + grandPeriodMins.toLocaleString() + '분"');
     lines.push('"총 측정 시료수","' + grandPeriodSamples + '개"');
     lines.push('"참여 연구원 수","' + userSet.size + '명"');
-    lines.push('"최다 분석처 (소속/연구실)","' + topAffilOverall + '"');
+    lines.push('"주요 사용 소속","' + topAffilOverall + '"');
     lines.push('""');
 
     // ====================================================
@@ -7264,7 +7279,7 @@ function exportAnalyticsSummaryCsv(){
     if(selectedAnalyticsPeriod === 'year'){
       // [연간 통계 선택 시]: 1월 ~ 12월 월별 정리 집계
       lines.push('"[2. ' + currentCalendarYear + '년 월별(1월~12월) 운영 실적 분석 (연간 상세 집계)]"');
-      lines.push('"해당 월","가동 건수(건)","가동 시간(시간)","가동 시간(분)","가동 비중(%)","측정 시료수(개)","참여 연구원 수(명)","주요 사용자","최다 분석처 (소속)"');
+      lines.push('"해당 월","가동 건수(건)","가동 시간(시간)","가동 시간(분)","가동 비중(%)","측정 시료수(개)","참여 연구원 수(명)","주요 사용자","주요 사용 소속"');
 
       for(let m = 1; m <= 12; m++){
         const mPrefix = currentCalendarYear + '-' + pad(m);
@@ -7330,7 +7345,7 @@ function exportAnalyticsSummaryCsv(){
     } else if(selectedAnalyticsPeriod === 'month'){
       // [월간 통계 선택 시]: 해당 달 주차별(1주차~5주차) 정리 집계
       lines.push('"[2. ' + currentCalendarYear + '년 ' + currentCalendarMonth + '월 주차별 운영 실적 분석 (월간 주별 상세 집계)]"');
-      lines.push('"주차 구분","해당 기간","가동 건수(건)","가동 시간(시간)","가동 시간(분)","가동 비중(%)","측정 시료수(개)","참여 연구원 수(명)","주요 사용자","최다 분석처 (소속)"');
+      lines.push('"주차 구분","해당 기간","가동 건수(건)","가동 시간(시간)","가동 시간(분)","가동 비중(%)","측정 시료수(개)","참여 연구원 수(명)","주요 사용자","주요 사용 소속"');
 
       monthWeeks.forEach(function(wk){
         const wkSessions = periodSessions.filter(function(s){
@@ -7704,7 +7719,7 @@ function renderEquipmentCalendarDateDetail(dateStr, allSessions){
       const userName = s.user_name || '연구원';
       const affil = s.affiliation || '미분류';
       const durMins = s.duration_min || 0;
-      const sample = s.sample_name || '시료 미지정';
+      const sample = s.sample_name || (s.is_unlogged_booking ? '예약 내역 (일지 미작성)' : '시료 미지정');
       const sampleCnt = s.sample_count || 1;
       const timeRange = (s.start_time || '') + (s.end_time ? ' ~ ' + s.end_time : '');
       const purpose = s.purpose || (s.parameters && s.parameters.mode) || s.scan_type || '장비 가동';
@@ -7719,7 +7734,7 @@ function renderEquipmentCalendarDateDetail(dateStr, allSessions){
       html += '  </div>';
       html += '  <div class="user-meta" style="margin-top:4px;">';
       html += '    <span style="color:var(--ink);font-weight:600;">🔬 ' + safe(eqName) + '</span>';
-      html += '    <span>🧪 ' + safe(sample) + ' (' + sampleCnt + '개)</span>';
+      html += '    <span>' + (s.is_unlogged_booking && !s.sample_name ? '⏳ ' + safe(sample) : ('🧪 ' + safe(sample) + ' (' + sampleCnt + '개)')) + '</span>';
       if(purpose){
         html += '    <span style="color:var(--primary);font-weight:600;">⚡ ' + safe(purpose) + '</span>';
       }
@@ -7846,10 +7861,12 @@ function renderEquipmentRecentTimeline(allSessions){
       const name = (s.user_name || '').toLowerCase();
       const eq = (s.equipment_name || '').toLowerCase();
       const affil = (s.affiliation || '').toLowerCase();
+      const profTxt = (s.professor || '').toLowerCase();
+      const cmpGrp = (s.campusGroup || '').toLowerCase();
       const sample = (s.sample_name || '').toLowerCase();
       const memo = (s.memo || '').toLowerCase();
       const purpose = (s.purpose || '').toLowerCase();
-      return name.includes(q) || eq.includes(q) || affil.includes(q) || sample.includes(q) || memo.includes(q) || purpose.includes(q);
+      return name.includes(q) || eq.includes(q) || affil.includes(q) || profTxt.includes(q) || cmpGrp.includes(q) || sample.includes(q) || memo.includes(q) || purpose.includes(q);
     });
   }
 
@@ -7912,7 +7929,7 @@ function renderEquipmentRecentTimeline(allSessions){
     html += '<div class="eq-timeline-date-group">';
     html += '  <div class="eq-timeline-date-header">';
     html += '    <span class="date-badge">📅 <b>' + safe(dateLabel) + '</b></span>';
-    html += '    <span class="date-count">' + sessionsInDate.length + '건 가동</span>';
+    html += '    <span class="date-count">' + sessionsInDate.length + '건</span>';
     html += '  </div>';
 
     sessionsInDate.forEach(function(s){
@@ -7929,6 +7946,13 @@ function renderEquipmentRecentTimeline(allSessions){
       const timeStr = (s.start_time || '') + (s.end_time ? ' ~ ' + s.end_time : '');
       const durMins = s.duration_min || 0;
 
+      const tlBadges = (window.LabUserResolver && typeof window.LabUserResolver.renderOriginAndCampusBadges === 'function' && s._resolved)
+        ? (' ' + window.LabUserResolver.renderOriginAndCampusBadges(s._resolved, { isUnloggedOrBooking: !!s.is_unlogged_booking || !!s.reservation_no }))
+        : '';
+      const tlSampleHtml = (s.is_unlogged_booking && !s.sample_name)
+        ? '<div style="font-weight:600;color:var(--ink-light);margin-bottom:3px;font-size:12.5px;">⏳ 예약 내역 (사용일지 미작성)</div>'
+        : '<div style="font-weight:600;color:var(--ink);margin-bottom:3px;font-size:12.5px;">' + safe(s.sample_name || '시료 미지정') + ' <span style="font-weight:400;color:var(--ink-light);font-size:11.5px;">(' + (s.sample_count || 1) + '개)</span></div>';
+
       html += '<div class="eq-timeline-entry ' + (s.type === 'test' ? 'test' : '') + '">';
       html += '  <div class="eq-timeline-time-col">';
       if(timeStr){
@@ -7940,10 +7964,12 @@ function renderEquipmentRecentTimeline(allSessions){
       html += '    <div class="eq-timeline-title">';
       html += '      <span>' + (s.icon || '🔬') + ' ' + safe(s.equipment_name) + '</span>';
       html += '    </div>';
-      html += '    <div style="font-weight:600;color:var(--ink);margin-bottom:3px;font-size:12.5px;">' + safe(s.sample_name || '시료 미지정') + ' <span style="font-weight:400;color:var(--ink-light);font-size:11.5px;">(' + (s.sample_count || 1) + '개)</span></div>';
-      html += '    <div style="margin-bottom:4px;"><span class="eq-timeline-param-tag">⚡ ' + safe(paramStr) + '</span></div>';
-      html += '    <div style="font-size:11.5px;color:var(--ink-light);display:flex;justify-content:space-between;align-items:center;">';
-      html += '      <span>👤 <span class="no-translate" translate="no">' + safe(s.user_name || '연구원') + '</span> (' + safe(s.affiliation || '2DQH') + (s.professor ? ' · ' + safe(s.professor) : '') + ')</span>';
+      html += '    ' + tlSampleHtml;
+      if(!s.is_unlogged_booking || paramSummary.length > 0){
+        html += '    <div style="margin-bottom:4px;"><span class="eq-timeline-param-tag">⚡ ' + safe(paramStr) + '</span></div>';
+      }
+      html += '    <div style="font-size:11.5px;color:var(--ink-light);display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">';
+      html += '      <span>👤 <span class="no-translate" translate="no">' + safe(s.user_name || '연구원') + '</span> (' + safe(s.affiliation || '미분류') + (s.professor ? ' · ' + safe(s.professor) : '') + ')' + tlBadges + '</span>';
       html += '      <button type="button" class="text-link" data-select-util-eq="' + safe(s.equipment_id) + '" style="font-size:11.5px;color:var(--primary);background:none;border:0;cursor:pointer;text-decoration:underline;white-space:nowrap;flex-shrink:0;">장비 상세 →</button>';
       html += '    </div>';
       if(s.memo){
@@ -7971,7 +7997,7 @@ function renderEquipmentRecentTimeline(allSessions){
     html += '</div>';
   } else if(totalCount > 6){
     html += '<div class="eq-timeline-end-msg">';
-    html += '  <span>✓ 총 ' + totalCount + '건의 최근 가동 로그가 모두 표시되었습니다.</span>';
+    html += '  <span>✓ 총 ' + totalCount + '건의 최근 사용 기록이 모두 표시되었습니다.</span>';
     html += '  <button type="button" id="btnTimelineCollapse" class="btn-timeline-collapse">처음 6건으로 접기</button>';
     html += '</div>';
   }
@@ -8022,7 +8048,7 @@ function exportUnifiedSessionsCsv(){
   lines.push('""');
 
   // 2. [섹션 1: 장비별 가동 실적 및 최다 측정처 요약 (어디에서 많이 찍었는지)]
-  lines.push('"[1. 연구장비별 가동 실적 및 최다 측정처 요약 (어디에서 많이 찍었는지)]"');
+  lines.push('"[1. 연구장비별 사용 실적 및 주요 사용 소속 요약]"');
   lines.push(['연구장비명', '장비코드', '설치위치', '가동상태', '총가동시간(시간)', '총가동시간(분)', '사용건수', '시료수량', '최다측정 소속/연구실(비중)', '최다사용자'].map(c => '"' + c + '"').join(','));
 
   let grandTotalMins = 0;
@@ -8041,7 +8067,7 @@ function exportUnifiedSessionsCsv(){
     eqSessions.forEach(function(s){
       durMins += (s.duration_min || 0);
       sampleCnt += (s.sample_count || 1);
-      const aff = s.affiliation || '2DQH';
+      const aff = s.affiliation || '미분류';
       affilMap[aff] = (affilMap[aff] || 0) + (s.sample_count || 1);
       const u = s.user_name || '연구원';
       userMap[u] = (userMap[u] || 0) + 1;
@@ -8128,9 +8154,9 @@ function exportUnifiedSessionsCsv(){
       const endTm = s.end_time ? String(s.end_time).slice(0, 5) : '';
       const durMin = s.duration_min != null ? Number(s.duration_min) : 0;
       const userName = s.user_name || '연구원';
-      const affil = s.affiliation || '2DQH';
+      const affil = s.affiliation || '미분류';
       const prof = s.professor || '';
-      const sample = s.sample_name || '시료 미지정';
+      const sample = s.sample_name || (s.is_unlogged_booking ? '예약 내역 (일지 미작성)' : '시료 미지정');
       const sampleCnt = s.sample_count || 1;
       const purpose = s.purpose || (s.parameters && s.parameters.mode) || '장비 가동';
       const memo = String(s.memo || '').replace(/[\r\n]+/g, ' ').trim();
@@ -8367,8 +8393,8 @@ function getGeneralEquipmentExportData(){
     const endTm = s.end_time ? String(s.end_time).replace(/.*T/, '').slice(0, 5) : '';
     const durMin = s.duration_min != null ? Number(s.duration_min) : (Number(s.run_hours) ? Math.round(Number(s.run_hours) * 60) : 60);
     const operator = s.user_name || s.operator_name || '연구원';
-    const affil = s.affiliation || '2DQH';
-    const prof = s.professor || '신현석 교수님';
+    const affil = s.affiliation || '미분류';
+    const prof = s.professor || '';
     const sample = (s.sample_name || s.sample_info || s.project_name || '연구 시료') + (s.sample_count > 1 ? ' (' + s.sample_count + '개)' : '');
     const notes = String(s.memo || s.notes || '').replace(/[\r\n]+/g, ' ').trim();
 
@@ -8470,7 +8496,7 @@ function exportEquipmentLogsExcel(){
       totalMins += mins;
       const cnt = l.sample_count != null ? Number(l.sample_count) : 1;
       totalSamples += cnt;
-      const aff = l.affiliation || '2DQH';
+      const aff = l.affiliation || '미분류';
       affilMap[aff] = (affilMap[aff] || 0) + cnt;
       const u = l.user_name || l.operator_name || '연구원';
       userMap[u] = (userMap[u] || 0) + 1;
@@ -9969,9 +9995,9 @@ async function saveForm(e){
             name: rName,
             advisor: rAdvisor,
             affiliation: rAffil,
-            is_center: curU.is_center || '연구단 소속',
-            campus_type: curU.campus_type || '교내',
-            is_energy_dept: curU.is_energy_dept || '에너지과학과',
+            is_center: curU.is_center || '',
+            campus_type: curU.campus_type || '',
+            is_energy_dept: curU.is_energy_dept || '',
             role: safeRole,
             updated_at: new Date().toISOString()
           }, { onConflict: 'username' });
@@ -10021,12 +10047,18 @@ async function saveForm(e){
         }
       }
 
+      const rCenter = (v.is_center || '').trim();
+      const rCampus = (rCenter === '연구단 소속') ? '교내' : (v.campus_type || '').trim();
+      const rEnergy = (rCenter === '연구단 소속') ? '에너지과학과' : (v.is_energy_dept || '').trim();
       const newUserObj = {
         username: uName,
         password: uPass,
         name: rName,
         advisor: rAdvisor,
         affiliation: rAffil,
+        is_center: rCenter,
+        campus_type: rCampus,
+        is_energy_dept: rEnergy,
         role: 'researcher',
         created_at: new Date().toISOString()
       };
@@ -10045,9 +10077,9 @@ async function saveForm(e){
             name: rName,
             advisor: rAdvisor,
             affiliation: rAffil,
-            is_center: newUserObj.is_center || '연구단 소속',
-            campus_type: newUserObj.campus_type || '교내',
-            is_energy_dept: newUserObj.is_energy_dept || '에너지과학과',
+            is_center: rCenter,
+            campus_type: rCampus,
+            is_energy_dept: rEnergy,
             role: newUserObj.role,
             updated_at: new Date().toISOString()
           }, { onConflict: 'username' });
@@ -10180,11 +10212,11 @@ async function saveForm(e){
         username: inputId,
         password: inputPass,
         name: inputId,
-        advisor: '신현석 교수님',
-        affiliation: '2DQH',
-        is_center: '연구단 소속',
-        campus_type: '교내',
-        is_energy_dept: '에너지과학과',
+        advisor: '',
+        affiliation: '',
+        is_center: '',
+        campus_type: '',
+        is_energy_dept: '',
         role: 'researcher'
       };
       if(db && !isLocalMode){
@@ -11516,8 +11548,8 @@ function bindEvents(){
       const pDescEl = $('eqAnalyticsPeriodDesc');
       if(pDescEl){
         pDescEl.textContent = selectedAnalyticsPeriod === 'week'
-          ? '주간 가동 추이 분석 모드'
-          : (selectedAnalyticsPeriod === 'month' ? '월별 가동 추이 분석 모드' : '연간 누적 추이 분석 모드');
+          ? (currentCalendarYear + '년 주간 가동 추이')
+          : (selectedAnalyticsPeriod === 'month' ? (currentCalendarYear + '년 월별 가동 실적') : (currentCalendarYear + '년 연간 누적 실적'));
       }
       renderEquipmentAnalyticsDashboard();
       return;
@@ -11527,6 +11559,13 @@ function bindEvents(){
     if(target.id === 'btnExportAnalyticsCsv' || target.closest('#btnExportAnalyticsCsv')){
       e.preventDefault();
       exportAnalyticsSummaryCsv();
+      return;
+    }
+
+    const pickAnalyticsEqBtn = target.closest('[data-analytics-pick-eq]');
+    if(pickAnalyticsEqBtn){
+      selectedAnalyticsEquipmentId = pickAnalyticsEqBtn.dataset.analyticsPickEq || 'all';
+      renderEquipmentAnalyticsDashboard();
       return;
     }
 

@@ -58,11 +58,11 @@
     })();
   </script>
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-  <link rel="stylesheet" href="style.css?v=20261210_step25">
-  <link rel="stylesheet" href="styles/chemicals.css?v=20261210_step25">
-  <link rel="stylesheet" href="styles/mobile-modals.css?v=20261210_step25">
-  <link rel="stylesheet" href="styles/theme-patches.css?v=20261210_step25">
-  <link rel="stylesheet" href="styles/equipment-workspaces.css?v=20261210_step25">
+  <link rel="stylesheet" href="style.css?v=20261210_step26">
+  <link rel="stylesheet" href="styles/chemicals.css?v=20261210_step26">
+  <link rel="stylesheet" href="styles/mobile-modals.css?v=20261210_step26">
+  <link rel="stylesheet" href="styles/theme-patches.css?v=20261210_step26">
+  <link rel="stylesheet" href="styles/equipment-workspaces.css?v=20261210_step26">
   <script>
     (function(){
       try {
@@ -1337,14 +1337,14 @@
 
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                 <button type="button" class="btn primary" id="btnExportAnalyticsCsv" style="font-size:12.5px;padding:7px 14px;border-radius:8px;font-weight:700;display:inline-flex;align-items:center;gap:6px;" title="현재 기간의 장비별 분석 실적 및 운영 통계 통합 CSV 다운로드">
-                  📥 장비운영통계 CSV 다운로드
+                  📥 사용 통계 CSV 다운로드
                 </button>
               </div>
             </div>
 
             <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--ink-light);border-top:1px dashed var(--border);padding-top:8px;">
               <span id="eqAnalyticsScopeDesc">전체 연구장비 누적 사용 현황 요약</span>
-              <span id="eqAnalyticsPeriodDesc" style="font-weight:600;color:var(--primary);">주간 사용 추이 분석</span>
+              <span id="eqAnalyticsPeriodDesc" style="font-weight:600;color:var(--primary);">주간 가동 추이</span>
             </div>
           </div>
 
@@ -1354,7 +1354,7 @@
               <div class="kpi-icon-wrap" style="background:#eff6ff;color:#2563eb;">🔬</div>
               <div class="kpi-info">
                 <span class="kpi-label" id="kpiEqLabel">선택 장비</span>
-                <div class="kpi-num" id="kpiEqTotal">정밀 연구장비</div>
+                <div class="kpi-num" id="kpiEqTotal">전체 연구장비</div>
                 <span class="kpi-sub" id="kpiEqSub">전체 등록 연구장비 통합 통계</span>
               </div>
             </div>
@@ -1377,7 +1377,7 @@
             <div class="eq-kpi-card">
               <div class="kpi-icon-wrap" style="background:#f3e8ff;color:#7c3aed;">👥</div>
               <div class="kpi-info">
-                <span class="kpi-label">측정 시료 / 사용자</span>
+                <span class="kpi-label">시료·공정 / 사용자</span>
                 <div class="kpi-num" id="kpiUsersTotal">0개</div>
                 <span class="kpi-sub" id="kpiAffilSub">참여 0명</span>
               </div>
@@ -1410,7 +1410,7 @@
                 </div>
                 <div class="eq-timeline-search-box">
                   <span class="search-icon" style="font-size:12px;opacity:0.6;">🔍</span>
-                  <input type="text" id="eqTimelineSearchInput" placeholder="연구원/장비/시료 검색..." autocomplete="off">
+                  <input type="text" id="eqTimelineSearchInput" placeholder="사용자, 소속, 장비, 시료 검색..." autocomplete="off">
                   <button type="button" id="btnTimelineSearchClear" class="btn-clear-search hidden" title="검색어 지우기">✕</button>
                 </div>
               </div>
@@ -1426,7 +1426,7 @@
                   <h3 style="margin:0;font-size:15px;color:var(--ink);" id="eqAnalyticsMainTitle">🔬 전체 연구장비 가동 현황 요약</h3>
                   <span style="font-size:12px;color:var(--ink-light);" id="eqAnalyticsMainSub">연구장비별 운영 상태 및 사용 실적 (클릭하여 펼치기)</span>
                 </div>
-                <div id="eqAnalyticsPeriodBadge" style="font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px;background:rgba(37,99,235,0.1);color:#2563eb;">2026년 11월</div>
+                <div id="eqAnalyticsPeriodBadge" style="font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px;background:rgba(37,99,235,0.1);color:#2563eb;">집계 중</div>
               </summary>
               <div id="eqUtilizationList" class="eq-utilization-list" style="margin-top:12px;"></div>
             </details>
@@ -1670,7 +1670,7 @@
                   <input name="professor" required maxlength="100" placeholder="예: 신현석 교수님">
                 </label>
                 <label>소속 (연구실) *
-                  <input name="affiliation" required maxlength="100" placeholder="예: 2DQH">
+                  <input name="affiliation" required maxlength="100" placeholder="예: 에너지과학과, 신소재공학과, 2DQH">
                 </label>
               </div>
               <p class="xrd-hint" id="xrdProfileHint">사용자 정보를 입력하면 다음 번에 자동으로 채워집니다.</p>
@@ -2536,15 +2536,15 @@
   </button>
 </nav>
 
-<script src="js/equipments-catalog.js?v=20261210_step25"></script>
-<script src="consumables_catalog.js?v=20261210_step25"></script>
-<script src="js/user-resolver.js?v=20261210_step25"></script>
-<script src="app.js?v=20261210_step25"></script>
-<script src="js/equipment-workspaces.js?v=20261210_step25"></script>
-<script src="js/lab-mail.js?v=20261210_step25"></script>
-<script src="js/equip-quick-workflow.js?v=20261210_step25"></script>
-<script src="js/sess-sync.js?v=20261210_step25"></script>
-<script src="js/admin-panels.js?v=20261210_step25"></script>
-<script src="js/i18n-settings.js?v=20261210_step25"></script>
+<script src="js/equipments-catalog.js?v=20261210_step26"></script>
+<script src="consumables_catalog.js?v=20261210_step26"></script>
+<script src="js/user-resolver.js?v=20261210_step26"></script>
+<script src="app.js?v=20261210_step26"></script>
+<script src="js/equipment-workspaces.js?v=20261210_step26"></script>
+<script src="js/lab-mail.js?v=20261210_step26"></script>
+<script src="js/equip-quick-workflow.js?v=20261210_step26"></script>
+<script src="js/sess-sync.js?v=20261210_step26"></script>
+<script src="js/admin-panels.js?v=20261210_step26"></script>
+<script src="js/i18n-settings.js?v=20261210_step26"></script>
 </body>
 </html>

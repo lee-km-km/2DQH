@@ -53,7 +53,7 @@
       if(!s.includes('skku') && !s.includes('성균관') && /(대학교|대학\b|\buniv\b|kaist|postech|gist|unist|dgist|kist|etri|kriss|krict)/i.test(s)){
         return '외부';
       }
-      if(s.includes('2dqh') || s.includes('ibs') || s.includes('이차원') || s.includes('연구단')){
+      if(/(?:^|[^a-z])ibs(?:$|[^a-z])|2dqh|이차원|연구단/i.test(s)){
         return '연구단';
       }
       if(campusHint === '교내' || /교내|학내|skku|성균관|학과|대학원|에너지과학|물리|화학|신소재|전자공학|전자전기|연구실|랩|\blab\b|교수|prof/i.test(s)){
@@ -451,9 +451,9 @@
     let isAmbiguous = false;
     let ambiguousHint = '';
 
-    // 과거 버그로 미작성 예약에 자동 삽입된 '2DQH' 기본값인지 판단 (지도교수 없고 미작성/예약건일 때)
+    // 과거 버그로 미작성/SESS 연동에 자동 삽입된 '2DQH' 기본값인지 판단 (지도교수 없고 연구단 명시 없음)
     const isUnlogged = !!(rec.status === 'unlogged_booking' || rec.is_unlogged_booking);
-    const treatAffilAsWeakDefault = !!(o.overrideWeakDefault && isUnlogged && affil === '2DQH' && !prof);
+    const treatAffilAsWeakDefault = !!(o.overrideWeakDefault && (isUnlogged || !!rNo) && affil === '2DQH' && !prof && isCenter !== '연구단 소속');
 
     // 1. 예약번호 1:1 ASIS/SESS 매칭 (동명이인과 무관하게 예약번호가 정확히 일치)
     if(sessIt){

@@ -626,7 +626,30 @@
     ['전체 연구장비 누적 사용 현황 요약', 'Summary of All Equipment Usage'],
     ['🔬 전체 연구장비 가동 현황 요약', '🔬 All Equipment Operations Summary'],
     ['연구장비별 운영 상태 및 사용 실적 (클릭하여 펼치기)', 'Equipment status & usage history (Click to expand)'],
-    ['주간 사용 추이 분석', 'Weekly Usage Trend'],
+    ['주간 가동 추이', 'Weekly Usage Trend'],
+    ['월별 가동 실적', 'Monthly Performance'],
+    ['연간 누적 실적', 'Annual Cumulative'],
+    ['📊 장비별 가동률 및 소속별 사용 시간', '📊 Equipment Utilization & Affiliation Breakdown'],
+    ['기준: 최근 4주 160h · 연간(1/1~) 2,000h · SESS 기준 이용료 자동 반영 (CSV 우선)', 'Basis: Last 4 weeks 160h · Annual (since Jan 1) 2,000h · Auto SESS fee rate (CSV takes priority)'],
+    ['🪄 소속·지도교수 보완', '🪄 Fill Affiliation & Advisor'],
+    ['📂 이용료 CSV 불러오기', '📂 Load Fee CSV'],
+    ['📊 가동률 엑셀(.xlsx)', '📊 Utilization (.xlsx)'],
+    ['📍 소속별 사용 비중:', '📍 Usage Share by Affiliation:'],
+    ['주요 시료·공정:', 'Top Samples/Processes:'],
+    ['사용 기록 없음', 'No records yet'],
+    ['주요 사용 소속', 'Top Affiliation'],
+    ['주요 사용자', 'Top Users'],
+    ['참여 사용자', 'Active Users'],
+    ['운영 상태', 'Status'],
+    ['가동 비중', 'Share'],
+    ['전체 장비 통합 집계', 'All Instruments Combined'],
+    ['사용자, 소속, 장비, 시료 검색...', 'Search user, affiliation, instrument, sample...'],
+    ['📥 사용 통계 CSV 다운로드', '📥 Export Usage CSV'],
+    ['시료·공정 / 사용자', 'Samples & Processes / Users'],
+    ['예약 내역 (사용일지 미작성)', 'Booking (Usage Log Pending)'],
+    ['예약 내역 (일지 미작성)', 'Booking (Usage Log Pending)'],
+    ['장비 상세 →', 'Open Instrument →'],
+    ['보기 →', 'View →'],
     ['평균 사용 0분', 'Avg use 0 min'],
     ['기본 측정 설정', 'Standard Settings'],
     ['총 사용 건수', 'Total Uses'],
@@ -1269,6 +1292,12 @@
     if((m = t.match(/^(.+?)\s+(?:전용 측정 조건|고유 측정 파라미터)$/))) return m[1] + ' Conditions';
     if((m = t.match(/^평균 사용\s*(\d+)\s*분$/))) return 'Avg use ' + m[1] + ' min';
     if((m = t.match(/^🔬 전체 연구장비\s+(주간|월별|연간)\s+가동 현황 요약$/))) return '🔬 All Equipment ' + (m[1] === '주간' ? 'Weekly' : (m[1] === '월별' ? 'Monthly' : 'Yearly')) + ' Usage Summary';
+    if((m = t.match(/^(\d{4})년\s+주간 가동 추이$/))) return m[1] + ' Weekly Usage Trend';
+    if((m = t.match(/^(\d{4})년\s+월별 가동 실적$/))) return m[1] + ' Monthly Performance';
+    if((m = t.match(/^(\d{4})년\s+연간 누적 실적$/))) return m[1] + ' Annual Cumulative';
+    if((m = t.match(/^(\d{4})년\s+(\d{1,2})월\s+주간 통계$/))) return m[1] + '-' + String(m[2]).padStart(2, '0') + ' Weekly';
+    if((m = t.match(/^(\d{4})년\s+(\d{1,2})월\s+통계$/))) return m[1] + '-' + String(m[2]).padStart(2, '0') + ' Monthly';
+    if((m = t.match(/^(\d{4})년\s+연간 통계$/))) return m[1] + ' Annual';
     if((m = t.match(/^작성완료\s*\((\d+)\)$/))) return 'Completed (' + m[1] + ')';
     if((m = t.match(/^👥\s*회원 관리\s*\((\d+)명(?:\s*·\s*동기화 중\.\.\.)?\)$/))) return '👥 Member Management (' + m[1] + (t.includes('동기화') ? ' · Syncing...' : '') + ')';
     if((m = t.match(/^⚙️\s*연구장비 운영\s*·\s*예약\s*·\s*공지 설정\s*\((\d+)대\)$/))) return '⚙️ Research Equipment Settings (' + m[1] + ')';
@@ -1295,6 +1324,12 @@
     if(rawTrim === '건') return str.replace('건', 'items');
     if(rawTrim === '선택') return str.replace('선택', 'Select');
     if(autoEnCache[rawTrim]) return str.replace(rawTrim, autoEnCache[rawTrim]);
+
+    // 0. Exact full-template dynamic patterns before partial phrase rules consume inner segments
+    const dynPre = translateDynamicPattern(rawTrim);
+    if(dynPre !== null && !/[가-힣]/.test(dynPre)){
+      return str.replace(rawTrim, dynPre);
+    }
 
     // 1. Multi-word / full-sentence phrases FIRST so inner names/fragments translate cleanly before pattern wrapping!
     let txt = str;
