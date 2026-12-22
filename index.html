@@ -663,12 +663,12 @@
               <input type="text" id="chemFilterCat" placeholder="CAT No. (예: 258105)">
             </div>
             <div class="search-field">
-              <label for="chemFilterCode">제품번호</label>
-              <input type="text" id="chemFilterCode" placeholder="제품번호">
+              <label for="chemFilterCode">관리번호</label>
+              <input type="text" id="chemFilterCode" placeholder="예: P-01, C-03">
             </div>
           </div>
 
-          <div class="chem-search-row">
+          <div class="chem-search-row" style="grid-template-columns: repeat(3, 1fr);">
             <div class="search-field">
               <label for="chemFilterMfg">제조사</label>
               <input type="text" id="chemFilterMfg" placeholder="제조사 (Sigma, Thermo 등)">
@@ -691,10 +691,6 @@
                 <option value="글러브박스">글러브박스</option>
                 <option value="특별시약장">특별시약장</option>
               </select>
-            </div>
-            <div class="search-field">
-              <label for="chemFilterManageNo">관리번호</label>
-              <input type="text" id="chemFilterManageNo" placeholder="관리번호">
             </div>
           </div>
 
@@ -728,7 +724,7 @@
         <!-- 3. 테이블 상단 액션 툴바 (공식 버튼 바) -->
         <div class="chem-table-top-bar">
           <div class="chem-total-count-box">
-            총 <b id="chemTotalCountBadge">300</b> 건
+            총 <b id="chemTotalCountBadge">0</b> 건
             <span class="sort-radio-box">
               <label><input type="radio" name="chemSort" value="latest" checked> 최신순</label>
               <label><input type="radio" name="chemSort" value="name"> 제품명순</label>
@@ -743,19 +739,19 @@
           <div class="chem-action-buttons-group">
             <!-- 관리자 전용 액션 버튼들 (이미지 1 규격 일치, 비로그인 시 화면에서 숨김) -->
             <button type="button" class="btn-korea-action red admin-only hidden" id="btnChemNoticeExtract" title="선택한 물질의 특별관리물질 고지문 자동 작성 및 인쇄">
-              특별관리물질고지
+              특별관리물질 고지
             </button>
             <button type="button" class="btn-korea-action blue admin-only hidden" id="btnChemOfficialLedgerModal" title="N센터 86291호 법정 특별관리물질 취급일지 서식 열람 및 인쇄">
-              특별관리물질취급일지
+              특별관리물질 취급일지
             </button>
             <button type="button" class="btn-korea-action green admin-only hidden" id="btnChemProductExcel" title="전체 재고현황 엑셀 다운로드">
-              제품 통합 EXCEL
+              시약 목록 엑셀
             </button>
             <button type="button" class="btn-korea-action admin-only hidden" id="btnChemShowDirectQr" title="시약장 부착용 취급일지 직통 QR 라벨 (관리자 전용)" style="background:var(--bg-card,#ffffff);border:1.5px solid #059669;color:#059669;font-weight:700;">
               📱 일지작성 QR
             </button>
             <button type="button" class="btn-korea-action dark user-only hidden" id="btnChemOpenNewProductModal" title="신규 화학물질 및 시약 등록">
-              ＋ 시약등록
+              ＋ 시약 등록
             </button>
             
             <!-- 일반 연구원도 사용 가능한 일지 작성 버튼 -->
@@ -815,12 +811,12 @@
             <div class="chem-cal-head">
               <div class="chem-cal-nav">
                 <button type="button" class="btn btn-sm" id="btnChemCalPrevMonth">◀ 이전달</button>
-                <h2 class="chem-cal-month-title" id="chemCalCurrentMonthText">2026년 3월</h2>
+                <h2 class="chem-cal-month-title" id="chemCalCurrentMonthText">-</h2>
                 <button type="button" class="btn btn-sm" id="btnChemCalNextMonth">다음달 ▶</button>
                 <button type="button" class="btn btn-sm" id="btnChemCalToday">오늘</button>
               </div>
               <div class="chem-cal-summary-text" id="chemCalSummaryText">
-                총 취급 5건 · 황산, 벤젠, DMF, 요오드화납 등
+                -
               </div>
             </div>
 
@@ -834,7 +830,7 @@
           <div id="chemSubViewMonthly" class="chem-subview hidden">
             <div class="cal-stat-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
               <div>
-                <h3 id="monthlyStatTitle" style="margin:0 0 4px;font-size:17px;font-weight:800;color:var(--ink);">2026년 3월 특별관리물질 취급 통계</h3>
+                <h3 id="monthlyStatTitle" style="margin:0 0 4px;font-size:17px;font-weight:800;color:var(--ink);">월간 특별관리물질 취급 통계</h3>
                 <p style="margin:0;font-size:13px;color:var(--ink-light);">월간 총 사용량, 물질별 비중 및 연구원 취급 실적</p>
               </div>
               <div class="chem-cal-nav-group" style="display:flex;gap:6px;align-items:center;">
@@ -854,7 +850,7 @@
           <!-- 서브뷰 3: 연간 통계 뷰 -->
           <div id="chemSubViewYearly" class="chem-subview hidden">
             <div class="cal-stat-header">
-              <h3 style="margin:0 0 4px;font-size:17px;font-weight:800;color:var(--ink);">2026 연간 누적 특별관리물질 현황</h3>
+              <h3 id="yearlyStatTitle" style="margin:0 0 4px;font-size:17px;font-weight:800;color:var(--ink);">연간 누적 특별관리물질 현황</h3>
               <p style="margin:0;font-size:13px;color:var(--ink-light);">N센터 86291호 연간 누적 취급 실적 및 시약별 잔여율 모니터링</p>
             </div>
             <div class="cal-stat-cards-grid" id="yearlyStatCardsGrid">
@@ -987,7 +983,7 @@
           <div class="modal-head" style="border-bottom:1px solid #e2e8f0;padding:12px 18px;display:flex;justify-content:space-between;align-items:center;background:#f8fafc;">
             <div style="display:flex;align-items:center;gap:8px;">
               <span style="font-size:18px;">📋</span>
-              <h3 style="margin:0;font-size:16px;color:#0f172a;font-weight:700;">특별관리물질 취급 장소 고지문 (산업안전보건법 시행규칙 제1157호)</h3>
+              <h3 style="margin:0;font-size:16px;color:#0f172a;font-weight:700;">특별관리물질 취급 장소 고지문 (산업안전보건기준에 관한 규칙 제439조·별표 12)</h3>
             </div>
             <div style="display:flex;gap:8px;align-items:center;">
               <button type="button" class="btn primary btn-sm" id="btnPrintNoticeA4" style="background:#dc2626;border-color:#dc2626;color:#fff;font-weight:700;">🖨️ A4 고지문 인쇄</button>
@@ -1186,7 +1182,7 @@
             <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:12px;">
               <div>
                 <label for="chemProdQty" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;color:var(--ink);">수량 규격 *</label>
-                <input type="text" id="chemProdQty" class="form-control" placeholder="예: 1/1 또는 1병" value="1/1" required style="width:100%;padding:8px 10px;">
+                <input type="text" id="chemProdQty" class="form-control" placeholder="예: 500mL (1병)" value="1병" required style="width:100%;padding:8px 10px;">
               </div>
               <div>
                 <label for="chemProdStock" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;color:var(--ink);">재고량 (숫자) *</label>
@@ -1664,16 +1660,38 @@
               </div>
               <div class="xrd-grid xrd-c3" id="xrdUserInputsGrid">
                 <label>사용자 성명 *
-                  <input name="user_name" required maxlength="100" placeholder="예: 이강민">
+                  <input name="user_name" required maxlength="100" placeholder="예: 홍길동">
                 </label>
                 <label>지도교수 *
                   <input name="professor" required maxlength="100" placeholder="예: 신현석 교수님">
                 </label>
-                <label>소속 (연구실) *
+                <label>소속 (연구실/기관) *
                   <input name="affiliation" required maxlength="100" placeholder="예: 에너지과학과, 신소재공학과, 2DQH">
                 </label>
+                <div id="xrdGuestAffilBox" style="grid-column:1 / -1;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg-subtle,#f8fafc);display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+                  <label style="flex:1 1 180px;font-size:12px;margin:0;">2DQH 연구단 소속 여부
+                    <select id="xrdIsCenterSelect" name="is_center" onchange="var ex=document.getElementById('xrdExtraAffilBox');if(ex)ex.style.display=(this.value==='타 소속'?'flex':'none');">
+                      <option value="연구단 소속">예 (2DQH 연구단)</option>
+                      <option value="타 소속">아니오 (타 소속)</option>
+                    </select>
+                  </label>
+                  <div id="xrdExtraAffilBox" style="display:none;flex:2 1 280px;gap:10px;flex-wrap:wrap;">
+                    <label style="flex:1 1 130px;font-size:12px;margin:0;">교내 / 교외
+                      <select id="xrdCampusTypeSelect" name="campus_type">
+                        <option value="교내">교내 (성균관대)</option>
+                        <option value="교외">교외 (외부기관)</option>
+                      </select>
+                    </label>
+                    <label style="flex:1 1 130px;font-size:12px;margin:0;">에너지과학과 여부
+                      <select id="xrdIsEnergyDeptSelect" name="is_energy_dept">
+                        <option value="에너지과학과">예 (에너지과학과)</option>
+                        <option value="타학과/기타">아니오 (타학과/기타)</option>
+                      </select>
+                    </label>
+                  </div>
+                </div>
               </div>
-              <p class="xrd-hint" id="xrdProfileHint">사용자 정보를 입력하면 다음 번에 자동으로 채워집니다.</p>
+              <p class="xrd-hint" id="xrdProfileHint">로그인 시 회원정보의 이름·지도교수·소속이 자동 입력됩니다. (비로그인도 직접 입력하여 작성 가능)</p>
             </div>
 
             <!-- 3. Readings -->
@@ -2182,15 +2200,15 @@
         <div class="panel help-admin-card">
           <h4 class="admin-card-title"><span>⚠️</span> 4. 연구실 안전점검 법정 서식 출력 (시약 탭)</h4>
           <div class="admin-card-body">
-            <p>• <b>특별관리물질 고지문(A4)</b>: <code>[시약]</code> 목록에서 물질을 체크하고 <code>[특별관리물질고지]</code>를 누르면 '관계자 외 출입금지', 유해성(CMR) 표기가 포함된 A4 고지문이 생성되어 즉시 인쇄·PDF 저장됩니다.</p>
-            <p>• <b>취급일지 공인 엑셀 서식</b>: <code>[특별관리물질취급일지]</code> 버튼으로 N센터 86291호 공인 서식의 엑셀 CSV 파일을 즉시 추출합니다.</p>
+            <p>• <b>특별관리물질 고지문(A4)</b>: <code>[시약]</code> 목록에서 물질을 체크하고 <code>[특별관리물질 고지]</code>를 누르면 '관계자 외 출입금지', 유해성(CMR) 표기가 포함된 A4 고지문이 생성되어 즉시 인쇄·PDF 저장됩니다.</p>
+            <p>• <b>취급일지 공인 엑셀 서식</b>: <code>[특별관리물질 취급일지]</code> 버튼으로 N센터 86291호 공인 서식의 엑셀 CSV 파일을 즉시 추출합니다.</p>
           </div>
         </div>
 
         <div class="panel help-admin-card">
           <h4 class="admin-card-title"><span>📱</span> 5. 비품·소모품·시약 등록·수정 &amp; 현장 QR 라벨 발행</h4>
           <div class="admin-card-body">
-            <p>• <b>품목 등록·수정</b>: 관리자 로그인 시 비품(<code>[＋ 비품 등록]</code>·상태 편집), 소모품(<code>[＋ 소모품 등록]</code>·위치 및 규격 수정, 입출고 없음), 시약(<code>[＋ 시약등록]</code>·입고 및 재고 조정) 기능이 활성화됩니다.</p>
+            <p>• <b>품목 등록·수정</b>: 관리자 로그인 시 비품(<code>[＋ 비품 등록]</code>·상태 편집), 소모품(<code>[＋ 소모품 등록]</code>·위치 및 규격 수정, 입출고 없음), 시약(<code>[＋ 시약 등록]</code>·입고 및 재고 조정) 기능이 활성화됩니다.</p>
             <p>• <b>현장 부착용 QR 라벨 저장</b>: 각 장비 상단이나 비품(<code>[📱 대여 QR]</code>)·시약(<code>[📱 일지작성 QR]</code>) 화면의 QR 버튼으로 장비 본체·시약장·비품함에 바로 인쇄해 붙일 수 있는 QR 라벨 이미지를 저장할 수 있습니다.</p>
           </div>
         </div>
@@ -2392,7 +2410,7 @@
             <div class="lab-mail-row-field">
               <div class="lab-mail-chipbox">
                 <div id="labMailCcChips" class="lab-mail-chips-wrap"></div>
-                <input type="text" id="inputLabMailCc" class="lab-mail-inline-input" autocomplete="off" placeholder="이름 또는 이메일 입력 (우상인, 김덕수, 박현웅 등 자동완성)">
+                <input type="text" id="inputLabMailCc" class="lab-mail-inline-input" autocomplete="off" placeholder="이름 또는 이메일 입력 후 Enter">
               </div>
               <div id="labMailCcSuggest" class="lab-mail-suggest-dropdown" style="display:none;"></div>
             </div>
@@ -2472,15 +2490,15 @@
     <div style="padding:16px;display:flex;flex-direction:column;gap:12px;">
       <div id="mobSetUserBox" style="padding:12px;border-radius:10px;background:var(--bg-subtle,#f8fafc);border:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px;">
         <div>
-          <div id="mobSetUserName" style="font-size:14px;font-weight:800;color:var(--ink);">비회원 (로그인 필요)</div>
-          <div id="mobSetUserSub" style="font-size:11.5px;color:var(--ink-light);">로그인 후 장비 예약 및 로그북 작성 가능</div>
+          <div id="mobSetUserName" style="font-size:14px;font-weight:800;color:var(--ink);">비로그인 상태</div>
+          <div id="mobSetUserSub" style="font-size:11.5px;color:var(--ink-light);">비로그인으로도 사용일지 작성 및 비품 대여가 가능합니다</div>
         </div>
         <button type="button" id="btnMobSetAuth" class="btn primary btn-sm" style="min-height:36px;padding:0 12px;border-radius:8px;font-weight:700;">로그인</button>
       </div>
 
       <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border:1px solid var(--border);border-radius:10px;">
         <span style="font-size:13.5px;font-weight:700;">🎨 화면 테마</span>
-        <button type="button" id="btnMobSetTheme" class="btn btn-sm" style="min-height:36px;padding:0 14px;border-radius:8px;font-weight:700;">🌙 다크 / ☀️ 라이트</button>
+        <button type="button" id="btnMobSetTheme" class="btn btn-sm" style="min-height:36px;padding:0 14px;border-radius:8px;font-weight:700;">☀️ 라이트 사용 중 (전환)</button>
       </div>
 
       <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border:1px solid var(--border);border-radius:10px;">

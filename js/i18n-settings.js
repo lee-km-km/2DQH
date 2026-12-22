@@ -133,8 +133,8 @@
     ['이날의 예약 목록', 'Bookings on Selected Date'],
     ['이번 달 전체 예약 현황', 'Monthly Bookings'],
     ['등록된 예약이 없습니다.', 'No bookings found.'],
-    ['비회원 (로그인 필요)', 'Guest (Login Required)'],
-    ['로그인 후 장비 예약 및 로그북 작성 가능', 'Log in to book equipment and write logbooks'],
+    ['비로그인 상태', 'Not Logged In'],
+    ['비로그인으로도 사용일지 작성 및 비품 대여가 가능합니다', 'Logbooks & asset loans are available without logging in'],
     ['화면 테마', 'Theme'],
     ['언어 (Language)', 'Language'],
     ['업무 메일 발송 (관리자)', 'Lab Mail (Admin Only)'],
@@ -432,9 +432,18 @@
     ['비위험물', 'Non-Hazardous'],
     ['최신순', 'Newest First'],
     ['제품명순', 'By Name'],
-    ['제품 통합 EXCEL', 'All Chemicals EXCEL'],
-    ['특별관리물질고지', 'Special Substance Notice'],
-    ['특별관리물질취급일지', 'Special Substance Log'],
+    ['시약 목록 엑셀', 'Chemical List Excel'],
+    ['특별관리물질 고지', 'Special Substance Notice'],
+    ['특별관리물질 취급일지', 'Special Substance Log'],
+    ['＋ 시약 등록', '＋ Add Reagent'],
+    ['📝 취급일지 작성', '📝 Write Handling Log'],
+    ['📝 이 시약 취급일지 작성', '📝 Log This Chemical'],
+    ['📝 일지 작성', '📝 Write Log'],
+    ['월간 특별관리물질 취급 통계', 'Monthly Controlled Substance Stats'],
+    ['연간 누적 특별관리물질 현황', 'Annual Controlled Substance Overview'],
+    ['특별관리물질 취급 장소 고지문 (산업안전보건기준에 관한 규칙 제439조·별표 12)', 'Controlled Substance Area Notice (OSHA Rules Art. 439 · Table 12)'],
+    ['특별관리물질 취급일지 (산업안전보건법 제439조 법정 서식)', 'Controlled Substance Log (OSHA Art. 439 Official Form)'],
+    ['N센터 86291호 연간 누적 취급 실적 및 시약별 잔여율 모니터링', 'N-Center Rm 86291 Annual Usage & Remaining Stock Monitoring'],
     ['유해', 'Hazard'],
     ['위험성', 'Risk'],
     ['일자별 취급 이력', 'Daily Usage History'],
@@ -573,16 +582,33 @@
     // --- 워크스페이스 · 커스터마이저 · 상세모달 UI ---
     ['디지털 로그북 가동 중', 'Digital Logbook Active'],
     ['정상 운영 중', 'Operational'],
-    ['점검(비활용)', 'Under Inspection'],
+    ['점검 중', 'Under Maintenance'],
     ['전담 오퍼레이터 의뢰', 'Dedicated Operator Required'],
+    ['전담자 의뢰 · 사용 기록', 'Operator Request · Usage Log'],
     ['전담/승인 사용자 전용', 'Approved Users Only'],
     ['공동지원 / LHe 확인', 'Joint Support / Check LHe'],
     ['점검 중 (사용제한)', 'Maintenance (Restricted)'],
-    ['로그북 연동 준비 중 (SESS 규격 대기)', 'Logbook Ready (Pending SESS Spec)'],
     ['⏱️ 누적 가동 시간', '⏱️ Total Runtime'],
     ['📋 작성 완료 일지', '📋 Completed Logs'],
     ['⚡ 현재 상태', '⚡ Current Status'],
-    ['🗓️ 미작성 예약/확인', '🗓️ Unlogged Bookings'],
+    ['🗓️ 예약 후 미작성', '🗓️ Unlogged Bookings'],
+    ['📝 상세 일지 작성', '📝 Write Detailed Log'],
+    ['📝 의뢰/사용 메모 작성', '📝 Request / Usage Note'],
+    ['▶ 사용 시작', '▶ Start Use'],
+    ['▶ 비로그인 사용 시작 · 소속 입력', '▶ Guest Start · Enter Affiliation'],
+    ['💡 비로그인 상태에서도 이름과 소속을 입력하면 바로 사용할 수 있습니다. (로그인 시 자동 기입)', '💡 Guest users can start right after entering name & affiliation. (Auto-filled when logged in)'],
+    ['로그인 시 회원정보의 이름·지도교수·소속이 자동 입력됩니다. (비로그인도 직접 입력하여 작성 가능)', 'Logged-in users auto-fill name, advisor & affiliation. (Guests can enter manually)'],
+    ['소속 (연구실/기관) *', 'Affiliation (Lab / Org) *'],
+    ['예: 에너지과학과, 신소재공학과, 2DQH', 'e.g. Energy Science, MSE, 2DQH'],
+    ['2DQH 연구단 소속 여부', '2DQH Center Member'],
+    ['예 (2DQH 연구단)', 'Yes (2DQH Center)'],
+    ['아니오 (타 소속)', 'No (Other)'],
+    ['교내 / 교외', 'Campus Type'],
+    ['교내 (성균관대)', 'On-Campus (SKKU)'],
+    ['교외 (외부기관)', 'External Organization'],
+    ['에너지과학과 여부', 'Dept. of Energy Science'],
+    ['예 (에너지과학과)', 'Yes (Energy Science)'],
+    ['아니오 (타학과/기타)', 'No (Other Dept)'],
     ['🧩 입력 방식:', '🧩 Input Mode:'],
     ['📊 측정 수치:', '📊 Readings:'],
     ['⚙️ 공정 옵션:', '⚙️ Process Options:'],
@@ -839,7 +865,7 @@
     ['공초점 매핑 시 레이저 파워 과다로 2D 시료가 손상되지 않도록 ND 필터를 먼저 확인하세요.', 'Check ND filters before confocal mapping to prevent laser damage to 2D samples.'],
     ['Ultra-low frequency 노치 필터 정렬이 민감하므로 광학 부품 임의 조정을 금지합니다.', 'Do not adjust optics arbitrarily; ultra-low frequency notch filters are alignment-sensitive.'],
     ['Class 3B/4 레이저 반사광 차단 커튼 및 보호안경 착용 후 가동하세요.', 'Close safety curtains and wear protective eyewear before operating Class 3B/4 lasers.'],
-    ['현재 점검(비활용) 상태입니다. 사용 가능 여부와 일정은 담당자에게 사전 문의하세요.', 'Currently under inspection (inactive). Contact staff in advance regarding availability.'],
+    ['현재 점검 중입니다. 사용 가능 여부와 일정은 담당자에게 사전 문의하세요.', 'Currently under maintenance. Contact staff in advance regarding availability.'],
     ['펄스 레이저 반복률 및 TCSPC 검출기 카운트율(과포화 주의)을 확인하며 측정하세요.', 'Monitor pulsed laser repetition rate and TCSPC detector count rate to prevent saturation.'],
     ['펨토초 레이저 빔라인 경로 내 이물질/손 접근 금지. 셔터 및 칠러 상태 확인 필수.', 'Keep clear of femtosecond beam path. Verify shutter interlock and chiller status.'],
     ['Pump-Probe 지연 스테이지 원점 및 백색광 연속 스펙트럼 안정성을 확인하세요.', 'Verify delay stage home position and white-light continuum stability before measurement.'],
@@ -928,6 +954,36 @@
     ['🖼️ 본문에 사진 넣기', '🖼️ Insert Image'],
     ['이차원양자헤테로구조체연구단(2DQH) / 기술원', 'IBS Center for 2D Quantum Heterostructures (2DQH)'],
     ['🌙 다크 / ☀️ 라이트', '🌙 Dark / ☀️ Light'],
+    ['🌙 다크 사용 중 (전환)', '🌙 Dark Mode (Switch)'],
+    ['☀️ 라이트 사용 중 (전환)', '☀️ Light Mode (Switch)'],
+    ['이름 또는 이메일 입력 후 Enter', 'Type name or email & press Enter'],
+    ['👤 회원정보 수정', '👤 Edit Profile'],
+    ['클릭하여 회원정보 수정', 'Click to edit profile'],
+    ['회원정보 수정', 'Edit Profile'],
+    ['관리자 회원정보', 'Admin Profile'],
+    ['본인 확인을 위해 현재 비밀번호를 입력해주세요.', 'Enter your current password to verify your identity.'],
+    ['현재 비밀번호 확인 *', 'Current Password *'],
+    ['현재 비밀번호를 입력하세요', 'Enter current password'],
+    ['성명 *', 'Name *'],
+    ['성명 입력', 'Enter your name'],
+    ['지도교수 *', 'Advisor *'],
+    ['지도교수 성함', 'Advisor name'],
+    ['소속 부서 *', 'Affiliation *'],
+    ['소속 부서/연구실', 'Lab / Department'],
+    ['새 비밀번호 (변경할 경우에만 입력)', 'New Password (optional)'],
+    ['변경할 경우에만 입력하세요', 'Leave blank to keep current password'],
+    ['수정 내용 저장', 'Save Changes'],
+    ['회원가입', 'Sign Up'],
+    ['아이디 *', 'Username *'],
+    ['예: kmlee', 'e.g. kmlee'],
+    ['비밀번호 *', 'Password *'],
+    ['비밀번호 입력', 'Enter password'],
+    ['예: 2DQH, 에너지과학과', 'e.g. 2DQH, Dept. of Energy Science'],
+    ['아이디 또는 이메일 *', 'Username or Email *'],
+    ['아이디 또는 이메일 입력', 'Enter username or email'],
+    ['비밀번호 찾기', 'Forgot Password'],
+    ['이미 계정이 있으신가요?', 'Already have an account?'],
+    ['아직 계정이 없으신가요?', "Don't have an account?"],
     ['행정원 클릭 또는 이름/이메일 입력 후 Enter', 'Click admin staff or type name/email & press Enter'],
     ['이름 또는 이메일 입력 (우상인, 김덕수, 박현웅 등 자동완성)', 'Enter name or email (auto-suggest)'],
     ['메일 제목을 입력하세요', 'Enter email subject'],
@@ -1029,7 +1085,7 @@
     ['예: 7664-93-9', 'e.g. 7664-93-9'],
     ['예: 258105', 'e.g. 258105'],
     ['예: P-01', 'e.g. P-01'],
-    ['예: 1/1 또는 1병', 'e.g. 1/1 or 1 bottle'],
+    ['예: 500mL (1병)', 'e.g. 500mL (1 bottle)'],
     ['예: N-Center Rm 86291 산시약장 A-01', 'e.g. N-Center Rm 86291 Acid Cabinet A-01'],
     ['예: 이강민', 'e.g. Kangmin Lee'],
     ['첨단 연구장비 전자로그북 운용부터 특별관리물질 취급대장, 비품 대여 시스템까지 완벽 가이드', 'Complete guide to 2DQH Equipment Logbooks, Controlled Substances & Lab Asset Loans'],
@@ -1245,10 +1301,10 @@
     ['4. 연구실 안전점검 법정 서식 출력 (시약 탭)', '4. Print Legal Safety Compliance Forms (Chemicals)'],
     ['특별관리물질 고지문(A4)', 'Controlled Substance Notice (A4)'],
     [' 목록에서 물질을 체크하고 ', ' checkboxes, select chemicals and click '],
-    ['[특별관리물질고지]', '[Controlled Notice]'],
+    ['[특별관리물질 고지]', '[Controlled Notice]'],
     ['를 누르면 \'관계자 외 출입금지\', 유해성(CMR) 표기가 포함된 A4 고지문이 생성되어 즉시 인쇄·PDF 저장됩니다.', ' to generate a printable A4 statutory CMR hazard notice ("Authorized Personnel Only").'],
     ['취급일지 공인 엑셀 서식', 'Official Ledger Excel Export'],
-    ['[특별관리물질취급일지]', '[Controlled Substance Log]'],
+    ['[특별관리물질 취급일지]', '[Controlled Substance Log]'],
     [' 버튼으로 N센터 86291호 공인 서식의 엑셀 CSV 파일을 즉시 추출합니다.', ' downloads the official N-Center Rm 86291 compliance ledger format (.xlsx / CSV).'],
     ['5. 비품·소모품·시약 등록·수정 & 현장 QR 라벨 발행', '5. Register/Edit Assets, Consumables & Chemicals · QR Labels'],
     ['품목 등록·수정', 'Add / Edit Items'],
@@ -1257,7 +1313,7 @@
     ['·상태 편집), 소모품(', ' & status edit), Consumables ('],
     ['[＋ 소모품 등록]', '[＋ Add Consumable]'],
     ['·위치 및 규격 수정, 입출고 없음), 시약(', ' & location/spec edit; no stock-in/out), and Chemicals ('],
-    ['[＋ 시약등록]', '[＋ Add Reagent]'],
+    ['[＋ 시약 등록]', '[＋ Add Reagent]'],
     ['·입고 및 재고 조정) 기능이 활성화됩니다.', ' & restock/adjustment).'],
     ['현장 부착용 QR 라벨 저장', 'Save On-Site QR Labels'],
     ['각 장비 상단이나 비품(', 'Save printable on-site QR label images from any instrument page, Assets ('],
@@ -1334,6 +1390,10 @@
     if((m = t.match(/^(\d{4})년\s+주간 가동 추이$/))) return m[1] + ' Weekly Usage Trend';
     if((m = t.match(/^(\d{4})년\s+월별 가동 실적$/))) return m[1] + ' Monthly Performance';
     if((m = t.match(/^(\d{4})년\s+연간 누적 실적$/))) return m[1] + ' Annual Cumulative';
+    if((m = t.match(/^(\d{4})\s*연간 누적 특별관리물질 현황$/))) return m[1] + ' Annual Controlled Substance Overview';
+    if((m = t.match(/^(\d{4})\s*연간 누적 취급 실적$/))) return m[1] + ' Annual Cumulative Usage';
+    if(t === '📝 일지 작성') return '📝 Write Log';
+    if((m = t.match(/^아직 등록된\s+([A-Za-z0-9\-]+)\s+사용 기록이 없습니다\./))) return 'No usage logs recorded yet for ' + m[1] + '. Click [▶ Start Use] or [📝 Write Detailed Log] above to add your first log.';
     if((m = t.match(/^(\d{4})년\s+(\d{1,2})월\s+주간 통계$/))) return m[1] + '-' + String(m[2]).padStart(2, '0') + ' Weekly';
     if((m = t.match(/^(\d{4})년\s+(\d{1,2})월\s+통계$/))) return m[1] + '-' + String(m[2]).padStart(2, '0') + ' Monthly';
     if((m = t.match(/^(\d{4})년\s+연간 통계$/))) return m[1] + ' Annual';
@@ -1575,6 +1635,7 @@
     if(typeof render291InventoryTable === 'function' && document.getElementById('view-chemicals') && !document.getElementById('view-chemicals').classList.contains('hidden')){
       render291InventoryTable();
     }
+    if(typeof applyTheme === 'function') applyTheme(document.documentElement.getAttribute('data-theme') || 'light');
     translateDomTexts(isEn);
     const bKo = $('btnMobLangKo'), bEn = $('btnMobLangEn');
     if(bKo){ bKo.classList.toggle('is-active-lang', !isEn); bKo.style.background = !isEn ? '#2563eb' : ''; bKo.style.color = !isEn ? '#fff' : ''; }
@@ -1591,8 +1652,8 @@
       if(sub) sub.textContent = (cu.affiliation || '2DQH') + (typeof isAdmin === 'function' && isAdmin() ? ' · 관리자' : '');
       if(ab){ ab.textContent = '로그아웃'; ab.onclick = function(){ m.classList.remove('open'); m.style.display='none'; if(typeof userLogout==='function') userLogout(); }; }
     } else {
-      if(nm) nm.textContent = '비회원 (로그인 필요)';
-      if(sub) sub.textContent = '로그인 후 장비 예약 및 로그북 작성 가능';
+      if(nm) nm.textContent = '비로그인 상태';
+      if(sub) sub.textContent = '비로그인으로도 사용일지 작성 및 비품 대여가 가능합니다';
       if(ab){ ab.textContent = '로그인'; ab.onclick = function(){ m.classList.remove('open'); m.style.display='none'; if(typeof openModal==='function') openModal('login'); }; }
     }
     applyLang(localStorage.getItem('labstock_lang') || 'ko');

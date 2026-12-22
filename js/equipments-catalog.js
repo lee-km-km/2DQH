@@ -32,7 +32,7 @@ window.DEFAULT_RESEARCH_EQUIPMENTS = [
     manager: 'SESS TEM 전담 엔지니어 / AQT 첨단기기센터',
     contact: '031-299-6512 (AQT 행정실/분석지원)',
     status: 'standby',
-    statusLabel: '로그북 연동 준비 중 (SESS 규격 대기)',
+    statusLabel: '전담자 의뢰 · 사용 기록',
     icon: '🔭',
     image: 'img/equipment/jeol_tem.png',
     type: 'placeholder'
@@ -50,7 +50,7 @@ window.DEFAULT_RESEARCH_EQUIPMENTS = [
     manager: 'SESS 표면분석 엔지니어 / AQT 첨단기기센터',
     contact: '031-299-6512 (AQT 행정실/분석지원)',
     status: 'standby',
-    statusLabel: '로그북 연동 준비 중 (SESS 규격 대기)',
+    statusLabel: '사용일지 운영 중',
     icon: '📐',
     image: 'img/equipment/bruker_afm.png',
     type: 'placeholder'
@@ -68,7 +68,7 @@ window.DEFAULT_RESEARCH_EQUIPMENTS = [
     manager: 'SESS 광학분광 엔지니어 / AQT 첨단기기센터',
     contact: '031-299-6512 (AQT 행정실/분석지원)',
     status: 'standby',
-    statusLabel: '로그북 연동 준비 중 (SESS 규격 대기)',
+    statusLabel: '사용일지 운영 중',
     icon: '🌈',
     image: 'img/equipment/nanobase_raman.png',
     type: 'placeholder'
@@ -86,7 +86,7 @@ window.DEFAULT_RESEARCH_EQUIPMENTS = [
     manager: 'SESS 분광분석 엔지니어 / AQT 첨단기기센터',
     contact: '031-299-6512 (AQT 행정실/분석지원)',
     status: 'standby',
-    statusLabel: '로그북 연동 준비 중 (SESS 규격 대기)',
+    statusLabel: '사용일지 운영 중',
     icon: '💡',
     image: 'img/equipment/bruker_ftir.png',
     type: 'placeholder'
@@ -104,7 +104,7 @@ window.DEFAULT_RESEARCH_EQUIPMENTS = [
     manager: 'SESS 클린룸 박막공정 엔지니어 / AQT 첨단기기센터',
     contact: '031-299-6512 (AQT 클린룸지원)',
     status: 'standby',
-    statusLabel: '로그북 연동 준비 중 (SESS 규격 대기)',
+    statusLabel: '사용일지 운영 중',
     icon: '⚡',
     image: 'img/equipment/ebeam_evap.png',
     type: 'placeholder'
@@ -122,7 +122,7 @@ window.DEFAULT_RESEARCH_EQUIPMENTS = [
     manager: 'SESS 클린룸 공정 엔지니어 / AQT 첨단기기센터',
     contact: '031-299-6512 (AQT 클린룸지원)',
     status: 'standby',
-    statusLabel: '로그북 연동 준비 중 (SESS 규격 대기)',
+    statusLabel: '사용일지 운영 중',
     icon: '⚛️',
     image: 'img/equipment/picosun_ald.png',
     type: 'placeholder'
@@ -140,7 +140,7 @@ window.DEFAULT_RESEARCH_EQUIPMENTS = [
     manager: 'SESS 스퍼터 전담 엔지니어 / AQT 첨단기기센터',
     contact: '031-299-6512 (AQT 클린룸지원)',
     status: 'standby',
-    statusLabel: '로그북 연동 준비 중 (SESS 규격 대기)',
+    statusLabel: '사용일지 운영 중',
     icon: '🌀',
     image: 'img/equipment/sputter_system.png',
     type: 'placeholder'
@@ -158,7 +158,7 @@ window.DEFAULT_RESEARCH_EQUIPMENTS = [
     manager: 'SESS 초고진공 박막 오퍼레이터 / AQT 첨단기기센터',
     contact: '031-299-6512 (AQT 클린룸지원)',
     status: 'standby',
-    statusLabel: '로그북 연동 준비 중 (SESS 규격 대기)',
+    statusLabel: '전담자 의뢰 · 사용 기록',
     icon: '🌌',
     image: 'img/equipment/uhv_sputter.png',
     type: 'placeholder'
@@ -202,7 +202,7 @@ window.DEFAULT_RESEARCH_EQUIPMENTS = [
 ,
   { id: 'EQ-UVVIS-01', code: 'UV-Vis', name: 'UV-Vis', category: 'optical', categoryName: '광학·분광', location: 'N센터 C동 86284호 (광분석실험실)', status: 'active', statusLabel: '정상', icon: '🌈' },
   { id: 'EQ-PLASER-01', code: 'Portable laser', name: 'Portable laser', category: 'optical', categoryName: '광학·분광', status: 'active', statusLabel: '정상', icon: '🔦' },
-  { id: 'EQ-EL-01', code: 'EL', name: 'EL', category: 'optical', categoryName: '광학·분광', status: 'standby', statusLabel: '점검(비활용)', icon: '💡' },
+  { id: 'EQ-EL-01', code: 'EL', name: 'EL', category: 'optical', categoryName: '광학·분광', status: 'standby', statusLabel: '점검 중', icon: '💡' },
   { id: 'EQ-TRPL-02', code: 'TRPL 2', name: 'TRPL 2', category: 'optical', categoryName: '광학·분광', status: 'active', statusLabel: '정상', icon: '⏱️' },
   { id: 'EQ-FEMTO-02', code: 'Femto 2', name: 'Femto 2', category: 'optical', categoryName: '광학·분광', status: 'active', statusLabel: '정상', icon: '⚡' },
   { id: 'EQ-TAS-02', code: 'TAS 2', name: 'TAS 2', category: 'optical', categoryName: '광학·분광', status: 'active', statusLabel: '정상', icon: '📈' },

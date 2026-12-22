@@ -1085,7 +1085,7 @@
           '<div class="eq-ws-kpi-card"><span>⏱️ 누적 가동 시간</span><b>' + (totalMins / 60).toFixed(1) + 'h</b></div>' +
           '<div class="eq-ws-kpi-card"><span>📋 작성 완료 일지</span><b>' + writtenLogs.length + '건</b></div>' +
           '<div class="eq-ws-kpi-card"><span>⚡ 현재 상태</span><b style="color:' + (activeLogs.length ? '#2563eb' : '#10b981') + ';">' + (activeLogs.length ? ('가동중 (' + activeLogs.length + ')') : safe(cfg.statusLabel || '대기 중')) + '</b></div>' +
-          (isAdmWs ? ('<div class="eq-ws-kpi-card"><span>🗓️ 미작성 예약/확인</span><b style="color:' + (unloggedCnt > 0 ? '#d97706' : '#64748b') + ';">' + unloggedCnt + '건</b></div>') : '') +
+          (isAdmWs ? ('<div class="eq-ws-kpi-card"><span>🗓️ 예약 후 미작성</span><b style="color:' + (unloggedCnt > 0 ? '#d97706' : '#64748b') + ';">' + unloggedCnt + '건</b></div>') : '') +
         '</div>';
     }
 
@@ -1101,7 +1101,7 @@
             '<div id="eqWsSchemaPreview" class="eq-ws-schema-body"></div>' +
           '</details>' +
           '<div class="eq-ws-action-row">' +
-            '<button type="button" class="btn primary" id="btnWsWriteFullLog" style="font-weight:700;">' + (cfg.tier === 3 ? '📝 의뢰/사용 메모 작성' : '📝 상세 로그북 직접 작성') + '</button>' +
+            '<button type="button" class="btn primary" id="btnWsWriteFullLog" style="font-weight:700;">' + (cfg.tier === 3 ? '📝 의뢰/사용 메모 작성' : '📝 상세 일지 작성') + '</button>' +
             '<button type="button" class="btn" id="btnWsCustomizeSchema" style="font-weight:700;" title="시료수/횟수 단위, 모드 버튼, 수치/점검 항목 직접 수정">⚙️ 양식 맞춤 설정</button>' +
             '<button type="button" class="btn" id="btnWsRefreshTable" title="DB 테이블 새로고침">🔄 새로고침</button>' +
             '<button type="button" class="btn admin-only hidden" id="btnExportEquipmentLogs" data-export-equip-logs="1" style="font-weight:700;">📥 사용일지 엑셀 다운로드</button>' +
@@ -1131,7 +1131,6 @@
         '<div class="eq-ws-logs-head">' +
           '<div>' +
             '<h3>📋 ' + safe(cfg.code) + ' 사용일지 (' + allLogs.length + '건)</h3>' +
-            '<span class="eq-ws-logs-sub">저장 테이블: <code>public.' + safe(cfg.tableName) + '</code></span>' +
           '</div>' +
           (isAdmWs
             ? ('<div class="eq-ws-filter-pills">' +
@@ -1147,7 +1146,7 @@
         '</div>';
 
     if(shownList.length === 0){
-      html += '<div class="eq-ws-empty">아직 <code>' + safe(cfg.tableName) + '</code>에 등록된 사용 기록이 없습니다.<br>상단 <b>[▶ 사용 시작]</b> 또는 <b>[📝 상세 로그북 직접 작성]</b>으로 첫 기록을 남겨보세요.</div>';
+      html += '<div class="eq-ws-empty">아직 등록된 ' + safe(cfg.code) + ' 사용 기록이 없습니다.<br>상단 <b>[▶ 사용 시작]</b> 또는 <b>[📝 상세 일지 작성]</b>으로 첫 기록을 남겨보세요.</div>';
     } else {
       html += '<div class="table-wrap eq-ws-table-wrap"><table class="eq-ws-table"><thead><tr>' +
         '<th>일시 / 구분</th>' +
@@ -1238,7 +1237,7 @@
       btnRef.onclick = function(){
         refreshSingleEquipmentTable(cfg.id).then(function(){
           renderDynamicWorkspace(cfg.id);
-          if(typeof toast === 'function') toast('✓ ' + cfg.tableName + ' 최신 데이터를 불러왔습니다.');
+          if(typeof toast === 'function') toast('✓ ' + cfg.code + ' 최신 사용일지를 불러왔습니다.');
         });
       };
     }

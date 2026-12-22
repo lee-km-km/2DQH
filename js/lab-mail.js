@@ -59,7 +59,7 @@
       fields: [
         { id: 'purpose', label: '출장 목적', value: '', example: 'XRD 시료분석' },
         { id: 'attendee', label: '참석자', value: SENDER.name, example: SENDER.name },
-        { id: 'place', label: '출장지', value: '', example: '(주)한국아이티에스, 서울 송파구 위례순환로 472(장지동 904-1) 빌딩904, 3층' },
+        { id: 'place', label: '출장지', value: '', example: '방문 기관 및 주소 입력' },
         { id: 'date', label: '출장 날짜', value: todayKo, example: todayKo }
       ],
       subject: function(v){ return '[출장 신청] ' + (v.attendee || SENDER.name) + (v.purpose ? (' - ' + v.purpose) : ''); },
@@ -86,13 +86,13 @@
       label: '📦 재료비 구매 요청',
       defaultTo: ['jeon_hj'],
       fields: [
-        { id: 'intro', label: '요청 문구', type: 'textarea', value: '', example: '2층 Glove box 장비의 스크롤 펌프 재료비 구매 요청을 드리고자 메일 드립니다.' },
-        { id: 'itemNo', label: '비품번호', value: '', example: '7-2014-0084-1' },
-        { id: 'equip', label: '장비명', value: '', example: '1.5pair Glove Box' },
-        { id: 'vendor', label: '업체명', value: '', example: '엠아이베큠' },
-        { id: 'amount', label: '금액', value: '', example: '1,606,000원 (VAT 포함)' },
-        { id: 'room', label: '호실', value: '86291', example: '86291' },
-        { id: 'content', label: '내용', value: '', example: 'Glove box용 Scroll Pump Tip seal 2건 교체' },
+        { id: 'intro', label: '요청 문구', type: 'textarea', value: '', example: '연구장비 부품·재료비 구매 요청을 드리고자 메일 드립니다.' },
+        { id: 'itemNo', label: '비품번호', value: '', example: '장비 비품번호 입력' },
+        { id: 'equip', label: '장비명', value: '', example: '해당 연구장비명' },
+        { id: 'vendor', label: '업체명', value: '', example: '공급 업체명' },
+        { id: 'amount', label: '금액', value: '', example: '000,000원 (VAT 포함)' },
+        { id: 'room', label: '호실', value: '', example: '예: 86291, 86491, 86284' },
+        { id: 'content', label: '내용', value: '', example: '구매 품목 및 수량 기재' },
         { id: 'extra', label: '추가 문구 (선택)', type: 'textarea', value: '', example: '' }
       ],
       subject: function(v){ return '[재료비 구매 요청]' + (v.equip ? (' ' + v.equip) : '') + (v.amount ? (' - ' + v.amount) : ''); },
@@ -102,14 +102,14 @@
       label: '🔧 장비수리비 요청',
       defaultTo: ['park_sy'],
       fields: [
-        { id: 'intro', label: '요청 문구', type: 'textarea', value: '', example: '글로브박스 장비의 스크롤펌프 교체 수리가 필요 하여, 단장님께 사전 허락을 받고 진행 요청 메일 드립니다.\n이전 요청드린 Tip seal 구매건이 점검결과 베어링수리까지 필요하여 다시 요청드립니다.' },
-        { id: 'itemNo', label: '비품번호', value: '', example: '7-2014-0084-1' },
-        { id: 'equip', label: '장비명', value: '', example: '1.5Pair Glove Box' },
-        { id: 'vendor', label: '업체명', value: '', example: '엠아이베큠(스크롤 펌프 제작사 에이질런트 테크의 독점계약사)' },
-        { id: 'amount', label: '금액', value: '', example: '4,620,000원 (VAT 포함)' },
-        { id: 'room', label: '호실', value: '86291', example: '86291' },
-        { id: 'content', label: '내용', value: '', example: '글로브박스 장비의 터보펌프 작동 불능으로 인한 교체 수리' },
-        { id: 'extra', label: '추가 문구 (선택)', type: 'textarea', value: '', example: '견적서, 규격서, 사유서, 독점계약서 첨부 드립니다.' }
+        { id: 'intro', label: '요청 문구', type: 'textarea', value: '', example: '장비 점검 및 수리 진행 요청을 드리고자 메일 드립니다.' },
+        { id: 'itemNo', label: '비품번호', value: '', example: '장비 비품번호 입력' },
+        { id: 'equip', label: '장비명', value: '', example: '해당 연구장비명' },
+        { id: 'vendor', label: '업체명', value: '', example: '수리 업체명' },
+        { id: 'amount', label: '금액', value: '', example: '000,000원 (VAT 포함)' },
+        { id: 'room', label: '호실', value: '', example: '예: 86291, 86491, 86284' },
+        { id: 'content', label: '내용', value: '', example: '고장 증상 및 수리 내역 기재' },
+        { id: 'extra', label: '추가 문구 (선택)', type: 'textarea', value: '', example: '견적서, 사유서 등 첨부 안내 (선택)' }
       ],
       subject: function(v){ return '[장비수리비 요청]' + (v.equip ? (' ' + v.equip) : '') + (v.amount ? (' - ' + v.amount) : ''); },
       lines: function(v, to){ return itemLines(v, to, ''); }
@@ -121,7 +121,7 @@
       subject: function(){ return ''; },
       lines: function(_, to){
         return [
-          '안녕하세요. ' + (to || '') + ' 선생님.',
+          '안녕하세요.' + (to ? (' ' + to + ' 선생님.') : ''),
           '기술원 ' + SENDER.name + ' 입니다.',
           '',
           '',
@@ -213,7 +213,7 @@
 
   function buildLines(){
     const t = TEMPLATES[state.tpl];
-    return t.lines(getValues(), recipientNames() || '○○○');
+    return t.lines(getValues(), recipientNames() || (state.tpl === 'custom' ? '' : '담당자'));
   }
 
   function renderRecipients(){
@@ -357,7 +357,7 @@
       clrBtn.addEventListener('click', function(){
         const emptyVals = {};
         t.fields.forEach(function(f){
-          const defVal = (f.id === 'room') ? '86291' : '';
+          const defVal = '';
           emptyVals[f.id] = defVal;
           const inp = $id('lmf_' + f.id);
           if(inp) inp.value = defVal;

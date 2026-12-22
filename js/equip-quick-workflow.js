@@ -89,15 +89,207 @@
 
   function formatQuickUserAffil(u){
     if(!u) return '';
+    if(typeof window !== 'undefined' && typeof window.formatUserAffiliationForLog === 'function'){
+      return window.formatUserAffiliationForLog(u.affiliation, u.is_center, u.campus_type, u.is_energy_dept);
+    }
     const base = String(u.affiliation || '').trim();
     const ctr = String(u.is_center || '').trim();
     const cmp = String(u.campus_type || '').trim();
     const dept = String(u.is_energy_dept || '').trim();
-    const tags = [ctr, cmp, dept].filter(Boolean);
-    if(base && tags.length) return base + ' (' + tags.join('/') + ')';
-    if(base) return base;
-    if(ctr === '연구단 소속') return '2DQH (' + tags.join('/') + ')';
-    return tags.join(' · ');
+    if(ctr === '연구단 소속'){
+      if(!base) return '2DQH (연구단 소속/교내/에너지과학과)';
+      return /(?:2dqh|ibs|이차원|연구단)/i.test(base) ? base : (base + ' (2DQH 연구단)');
+    }
+    if(cmp === '교외'){
+      if(!base) return '교외 기관';
+      return (base.includes('교외') || base.includes('외부')) ? base : (base + ' (교외)');
+    }
+    if(cmp === '교내'){
+      const tag = (dept === '에너지과학과' && !base.includes('에너지과학')) ? '교내/에너지과학과' : '교내';
+      return base ? (base + ' (' + tag + ')') : tag;
+    }
+    return base;
+  }
+
+  function startQuickSessionForEq(eqId, actor){
+    const map = getActiveMap();
+    if(map[eqId]){ toast('이미 사용 중인 장비입니다.'); return; }
+    const now = new Date();
+    const eqObj = (researchEquipments || []).find(function(e){ return e.id === eqId; });
+    const eqCode = eqObj ? eqObj.code : eqId;
+    const eqCfg = (window.LabEquipmentEngine && typeof window.LabEquipmentEngine.getWorkspaceConfig === 'function')
+      ? window.LabEquipmentEngine.getWorkspaceConfig(eqId)
+      : null;
+    const logId = 'LOG-' + now.getTime();
+    const myName = String(actor.name || '연구원').trim();
+    const profStr = String(actor.professor || '').trim();
+    const affilStr = formatQuickUserAffil(actor);
+
+    map[eqId] = {
+      user: myName,
+      professor: profStr,
+      affiliation: affilStr,
+      is_center: actor.is_center || '',
+      campus_type: actor.campus_type || '',
+      is_energy_dept: actor.is_energy_dept || '',
+      isGuestLocal: !!actor.isGuestLocal,
+      startMs: now.getTime(),
+      startTimeText: pad(now.getHours()) + ':' + pad(now.getMinutes()),
+      logId: logId
+    };
+    saveActiveMap(map);
+    if(typeof db !== 'undefined' && db){
+      db.from('equipment_sessions').insert({
+        equipment_id: eqId,
+        equipment_code: 'ACTIVE_USE',
+        used_on: today(),
+        user_name: myName,
+        affiliation: affilStr,
+        professor: profStr,
+        notes: JSON.stringify({ startMs: map[eqId].startMs, startTimeText: map[eqId].startTimeText, logId: logId, professor: profStr })
+      }).select().then(function(r){
+        if(r && r.data && r.data[0]){
+          const m2 = getActiveMap();
+          if(m2[eqId]){ m2[eqId].remoteId = r.data[0].id; saveActiveMap(m2); }
+        }
+      }, function(){});
+    }
+
+    if(eqId === 'EQ-XRD-01' && typeof xrdLogs !== 'undefined' && Array.isArray(xrdLogs)){
+      xrdLogs.unshift({
+        id: logId,
+        used_on: today(),
+        start_time: map[eqId].startTimeText,
+        end_time: '',
+        duration_min: 0,
+        sample_count: 1,
+        user_name: myName,
+        affiliation: affilStr,
+        professor: profStr,
+        status: 'in_use',
+        notes: '사용 중'
+      });
+      if(typeof saveLocalStorage === 'function') saveLocalStorage();
+      if(typeof renderXrdLogs === 'function') renderXrdLogs();
+    } else if(typeof equipmentSessions !== 'undefined' && Array.isArray(equipmentSessions)){
+      const eqTable = eqCfg ? eqCfg.tableName : ((typeof getEquipmentLogTable === 'function') ? getEquipmentLogTable(eqId) : 'equipment_sessions');
+      equipmentSessions.unshift({
+        id: logId,
+        equipment_id: eqId,
+        equipment_code: eqCode,
+        source_table: eqTable,
+        used_on: today(),
+        start_time: map[eqId].startTimeText,
+        end_time: '',
+        duration_min: 0,
+        sample_count: 1,
+        user_name: myName,
+        affiliation: affilStr,
+        professor: profStr,
+        status: 'in_use',
+        notes: '사용 중'
+      });
+      if(typeof saveLocalStorage === 'function') saveLocalStorage();
+      if(window.LabEquipmentEngine && typeof window.LabEquipmentEngine.renderDynamicWorkspace === 'function'){
+        window.LabEquipmentEngine.renderDynamicWorkspace(eqId);
+      }
+      if(typeof renderEquipmentTestSessions === 'function') renderEquipmentTestSessions(eqCode);
+    }
+
+    toast('▶ 사용 시작이 로그북에 기록되었습니다.');
+    renderQuickEquipTwoBtnBar(eqId);
+  }
+
+  function openQuickGuestStartModal(eqId){
+    let modal = $('quickGuestStartBackdrop');
+    if(!modal){
+      modal = document.createElement('div');
+      modal.id = 'quickGuestStartBackdrop';
+      modal.className = 'backdrop';
+      modal.style.zIndex = '2700';
+      document.body.appendChild(modal);
+    }
+    const gName = localStorage.getItem('xrd_user_name') || '';
+    const gProf = localStorage.getItem('xrd_professor') || '';
+    const gAffil = localStorage.getItem('xrd_affiliation') || '';
+    const gCenter = localStorage.getItem('xrd_is_center') || '연구단 소속';
+    const gCampus = localStorage.getItem('xrd_campus_type') || '교내';
+    const gDept = localStorage.getItem('xrd_is_energy_dept') || '에너지과학과';
+
+    modal.innerHTML =
+      '<section class="modal" role="dialog" aria-modal="true" style="max-width:460px;width:min(460px,95vw);border-radius:14px;background:var(--bg-card,#fff);">' +
+        '<div class="modal-head" style="padding:14px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">' +
+          '<h3 style="margin:0;font-size:15.5px;font-weight:800;">▶ 비로그인 사용 시작 · 소속 입력</h3>' +
+          '<button type="button" id="btnCloseQuickGuestStart" class="icon-btn">✕</button>' +
+        '</div>' +
+        '<form id="formQuickGuestStart" style="padding:16px;display:flex;flex-direction:column;gap:10px;">' +
+          '<div style="font-size:12px;color:var(--ink-light);background:var(--bg-subtle,#f8fafc);padding:8px 10px;border-radius:8px;border:1px solid var(--border);">💡 비로그인 상태에서도 이름과 소속을 입력하면 바로 사용할 수 있습니다. (로그인 시 자동 기입)</div>' +
+          '<label class="field">사용자 성명 *<input id="qgUserName" required maxlength="100" value="' + safe(gName) + '" placeholder="예: 홍길동"></label>' +
+          '<label class="field">지도교수 *<input id="qgProfessor" required maxlength="100" value="' + safe(gProf) + '" placeholder="예: 신현석 교수님"></label>' +
+          '<label class="field">소속 (연구실/기관) *<input id="qgAffiliation" required maxlength="100" value="' + safe(gAffil) + '" placeholder="예: 에너지과학과, 신소재공학과, 2DQH"></label>' +
+          '<div style="padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg-subtle,#f8fafc);display:flex;flex-direction:column;gap:8px;">' +
+            '<label class="field" style="font-size:12.5px;margin:0;">2DQH 연구단 소속 여부<select id="qgIsCenter">' +
+              '<option value="연구단 소속"' + (gCenter === '연구단 소속' ? ' selected' : '') + '>예 (2DQH 연구단)</option>' +
+              '<option value="타 소속"' + (gCenter === '타 소속' ? ' selected' : '') + '>아니오 (타 소속)</option>' +
+            '</select></label>' +
+            '<div id="qgExtraBox" style="display:' + (gCenter === '타 소속' ? 'grid' : 'none') + ';grid-template-columns:1fr 1fr;gap:8px;">' +
+              '<label class="field" style="font-size:12px;margin:0;">교내 / 교외<select id="qgCampusType">' +
+                '<option value="교내"' + (gCampus === '교내' ? ' selected' : '') + '>교내 (성균관대)</option>' +
+                '<option value="교외"' + (gCampus === '교외' ? ' selected' : '') + '>교외 (외부기관)</option>' +
+              '</select></label>' +
+              '<label class="field" style="font-size:12px;margin:0;">에너지과학과 여부<select id="qgIsEnergyDept">' +
+                '<option value="에너지과학과"' + (gDept === '에너지과학과' ? ' selected' : '') + '>예 (에너지과학과)</option>' +
+                '<option value="타학과/기타"' + (gDept === '타학과/기타' ? ' selected' : '') + '>아니오 (타학과/기타)</option>' +
+              '</select></label>' +
+            '</div>' +
+          '</div>' +
+          '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:4px;">' +
+            '<button type="button" class="btn" id="btnCancelQuickGuestStart">취소</button>' +
+            '<button type="submit" class="btn primary" style="font-weight:700;">▶ 사용 시작</button>' +
+          '</div>' +
+        '</form>' +
+      '</section>';
+
+    modal.classList.add('open');
+    const closeFn = function(){ modal.classList.remove('open'); };
+    $('btnCloseQuickGuestStart').onclick = closeFn;
+    $('btnCancelQuickGuestStart').onclick = closeFn;
+    const ctrSel = $('qgIsCenter');
+    const extBox = $('qgExtraBox');
+    if(ctrSel && extBox){
+      ctrSel.onchange = function(){ extBox.style.display = (ctrSel.value === '타 소속') ? 'grid' : 'none'; };
+    }
+    $('formQuickGuestStart').onsubmit = function(ev){
+      ev.preventDefault();
+      const nameVal = ($('qgUserName').value || '').trim();
+      const profVal = ($('qgProfessor').value || '').trim();
+      const affilVal = ($('qgAffiliation').value || '').trim();
+      const ctrVal = ($('qgIsCenter').value || '연구단 소속').trim();
+      const campusVal = (ctrVal === '연구단 소속') ? '교내' : ($('qgCampusType').value || '교내').trim();
+      const deptVal = (ctrVal === '연구단 소속') ? '에너지과학과' : ($('qgIsEnergyDept').value || '타학과/기타').trim();
+      if(!nameVal || !profVal || !affilVal){
+        toast('사용자 성명, 지도교수, 소속을 모두 입력해 주세요.');
+        return;
+      }
+      try {
+        localStorage.setItem('xrd_user_name', nameVal);
+        localStorage.setItem('xrd_professor', profVal);
+        localStorage.setItem('xrd_affiliation', affilVal);
+        localStorage.setItem('xrd_is_center', ctrVal);
+        localStorage.setItem('xrd_campus_type', campusVal);
+        localStorage.setItem('xrd_is_energy_dept', deptVal);
+      } catch(_) {}
+      closeFn();
+      startQuickSessionForEq(eqId, {
+        name: nameVal,
+        professor: profVal,
+        affiliation: affilVal,
+        is_center: ctrVal,
+        campus_type: campusVal,
+        is_energy_dept: deptVal,
+        isGuestLocal: true
+      });
+    };
   }
 
   async function syncActiveFromSupabase(eqId){
@@ -116,6 +308,7 @@
           map[eqId] = {
             remoteId: row.id,
             user: row.user_name || '연구원',
+            professor: row.professor || meta.professor || '',
             affiliation: row.affiliation || '',
             startMs: meta.startMs || Date.now(),
             startTimeText: meta.startTimeText || '',
@@ -225,8 +418,9 @@
     const activeMap = getActiveMap();
     const curUse = activeMap[eqId];
     const curUser = typeof getCurrentUser === 'function' ? getCurrentUser() : null;
-    const myName = curUser ? (curUser.name || curUser.username || '연구원') : '연구원';
-    const isBusyByOther = curUse && curUse.user !== myName;
+    const guestStoredName = (localStorage.getItem('xrd_user_name') || '').trim();
+    const myName = curUser ? (curUser.name || curUser.username || '연구원') : (guestStoredName || '연구원');
+    const isBusyByOther = Boolean(curUse && curUser && curUse.user !== myName) || Boolean(curUse && !curUser && !curUse.isGuestLocal && guestStoredName && curUse.user !== guestStoredName);
     const curBooking = !curUse ? findCurrentSlotBooking(eqId) : null;
     const isBookedByOther = !!(curBooking && (curBooking.rawUser || curBooking.user) !== myName);
     const eqCfg = (window.LabEquipmentEngine && typeof window.LabEquipmentEngine.getWorkspaceConfig === 'function')
@@ -262,102 +456,36 @@
 
     const btnStart = $('btnQuickEquipStart');
     if(btnStart) btnStart.onclick = function(){
-      if(!curUser){
-        toast('🔒 로그인한 회원만 장비를 사용할 수 있습니다.');
-        if(typeof openModal === 'function') openModal('login');
-        return;
-      }
       const clickNow = new Date();
       const clickMin = clickNow.getHours() * 60 + clickNow.getMinutes();
-      if(isRestrictedEq && (clickMin < 600 || clickMin >= 1020) && !(typeof window.isHrxrdAfterHoursAllowed === 'function' && window.isHrxrdAfterHoursAllowed(curUser))){
-        toast('🔒 ' + (eqCfg ? eqCfg.code : 'HRXRD') + '는 10:00~17:00 외 시간대에 지정사용자만 사용 가능합니다.');
+      if(isRestrictedEq && (clickMin < 600 || clickMin >= 1020)){
+        if(!curUser){
+          toast('🔒 10:00~17:00 외 시간대는 지정사용자 승인 회원 로그인 후 이용 가능합니다.');
+          if(typeof openModal === 'function') openModal('login');
+          return;
+        }
+        if(!(typeof window.isHrxrdAfterHoursAllowed === 'function' && window.isHrxrdAfterHoursAllowed(curUser))){
+          toast('🔒 ' + (eqCfg ? eqCfg.code : 'HRXRD') + '는 10:00~17:00 외 시간대에 지정사용자만 사용 가능합니다.');
+          return;
+        }
+      }
+      if(!curUser){
+        openQuickGuestStartModal(eqId);
         return;
       }
-      const map = getActiveMap();
-      if(map[eqId]){ toast('이미 사용 중인 장비입니다.'); return; }
-      const now = new Date();
-      const eqObj = (researchEquipments || []).find(function(e){ return e.id === eqId; });
-      const eqCode = eqObj ? eqObj.code : eqId;
-      const logId = 'LOG-' + now.getTime();
-      const affilStr = formatQuickUserAffil(curUser);
-
-      map[eqId] = {
-        user: myName,
-        affiliation: curUser ? (curUser.affiliation || '') : '',
-        is_center: curUser ? (curUser.is_center || '') : '',
-        campus_type: curUser ? (curUser.campus_type || '') : '',
-        is_energy_dept: curUser ? (curUser.is_energy_dept || '') : '',
-        startMs: now.getTime(),
-        startTimeText: pad(now.getHours()) + ':' + pad(now.getMinutes()),
-        logId: logId
-      };
-      saveActiveMap(map);
-      if(typeof db !== 'undefined' && db){
-        db.from('equipment_sessions').insert({
-          equipment_id: eqId,
-          equipment_code: 'ACTIVE_USE',
-          used_on: today(),
-          user_name: myName,
-          affiliation: affilStr,
-          notes: JSON.stringify({ startMs: map[eqId].startMs, startTimeText: map[eqId].startTimeText, logId: logId })
-        }).select().then(function(r){
-          if(r && r.data && r.data[0]){
-            const m2 = getActiveMap();
-            if(m2[eqId]){ m2[eqId].remoteId = r.data[0].id; saveActiveMap(m2); }
-          }
-        }, function(){});
-      }
-
-      if(eqId === 'EQ-XRD-01' && typeof xrdLogs !== 'undefined' && Array.isArray(xrdLogs)){
-        xrdLogs.unshift({
-          id: logId,
-          used_on: today(),
-          start_time: map[eqId].startTimeText,
-          end_time: '',
-          duration_min: 0,
-          sample_count: 1,
-          user_name: myName,
-          affiliation: affilStr,
-          status: 'in_use',
-          notes: '사용 중'
-        });
-        if(typeof saveLocalStorage === 'function') saveLocalStorage();
-        if(typeof renderXrdLogs === 'function') renderXrdLogs();
-      } else if(typeof equipmentSessions !== 'undefined' && Array.isArray(equipmentSessions)){
-        const eqTable = eqCfg ? eqCfg.tableName : ((typeof getEquipmentLogTable === 'function') ? getEquipmentLogTable(eqId) : 'equipment_sessions');
-        equipmentSessions.unshift({
-          id: logId,
-          equipment_id: eqId,
-          equipment_code: eqCode,
-          source_table: eqTable,
-          used_on: today(),
-          start_time: map[eqId].startTimeText,
-          end_time: '',
-          duration_min: 0,
-          sample_count: 1,
-          user_name: myName,
-          affiliation: affilStr,
-          status: 'in_use',
-          notes: '사용 중'
-        });
-        if(typeof saveLocalStorage === 'function') saveLocalStorage();
-        if(window.LabEquipmentEngine && typeof window.LabEquipmentEngine.renderDynamicWorkspace === 'function'){
-          window.LabEquipmentEngine.renderDynamicWorkspace(eqId);
-        }
-        if(typeof renderEquipmentTestSessions === 'function') renderEquipmentTestSessions(eqCode);
-      }
-
-      toast('▶ 사용 시작이 로그북에 기록되었습니다.');
-      renderQuickEquipTwoBtnBar(eqId);
+      startQuickSessionForEq(eqId, {
+        name: curUser.name || curUser.username || '연구원',
+        professor: curUser.advisor || '',
+        affiliation: curUser.affiliation || '',
+        is_center: curUser.is_center || '',
+        campus_type: curUser.campus_type || '',
+        is_energy_dept: curUser.is_energy_dept || '',
+        isGuestLocal: false
+      });
     };
 
     const btnEnd = $('btnQuickEquipEnd');
     if(btnEnd) btnEnd.onclick = function(){
-      if(!curUser){
-        toast('🔒 로그인한 회원만 사용할 수 있습니다.');
-        if(typeof openModal === 'function') openModal('login');
-        return;
-      }
       openQuickEndPopup(eqId);
     };
   };
@@ -724,6 +852,7 @@
       const nowD = new Date(nowMs);
       const endTimeText = pad(nowD.getHours()) + ':' + pad(nowD.getMinutes());
       const affilStr = formatQuickUserAffil(curUse) || formatQuickUserAffil(curUser);
+      const profStr = String(curUse.professor || (curUser && curUser.advisor) || localStorage.getItem('xrd_professor') || '').trim();
       const noteStr = isXrd
         ? (sampleName ? sampleName + ' | ' : '') + align + ' / ' + scanType + (detail ? ' | ' + detail : '')
         : (sampleName ? '시료: ' + sampleName + ' | ' : '') + (scanType ? '[' + scanType + '] ' : '') + (cond ? '[' + cond + '] ' : '') + detail;
@@ -773,6 +902,7 @@
             scan_type: scanType,
             user_name: curUse.user,
             affiliation: affilStr,
+            professor: profStr,
             status: 'completed',
             memo: detail,
             notes: noteStr
@@ -805,6 +935,7 @@
                 scan_type: scanType,
                 user_name: curUse.user,
                 affiliation: affilStr,
+                professor: profStr,
                 status: 'done',
                 memo: noteStr
               };
@@ -841,7 +972,7 @@
           parameters: dynamicParams,
           user_name: curUse.user,
           affiliation: affilStr,
-          professor: curUser ? (curUser.advisor || '') : '',
+          professor: profStr,
           status: 'completed',
           memo: detail || noteStr,
           notes: noteStr

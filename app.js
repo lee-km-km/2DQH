@@ -3387,18 +3387,28 @@ function resetXrdForm(){
 
   if(typeof applyCurrentUserToForms === 'function') applyCurrentUserToForms();
 
-  // 회원 프로필 정보 자동완성 (로그인 회원 메타데이터 or 게스트 localStorage 기억)
-  if(session && session.user && !session.user.is_anonymous){
+  // 회원 프로필 정보 자동완성 (로그인 회원 또는 비로그인 직전 입력값)
+  if(session && session.user && !session.user.is_anonymous && !getCurrentUser()){
     const meta = session.user.user_metadata || {};
     if(f.user_name && meta.name) f.user_name.value = meta.name;
     if(f.professor && meta.professor) f.professor.value = meta.professor;
     if(f.affiliation && meta.affiliation) f.affiliation.value = meta.affiliation;
-  } else {
+  } else if(!getCurrentUser()){
     for(const k of ['user_name', 'affiliation', 'professor']){
       try {
         if(f[k] && !f[k].value) f[k].value = localStorage.getItem('xrd_' + k) || '';
       } catch(e){}
     }
+    try {
+      const cVal = localStorage.getItem('xrd_is_center') || '연구단 소속';
+      const camVal = localStorage.getItem('xrd_campus_type') || '교내';
+      const dVal = localStorage.getItem('xrd_is_energy_dept') || '에너지과학과';
+      if(f.is_center) f.is_center.value = cVal;
+      if(f.campus_type) f.campus_type.value = camVal;
+      if(f.is_energy_dept) f.is_energy_dept.value = dVal;
+      const exBox = $('xrdExtraAffilBox');
+      if(exBox) exBox.style.display = (cVal === '타 소속') ? 'flex' : 'none';
+    } catch(_){}
   }
 
   // 직전 스캔 타입 / 얼라인 / 시료 수 자동 복원 (2DQH-XRD_log 공식)
@@ -3513,6 +3523,32 @@ function renderXrdAdminKpis(){
     }
   }
   if(kpiIssues) kpiIssues.textContent = issueLogs.length + '건';
+}
+
+function formatUserAffiliationForLog(rawAffil, isCenter, campusType, isEnergyDept){
+  const base = String(rawAffil || '').trim();
+  const ctr = String(isCenter || '').trim();
+  const cmp = String(campusType || '').trim();
+  const dept = String(isEnergyDept || '').trim();
+  if(ctr === '연구단 소속'){
+    if(!base) return '2DQH (연구단 소속/교내/에너지과학과)';
+    return /(?:2dqh|ibs|이차원|연구단)/i.test(base) ? base : (base + ' (2DQH 연구단)');
+  }
+  if(cmp === '교외'){
+    if(!base) return '교외 기관';
+    return (base.includes('교외') || base.includes('외부')) ? base : (base + ' (교외)');
+  }
+  if(cmp === '교내'){
+    const tag = (dept === '에너지과학과' && !base.includes('에너지과학'))
+      ? '교내/에너지과학과'
+      : ((!base.includes('교내') && !base.includes('성균관') && !base.includes('skku')) ? '교내' : '');
+    if(!base) return tag || '성균관대 (교내)';
+    return tag ? (base + ' (' + tag + ')') : base;
+  }
+  return base;
+}
+if(typeof window !== 'undefined'){
+  window.formatUserAffiliationForLog = formatUserAffiliationForLog;
 }
 
 function autofillUserFieldsFromName(formEl){
@@ -3715,6 +3751,27 @@ function finishXrdSession(id){
   for(const k of ['reservation_no','used_on','chiller_start','chiller_end','vacuum_start','vacuum_end','sample_name','meas_info','affiliation','user_name','professor','memo']){
     if(f[k]) f[k].value = l[k] ?? '';
   }
+  const affStr = String(l.affiliation || '');
+  const affUser = getCurrentUser();
+  const useCurAff = !!(affUser && String(affUser.name || '').trim() === String(l.user_name || '').trim() && affUser.is_center);
+  if(f.is_center){
+    if(useCurAff) f.is_center.value = affUser.is_center;
+    else if(/교외|외부/.test(affStr)) f.is_center.value = '타 소속';
+    else if(/\(교내/.test(affStr)) f.is_center.value = '타 소속';
+    else if(/2DQH|연구단|IBS/i.test(affStr)) f.is_center.value = '연구단 소속';
+  }
+  if(f.campus_type){
+    if(useCurAff && affUser.campus_type) f.campus_type.value = affUser.campus_type;
+    else if(/교외|외부/.test(affStr)) f.campus_type.value = '교외';
+    else if(/교내/.test(affStr)) f.campus_type.value = '교내';
+  }
+  if(f.is_energy_dept){
+    if(useCurAff && affUser.is_energy_dept) f.is_energy_dept.value = affUser.is_energy_dept;
+    else if(/에너지과학/.test(affStr)) f.is_energy_dept.value = '에너지과학과';
+    else if(/타과|타학과|\(교외\)|\(교내\)/.test(affStr)) f.is_energy_dept.value = '타학과/기타';
+  }
+  const xrdEx = $('xrdExtraAffilBox');
+  if(xrdEx && f.is_center) xrdEx.style.display = (f.is_center.value === '타 소속') ? 'flex' : 'none';
   if(f.user_name) f.user_name.readOnly = (!isCurrentlyActive && !isAdmin());
   if(f.start_time && l.start_time){
     ensureSelectOption(f.start_time, String(l.start_time).slice(0, 5));
@@ -3852,6 +3909,14 @@ async function handleXrdFormSubmit(e){
       resolvedUserId = await ensureSupabaseAnonSession();
     }
 
+    const resolvedRawAffil = f.affiliation ? f.affiliation.value.trim() : '';
+    const resolvedIsCenter = f.is_center ? f.is_center.value : '';
+    const resolvedCampus = f.campus_type ? f.campus_type.value : '';
+    const resolvedEnergy = f.is_energy_dept ? f.is_energy_dept.value : '';
+    const formattedAffil = (resolvedIsCenter || resolvedCampus || resolvedEnergy)
+      ? formatUserAffiliationForLog(resolvedRawAffil, resolvedIsCenter, resolvedCampus, resolvedEnergy)
+      : resolvedRawAffil;
+
     const logEntry = {
       reservation_no: f.reservation_no ? f.reservation_no.value.trim() : '',
       used_on: f.used_on ? f.used_on.value : today(),
@@ -3871,7 +3936,7 @@ async function handleXrdFormSubmit(e){
       sample_name: f.sample_name ? f.sample_name.value.trim() : '',
       meas_info: f.meas_info ? f.meas_info.value.trim() : '',
       sample_count: f.sample_count ? (parseInt(f.sample_count.value, 10) || 1) : 1,
-      affiliation: f.affiliation ? f.affiliation.value.trim() : '',
+      affiliation: formattedAffil,
       user_name: (isSelfNonAdminEdit && existingRow && existingRow.user_name) ? existingRow.user_name : (f.user_name ? f.user_name.value.trim() : ''),
       professor: f.professor ? f.professor.value.trim() : '',
       memo: memoVal,
@@ -3931,6 +3996,11 @@ async function handleXrdFormSubmit(e){
     try {
       for(const k of ['user_name', 'affiliation', 'professor']){
         if(f[k] && f[k].value.trim()) localStorage.setItem('xrd_' + k, f[k].value.trim());
+      }
+      if(!getCurrentUser()){
+        if(f.is_center) localStorage.setItem('xrd_is_center', f.is_center.value);
+        if(f.campus_type) localStorage.setItem('xrd_campus_type', f.campus_type.value);
+        if(f.is_energy_dept) localStorage.setItem('xrd_is_energy_dept', f.is_energy_dept.value);
       }
       const uid = (session && session.user && !session.user.is_anonymous) ? session.user.id : 'default';
       let oldL = null;
@@ -4159,7 +4229,16 @@ function applyTheme(theme){
   document.documentElement.setAttribute('data-theme', theme);
   const isDark = (theme === 'dark');
   const icon = $('themeToggleIcon');
-  if(icon) icon.textContent = isDark ? '☀️' : '🌙'; const dIcon = $('drawerThemeIcon'); if(dIcon) dIcon.textContent = isDark ? '☀️' : '🌙';
+  if(icon) icon.textContent = isDark ? '☀️' : '🌙';
+  const dIcon = $('drawerThemeIcon');
+  if(dIcon) dIcon.textContent = isDark ? '☀️' : '🌙';
+  const mobThemeBtn = $('btnMobSetTheme');
+  if(mobThemeBtn){
+    const isEnTheme = (localStorage.getItem('labstock_lang') === 'en');
+    mobThemeBtn.textContent = isDark
+      ? (isEnTheme ? '🌙 Dark Mode (Switch)' : '🌙 다크 사용 중 (전환)')
+      : (isEnTheme ? '☀️ Light Mode (Switch)' : '☀️ 라이트 사용 중 (전환)');
+  }
 }
 
 function toggleTheme(){
@@ -4924,13 +5003,37 @@ function openEquipmentTestDrive(code, editSessionOrId){
   const curAuthUser = (typeof getCurrentUser === 'function') ? getCurrentUser() : null;
   const isAuthLoggedIn = !isEditSess && !!curAuthUser;
   const uNameVal = isEditSess ? (editSess.user_name || '') : (curAuthUser ? (curAuthUser.name || '') : storedUser);
-  const uAffilVal = isEditSess ? (editSess.affiliation || '') : (curAuthUser ? (curAuthUser.affiliation || '') : storedAffil);
+  const rawAffilBase = isEditSess ? (editSess.affiliation || '') : (curAuthUser ? (curAuthUser.affiliation || '') : storedAffil);
+  const uIsCenter = (curAuthUser && !isEditSess) ? (curAuthUser.is_center || '연구단 소속') : (localStorage.getItem('xrd_is_center') || '연구단 소속');
+  const uCampusType = (curAuthUser && !isEditSess) ? (curAuthUser.campus_type || '교내') : (localStorage.getItem('xrd_campus_type') || '교내');
+  const uIsEnergyDept = (curAuthUser && !isEditSess) ? (curAuthUser.is_energy_dept || '에너지과학과') : (localStorage.getItem('xrd_is_energy_dept') || '에너지과학과');
+  const uAffilVal = (curAuthUser && !isEditSess)
+    ? formatUserAffiliationForLog(rawAffilBase, curAuthUser.is_center, curAuthUser.campus_type, curAuthUser.is_energy_dept)
+    : rawAffilBase;
   const uProfVal = isEditSess ? (editSess.professor || '') : (curAuthUser ? (curAuthUser.advisor || '') : storedProf);
+
+  const affilMetaHtml =
+    '    <div id="tdGuestAffilBox" style="grid-column:1 / -1;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg-subtle,#f8fafc);display:flex;flex-wrap:wrap;gap:8px;align-items:center;">' +
+      '      <label class="xrd-mini" style="flex:1 1 160px;margin:0;">2DQH 연구단 소속 여부<select id="tdIsCenterSelect" name="is_center">' +
+        '<option value="연구단 소속"' + (uIsCenter === '연구단 소속' ? ' selected' : '') + '>예 (2DQH 연구단)</option>' +
+        '<option value="타 소속"' + (uIsCenter === '타 소속' ? ' selected' : '') + '>아니오 (타 소속)</option>' +
+      '</select></label>' +
+      '      <div id="tdExtraAffilBox" style="display:' + (uIsCenter === '타 소속' ? 'flex' : 'none') + ';flex:2 1 250px;gap:8px;flex-wrap:wrap;">' +
+        '        <label class="xrd-mini" style="flex:1 1 120px;margin:0;">교내 / 교외<select id="tdCampusTypeSelect" name="campus_type">' +
+          '<option value="교내"' + (uCampusType === '교내' ? ' selected' : '') + '>교내 (성균관대)</option>' +
+          '<option value="교외"' + (uCampusType === '교외' ? ' selected' : '') + '>교외 (외부기관)</option>' +
+        '</select></label>' +
+        '        <label class="xrd-mini" style="flex:1 1 120px;margin:0;">에너지과학과 여부<select id="tdIsEnergyDeptSelect" name="is_energy_dept">' +
+          '<option value="에너지과학과"' + (uIsEnergyDept === '에너지과학과' ? ' selected' : '') + '>예 (에너지과학과)</option>' +
+          '<option value="타학과/기타"' + (uIsEnergyDept === '타학과/기타' ? ' selected' : '') + '>아니오 (타학과/기타)</option>' +
+        '</select></label>' +
+      '      </div>' +
+    '    </div>';
 
   if(isAuthLoggedIn){
     formHtml += '  <div class="modal-user-compact-bar" id="modalUserCompactBar">';
     formHtml += '    <div class="modal-user-compact-left">';
-    formHtml += '      <span class="modal-user-compact-label">OPERATOR</span>';
+    formHtml += '      <span class="modal-user-compact-label">사용자</span>';
     formHtml += '      <span class="modal-user-compact-name"><strong>' + safe(uNameVal) + '</strong></span>';
     formHtml += '      <span class="modal-user-compact-meta">' + safe(uAffilVal) + (uProfVal ? (' · ' + safe(uProfVal)) : '') + '</span>';
     formHtml += '      <span class="modal-user-compact-badge">자동 연동</span>';
@@ -4938,16 +5041,18 @@ function openEquipmentTestDrive(code, editSessionOrId){
     formHtml += '    <button type="button" class="modal-user-toggle-btn" id="btnToggleModalUserInputs">수정</button>';
     formHtml += '  </div>';
     formHtml += '  <div class="xrd-grid xrd-c3 hidden" id="modalUserInputsGrid" style="margin-top:6px;">';
-    formHtml += '    <label class="xrd-mini">사용자 이름<input name="user_name" value="' + safe(uNameVal) + '" placeholder="사용자 성명" required></label>';
-    formHtml += '    <label class="xrd-mini">소속 연구실<input name="affiliation" value="' + safe(uAffilVal) + '" placeholder="예: 에너지과학과, 신소재공학과, 2DQH"></label>';
-    formHtml += '    <label class="xrd-mini">지도교수<input name="professor" value="' + safe(uProfVal) + '" placeholder="e.g. 신현석 교수님"></label>';
+    formHtml += '    <label class="xrd-mini">사용자 이름 *<input name="user_name" value="' + safe(uNameVal) + '" placeholder="사용자 성명" required></label>';
+    formHtml += '    <label class="xrd-mini">지도교수 *<input name="professor" value="' + safe(uProfVal) + '" placeholder="예: 신현석 교수님" required></label>';
+    formHtml += '    <label class="xrd-mini">소속 (연구실/기관) *<input name="affiliation" value="' + safe(uAffilVal) + '" placeholder="예: 에너지과학과, 신소재공학과, 2DQH" required></label>';
+    formHtml += affilMetaHtml;
     formHtml += '  </div>';
   } else {
     const userReadOnlyAttr = isSelfEditSess ? ' readonly style="background:var(--bg-subtle,#f1f5f9);color:var(--ink-light,#64748b);"' : '';
     formHtml += '  <div class="xrd-grid xrd-c3" id="modalUserInputsGrid">';
-    formHtml += '    <label class="xrd-mini">사용자 이름<input name="user_name" value="' + safe(uNameVal) + '" placeholder="사용자 성명" required' + userReadOnlyAttr + '></label>';
-    formHtml += '    <label class="xrd-mini">소속 연구실<input name="affiliation" value="' + safe(uAffilVal) + '" placeholder="예: 에너지과학과, 신소재공학과, 2DQH"></label>';
-    formHtml += '    <label class="xrd-mini">지도교수<input name="professor" value="' + safe(uProfVal) + '" placeholder="e.g. 신현석 교수님"></label>';
+    formHtml += '    <label class="xrd-mini">사용자 이름 *<input name="user_name" value="' + safe(uNameVal) + '" placeholder="사용자 성명" required' + userReadOnlyAttr + '></label>';
+    formHtml += '    <label class="xrd-mini">지도교수 *<input name="professor" value="' + safe(uProfVal) + '" placeholder="예: 신현석 교수님" required></label>';
+    formHtml += '    <label class="xrd-mini">소속 (연구실/기관) *<input name="affiliation" value="' + safe(uAffilVal) + '" placeholder="예: 에너지과학과, 신소재공학과, 2DQH" required></label>';
+    if(!isEditSess) formHtml += affilMetaHtml;
     formHtml += '  </div>';
   }
   formHtml += '</div>';
@@ -5185,6 +5290,13 @@ function openEquipmentTestDrive(code, editSessionOrId){
   }
 
   const tdFormEl = $('testDriveForm');
+  const tdCtrSel = container.querySelector('#tdIsCenterSelect');
+  const tdExBox = container.querySelector('#tdExtraAffilBox');
+  if(tdCtrSel && tdExBox){
+    tdCtrSel.addEventListener('change', function(){
+      tdExBox.style.display = (tdCtrSel.value === '타 소속') ? 'flex' : 'none';
+    });
+  }
   const tdUserInp = container.querySelector('[name="user_name"]');
   if(tdUserInp && tdFormEl){
     tdUserInp.addEventListener('change', function(){
@@ -5409,7 +5521,13 @@ async function handleTestDriveFormSubmit(e){
   }
 
   const userName = f.user_name ? f.user_name.value.trim() : '';
-  const affiliation = f.affiliation ? f.affiliation.value.trim() : '';
+  const rawAffiliation = f.affiliation ? f.affiliation.value.trim() : '';
+  const tdCenter = f.is_center ? f.is_center.value : '';
+  const tdCampus = f.campus_type ? f.campus_type.value : '';
+  const tdEnergy = f.is_energy_dept ? f.is_energy_dept.value : '';
+  const affiliation = (tdCenter || tdCampus || tdEnergy)
+    ? formatUserAffiliationForLog(rawAffiliation, tdCenter, tdCampus, tdEnergy)
+    : rawAffiliation;
   const professor = f.professor ? f.professor.value.trim() : '';
   const sampleName = f.sample_name ? f.sample_name.value.trim() : '';
   const sampleCount = f.sample_count ? (parseInt(f.sample_count.value, 10) || 1) : 1;
@@ -5538,8 +5656,13 @@ async function handleTestDriveFormSubmit(e){
 
   try {
     if(userName) localStorage.setItem('xrd_user_name', userName);
-    if(affiliation) localStorage.setItem('xrd_affiliation', affiliation);
+    if(rawAffiliation || affiliation) localStorage.setItem('xrd_affiliation', rawAffiliation || affiliation);
     if(professor) localStorage.setItem('xrd_professor', professor);
+    if(!getCurrentUser()){
+      if(tdCenter) localStorage.setItem('xrd_is_center', tdCenter);
+      if(tdCampus) localStorage.setItem('xrd_campus_type', tdCampus);
+      if(tdEnergy) localStorage.setItem('xrd_is_energy_dept', tdEnergy);
+    }
     if(window._labEquipLastPreset && typeof window._labEquipLastPreset.save === 'function'){
       window._labEquipLastPreset.save(targetEq.id, {
         sampleName: sampleName,
@@ -5774,8 +5897,8 @@ function renderEquipmentPortalGrid(){
         '</div>' +
         '<div class="eq-card-content">' +
           '<h4 class="eq-compact-name">' + safe(eq.name) + '</h4>' +
-          '<p class="eq-compact-model">' + safe(eq.model) + '</p>' +
-          '<p class="eq-compact-spec-line">' + safe(eq.spec) + '</p>' +
+          (eq.model ? '<p class="eq-compact-model">' + safe(eq.model) + '</p>' : '') +
+          (eq.spec ? '<p class="eq-compact-spec-line">' + safe(eq.spec) + '</p>' : '') +
           '<div class="eq-compact-footer">' +
             '<span class="eq-compact-loc">📍 ' + safe(eq.location || (isEnCat ? '2DQH Lab' : 'N센터 2DQH 연구실')) + '</span>' +
           '</div>' +
@@ -8831,9 +8954,9 @@ function openModal(mode, id){
   } else if(mode === 'chemicalLog'){
     titleText = '📝 특별관리물질 취급일지 작성';
   } else if(mode === 'profile'){
-    titleText = '👤 회원정보 수정 (Edit Profile)';
+    titleText = '👤 회원정보 수정';
   } else if(mode === 'login' || mode === 'signup'){
-    titleText = mode === 'signup' ? 'Sign Up (회원가입)' : 'Log In (로그인)';
+    titleText = mode === 'signup' ? '회원가입' : '로그인';
   }
 
   $('modalTitle').textContent = titleText;
@@ -9344,35 +9467,46 @@ function openModal(mode, id){
     parts.push('<div class="auth-login-brand-banner" style="margin-bottom:12px;">');
     parts.push('  <span class="auth-login-brand-icon">' + (isAdmin() ? '👑' : '⚙️') + '</span>');
     parts.push('  <div class="auth-login-brand-text">');
-    parts.push('    <span class="auth-login-brand-title">' + (isAdmin() ? '관리자 회원정보 (Admin)' : '회원정보 수정 (Edit Profile)') + '</span>');
+    parts.push('    <span class="auth-login-brand-title">' + (isAdmin() ? '관리자 회원정보' : '회원정보 수정') + '</span>');
     parts.push('    <span class="auth-login-brand-sub">본인 확인을 위해 현재 비밀번호를 입력해주세요.</span>');
     parts.push('  </div>');
     parts.push('  <button type="button" class="btn btn-sm" id="btnProfileModalLogout" style="margin-left:auto;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;font-weight:700;white-space:nowrap;">🚪 로그아웃</button>');
     parts.push('</div>');
 
-    parts.push('<label class="field">User ID (아이디)<input name="username" value="' + safe(curU.username || '') + '" readonly style="background:var(--bg-subtle,#f1f5f9);color:var(--ink-light,#64748b);cursor:not-allowed;font-weight:600;"></label>');
-    parts.push('<label class="field" style="margin-top:8px">Current Password (현재 비밀번호 확인) *<input name="current_password" type="password" required placeholder="현재 비밀번호를 입력하세요" autocomplete="current-password"></label>');
-    parts.push('<label class="field" style="margin-top:8px">Name (성명) *<input name="user_name" required maxlength="50" value="' + safe(curU.name || '') + '" placeholder="성명 입력"></label>');
+    const pCenter = curU.is_center || '연구단 소속';
+    const pCampus = curU.campus_type || '교내';
+    const pDept = curU.is_energy_dept || '에너지과학과';
+
+    parts.push('<label class="field">아이디<input name="username" value="' + safe(curU.username || '') + '" readonly style="background:var(--bg-subtle,#f1f5f9);color:var(--ink-light,#64748b);cursor:not-allowed;font-weight:600;"></label>');
+    parts.push('<label class="field" style="margin-top:8px">현재 비밀번호 확인 *<input name="current_password" type="password" required placeholder="현재 비밀번호를 입력하세요" autocomplete="current-password"></label>');
+    parts.push('<label class="field" style="margin-top:8px">성명 *<input name="user_name" required maxlength="50" value="' + safe(curU.name || '') + '" placeholder="성명 입력"></label>');
 
     parts.push('<div class="auth-two-col-grid">');
-    parts.push('  <label class="field">Advisor (지도교수) *<input name="advisor" required maxlength="50" value="' + safe(curU.advisor || '') + '" placeholder="지도교수 성함"></label>');
-    parts.push('  <label class="field">Department (소속 부서) *<input name="affiliation" required maxlength="80" value="' + safe(curU.affiliation || '') + '" placeholder="소속 부서/연구실"></label>');
+    parts.push('  <label class="field">지도교수 *<input name="advisor" required maxlength="50" value="' + safe(curU.advisor || '') + '" placeholder="지도교수 성함"></label>');
+    parts.push('  <label class="field">소속 부서 *<input name="affiliation" required maxlength="80" value="' + safe(curU.affiliation || '') + '" placeholder="소속 부서/연구실"></label>');
+    parts.push('</div>');
+    parts.push('<div style="margin-top:8px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg-subtle,#f8fafc);display:flex;flex-direction:column;gap:8px;">');
+    parts.push('  <label class="field" style="font-size:12.5px;margin:0;">2DQH 연구단 소속 여부<select id="profIsCenterSelect" name="is_center" onchange="var ex=document.getElementById(\'profExtraAffilBox\');if(ex)ex.style.display=(this.value===\'타 소속\'?\'grid\':\'none\');"><option value="연구단 소속"' + (pCenter === '연구단 소속' ? ' selected' : '') + '>예 (2DQH 연구단)</option><option value="타 소속"' + (pCenter === '타 소속' ? ' selected' : '') + '>아니오 (타 소속)</option></select></label>');
+    parts.push('  <div id="profExtraAffilBox" style="display:' + (pCenter === '타 소속' ? 'grid' : 'none') + ';grid-template-columns:1fr 1fr;gap:8px;">');
+    parts.push('    <label class="field" style="font-size:12px;margin:0;">교내 / 교외<select name="campus_type"><option value="교내"' + (pCampus === '교내' ? ' selected' : '') + '>교내 (성균관대)</option><option value="교외"' + (pCampus === '교외' ? ' selected' : '') + '>교외 (외부기관)</option></select></label>');
+    parts.push('    <label class="field" style="font-size:12px;margin:0;">에너지과학과 여부<select name="is_energy_dept"><option value="에너지과학과"' + (pDept === '에너지과학과' ? ' selected' : '') + '>예 (에너지과학과)</option><option value="타학과/기타"' + (pDept === '타학과/기타' ? ' selected' : '') + '>아니오 (타학과/기타)</option></select></label>');
+    parts.push('  </div>');
     parts.push('</div>');
 
-    parts.push('<label class="field" style="margin-top:8px">New Password (새 비밀번호 변경 - 선택사항)<input name="new_password" type="password" minlength="2" placeholder="변경할 경우에만 입력하세요" autocomplete="new-password"></label>');
+    parts.push('<label class="field" style="margin-top:8px">새 비밀번호 (변경할 경우에만 입력)<input name="new_password" type="password" minlength="2" placeholder="변경할 경우에만 입력하세요" autocomplete="new-password"></label>');
   } else if(mode === 'signup'){
     parts.push('<div class="auth-modal-tabs">');
-    parts.push('  <button type="button" class="auth-modal-tab" id="btnSwitchToLoginTab">Log In (로그인)</button>');
-    parts.push('  <button type="button" class="auth-modal-tab active" id="btnSwitchToSignupTab">Sign Up (회원가입)</button>');
+    parts.push('  <button type="button" class="auth-modal-tab" id="btnSwitchToLoginTab">로그인</button>');
+    parts.push('  <button type="button" class="auth-modal-tab active" id="btnSwitchToSignupTab">회원가입</button>');
     parts.push('</div>');
 
-    parts.push('<label class="field">User ID (아이디) *<input name="username" required maxlength="30" placeholder="e.g. kmlee" autocomplete="username"></label>');
-    parts.push('<label class="field" style="margin-top:8px">Password (비밀번호) *<input name="password" type="password" required minlength="2" placeholder="Password" autocomplete="new-password"></label>');
-    parts.push('<label class="field" style="margin-top:8px">Name (성명) *<input name="user_name" required maxlength="50" placeholder="e.g. 이강민 (Kangmin Lee)"></label>');
+    parts.push('<label class="field">아이디 *<input name="username" required maxlength="30" placeholder="예: kmlee" autocomplete="username"></label>');
+    parts.push('<label class="field" style="margin-top:8px">비밀번호 *<input name="password" type="password" required minlength="2" placeholder="비밀번호 입력" autocomplete="new-password"></label>');
+    parts.push('<label class="field" style="margin-top:8px">성명 *<input name="user_name" required maxlength="50" placeholder="예: 홍길동"></label>');
     
     parts.push('<div class="auth-two-col-grid">');
-    parts.push('  <label class="field">Advisor (지도교수) *<input name="advisor" required maxlength="50" placeholder="e.g. 신현석 교수님"></label>');
-    parts.push('  <label class="field">Department (소속 부서) *<input name="affiliation" required maxlength="80" placeholder="e.g. 2DQH"></label>');
+    parts.push('  <label class="field">지도교수 *<input name="advisor" required maxlength="50" placeholder="예: 신현석 교수님"></label>');
+    parts.push('  <label class="field">소속 부서 *<input name="affiliation" required maxlength="80" placeholder="예: 2DQH, 에너지과학과"></label>');
     parts.push('</div>');
     parts.push('<div style="margin-top:8px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg-subtle,#f8fafc);display:flex;flex-direction:column;gap:8px;">');
     parts.push('    <label class="field" style="font-size:12.5px;margin:0;">2DQH 연구단 소속 여부<select id="regIsCenterSelect" name="is_center" onchange="var ex=document.getElementById(\'regExtraAffilBox\');if(ex)ex.style.display=(this.value===\'타 소속\'?\'grid\':\'none\');"><option value="연구단 소속">예 (2DQH 연구단)</option><option value="타 소속">아니오 (타 소속)</option></select></label>');
@@ -9383,23 +9517,23 @@ function openModal(mode, id){
     parts.push('  </div>');
 
     parts.push('<div class="auth-switch-link">');
-    parts.push('  Already a member? <a id="linkSwitchToLogin" role="button">Log In (로그인)</a>');
+    parts.push('  이미 계정이 있으신가요? <a id="linkSwitchToLogin" role="button">로그인</a>');
     parts.push('</div>');
   } else {
     parts.push('<div class="auth-modal-tabs">');
-    parts.push('  <button type="button" class="auth-modal-tab active" id="btnSwitchToLoginTab">Log In (로그인)</button>');
-    parts.push('  <button type="button" class="auth-modal-tab" id="btnSwitchToSignupTab">Sign Up (회원가입)</button>');
+    parts.push('  <button type="button" class="auth-modal-tab active" id="btnSwitchToLoginTab">로그인</button>');
+    parts.push('  <button type="button" class="auth-modal-tab" id="btnSwitchToSignupTab">회원가입</button>');
     parts.push('</div>');
 
-    parts.push('<label class="field">User ID / Email (아이디 또는 이메일) *<input name="username" required placeholder="User ID or Email" autocomplete="username"></label>');
-    parts.push('<label class="field" style="margin-top:10px">Password (비밀번호) *<input name="password" type="password" required autocomplete="current-password" placeholder="Password"></label>');
+    parts.push('<label class="field">아이디 또는 이메일 *<input name="username" required placeholder="아이디 또는 이메일 입력" autocomplete="username"></label>');
+    parts.push('<label class="field" style="margin-top:10px">비밀번호 *<input name="password" type="password" required autocomplete="current-password" placeholder="비밀번호 입력"></label>');
 
     parts.push('<div style="display:flex;justify-content:flex-end;align-items:center;margin-top:10px;">');
-    parts.push('  <a id="btnForgotPassword" role="button" style="font-size:12px;color:#2563eb;font-weight:600;text-decoration:underline;cursor:pointer;white-space:nowrap;">Forgot password? (비밀번호 찾기)</a>');
+    parts.push('  <a id="btnForgotPassword" role="button" style="font-size:12px;color:#2563eb;font-weight:600;text-decoration:underline;cursor:pointer;white-space:nowrap;">비밀번호 찾기</a>');
     parts.push('</div>');
 
     parts.push('<div class="auth-switch-link">');
-    parts.push('  Need an account? <a id="linkSwitchToSignup" role="button">Sign Up (회원가입)</a>');
+    parts.push('  아직 계정이 없으신가요? <a id="linkSwitchToSignup" role="button">회원가입</a>');
     parts.push('</div>');
   }
 
@@ -9457,8 +9591,7 @@ function openModal(mode, id){
       forgotBtn.addEventListener('click', function(e){
         e.preventDefault();
         e.stopPropagation();
-        alert('비밀번호를 분실하신 경우 시스템 관리자 또는 연구실 담당자에게 문의하세요.');
-        if(typeof toast === 'function') toast('비밀번호 분실 시 연구실 관리자에게 문의하세요.');
+        if(typeof toast === 'function') toast('비밀번호 분실 시 연구실 관리자에게 문의해 주세요.');
       });
     }
   }
@@ -9495,9 +9628,9 @@ function openModal(mode, id){
   let btnText = '저장';
 
   if(mode === 'borrow') btnText = '대여 신청';
-  else if(mode === 'signup') btnText = 'Sign Up (회원가입)';
-  else if(mode === 'profile') btnText = '수정 내용 저장 (Save Changes)';
-  else if(mode === 'login') btnText = 'Log In (로그인)';
+  else if(mode === 'signup') btnText = '회원가입';
+  else if(mode === 'profile') btnText = '수정 내용 저장';
+  else if(mode === 'login') btnText = '로그인';
   else if(mode === 'return') btnText = '✅ 반납 완료';
   else if(mode === 'editLoan') btnText = '수정 저장';
   else if(mode === 'extendPeriod') btnText = '✓ 기간 연장 완료';
@@ -9970,10 +10103,16 @@ async function saveForm(e){
       }
 
       const safeRole = isAdmin() ? 'admin' : 'researcher';
+      const pCenter = (v.is_center || curU.is_center || '연구단 소속').trim();
+      const pCampus = (pCenter === '연구단 소속') ? '교내' : (v.campus_type || curU.campus_type || '교내').trim();
+      const pEnergy = (pCenter === '연구단 소속') ? '에너지과학과' : (v.is_energy_dept || curU.is_energy_dept || '타학과/기타').trim();
       // 정보 업데이트
       curU.name = rName;
       curU.advisor = rAdvisor;
       curU.affiliation = rAffil;
+      curU.is_center = pCenter;
+      curU.campus_type = pCampus;
+      curU.is_energy_dept = pEnergy;
       curU.role = safeRole;
       if(newPass){
         curU.password = newPass;
@@ -9983,6 +10122,9 @@ async function saveForm(e){
         target.name = rName;
         target.advisor = rAdvisor;
         target.affiliation = rAffil;
+        target.is_center = pCenter;
+        target.campus_type = pCampus;
+        target.is_energy_dept = pEnergy;
         target.role = safeRole;
         if(newPass){
           target.password = newPass;
@@ -10213,42 +10355,11 @@ async function saveForm(e){
         return;
       }
 
-      // D. 신규 아이디인 경우 간편 자동 연동 (이메일 오입력은 차단하여 관리자 오타 시 일반계정 전환 방지)
+      // D. 미등록 아이디는 자동 생성하지 않고 회원가입 또는 비로그인 이용 안내
       if(inputId.includes('@')){
-        throw new Error('등록되지 않은 이메일입니다. 관리자는 2DQH / 2dqh2024@gmail.com 으로 로그인하세요.');
+        throw new Error('등록되지 않은 이메일입니다. 아이디를 확인하거나 회원가입 후 이용해 주세요.');
       }
-      const autoUser = {
-        username: inputId,
-        password: inputPass,
-        name: inputId,
-        advisor: '',
-        affiliation: '',
-        is_center: '',
-        campus_type: '',
-        is_energy_dept: '',
-        role: 'researcher'
-      };
-      if(db && !isLocalMode){
-        try {
-          const { error: autoProfErr } = await db.from('user_profiles').upsert({
-            username: autoUser.username,
-            name: autoUser.name,
-            advisor: autoUser.advisor,
-            affiliation: autoUser.affiliation,
-            is_center: autoUser.is_center,
-            campus_type: autoUser.campus_type,
-            is_energy_dept: autoUser.is_energy_dept,
-            role: 'researcher',
-            updated_at: new Date().toISOString()
-          }, { onConflict: 'username' });
-          if(autoProfErr) console.warn('Supabase autoUser profile sync warning:', autoProfErr);
-        } catch(e){
-          console.warn('Supabase autoUser profile sync skipped:', e);
-        }
-      }
-      setCurrentUser(autoUser);
-      closeModal();
-      toast('✓ ' + inputId + '님 로그인 완료 (정보 자동 연동)');
+      throw new Error('등록되지 않은 아이디입니다. 회원가입 탭에서 가입하거나 비로그인 상태로 이용해 주세요.');
     } catch(err){
       toast(err.message || '로그인에 실패했습니다.');
     } finally {
@@ -10711,6 +10822,9 @@ async function handleLogout(){
     localStorage.removeItem('xrd_user_name');
     localStorage.removeItem('xrd_affiliation');
     localStorage.removeItem('xrd_professor');
+    localStorage.removeItem('xrd_is_center');
+    localStorage.removeItem('xrd_campus_type');
+    localStorage.removeItem('xrd_is_energy_dept');
     localStorage.removeItem('labstock_last_borrower_name');
     localStorage.removeItem('labstock_last_borrower_affil');
     localStorage.removeItem('labstock_last_borrower_advisor');
@@ -18840,7 +18954,6 @@ function render291InventoryTable(resetPage){
   const mfgQuery = ($('chemFilterMfg') ? $('chemFilterMfg').value : '').trim().toLowerCase();
   const handlerQuery = ($('chemFilterHandler') ? $('chemFilterHandler').value : '').trim();
   const locQuery = ($('chemFilterLoc') ? $('chemFilterLoc').value : '').trim();
-  const manageNoQuery = ($('chemFilterManageNo') ? $('chemFilterManageNo').value : '').trim().toLowerCase();
 
   const dangerRadio = document.querySelector('input[name="chemDangerType"]:checked');
   const dangerType = dangerRadio ? dangerRadio.value : 'all';
@@ -18858,7 +18971,7 @@ function render291InventoryTable(resetPage){
   const condReagent = $('chemCondReagent') && $('chemCondReagent').checked;
 
   // 사용자가 검색어(제품명, CAS, CAT, 제조사 등)를 하나라도 입력했는지 여부
-  const hasActiveQuery = !!(nameQuery || casQuery || catQuery || codeQuery || mfgQuery || handlerQuery || locQuery || manageNoQuery);
+  const hasActiveQuery = !!(nameQuery || casQuery || catQuery || codeQuery || mfgQuery || handlerQuery || locQuery);
 
   let filtered = chemicals.filter(function(c){
     const cName = (c.name || '').toLowerCase();
@@ -18888,11 +19001,10 @@ function render291InventoryTable(resetPage){
     if(nameQuery && !cName.includes(nameQuery) && !cNameKo.includes(nameQuery)) return false;
     if(casQuery && !cCas.includes(casQuery)) return false;
     if(catQuery && !cCat.includes(catQuery)) return false;
-    if(codeQuery && !cCode.includes(codeQuery)) return false;
+    if(codeQuery && !cCode.includes(codeQuery) && !cCat.includes(codeQuery)) return false;
     if(mfgQuery && !cMfg.includes(mfgQuery)) return false;
     if(handlerQuery && cHandler !== handlerQuery) return false;
     if(locQuery && !cLoc.includes(locQuery)) return false;
-    if(manageNoQuery && !cCode.includes(manageNoQuery) && !cCat.includes(manageNoQuery)) return false;
 
     // C. 위험물 구분 라디오
     if(dangerType === 'danger' && (!c.hazard || c.hazard === 'safe' || c.hazard === '-')) return false;
@@ -19000,7 +19112,7 @@ function render291InventoryTable(resetPage){
     }
     cardsHtml += '    <button type="button" class="btn-m-action btn-chem-view-msds" data-chem-id="' + safe(c.id) + '" style="color:#059669;font-weight:700;">📋 MSDS</button>';
     if(c.isSpecial){
-      cardsHtml += '    <button type="button" class="btn-m-action primary btn-chem-m-quick-log" data-chem-id="' + safe(c.id) + '">📝 일지작성</button>';
+      cardsHtml += '    <button type="button" class="btn-m-action primary btn-chem-m-quick-log" data-chem-id="' + safe(c.id) + '">📝 일지 작성</button>';
     }
     cardsHtml += '  </div>';
     if(isAdmin()){
@@ -20727,6 +20839,10 @@ function renderChemYearlyStats(){
   const tableWrap = $('yearlyStatTableWrap');
   if(!cardsGrid) return;
 
+  const curYear = new Date().getFullYear();
+  const yearlyTitleEl = $('yearlyStatTitle');
+  if(yearlyTitleEl) yearlyTitleEl.textContent = curYear + ' 연간 누적 특별관리물질 현황';
+
   const logs = get291UsageLogs();
   const chemicals = get291ChemicalsMaster();
 
@@ -20735,7 +20851,7 @@ function renderChemYearlyStats(){
 
   cardsGrid.innerHTML = 
     '<div class="cal-stat-card">' +
-      '<span class="cal-stat-card-title">2026 연간 누적 취급 실적</span>' +
+      '<span class="cal-stat-card-title">' + curYear + ' 연간 누적 취급 실적</span>' +
       '<span class="cal-stat-card-val" style="color:#2563eb;">' + totalAnnualLogs + ' 건</span>' +
       '<span class="cal-stat-card-sub">연구실 안전관리 누적 실적</span>' +
     '</div>' +
@@ -21062,7 +21178,7 @@ function bindChemicalsEvents(){
     }, 120);
   }
 
-  ['chemFilterName', 'chemFilterCas', 'chemFilterCat', 'chemFilterCode', 'chemFilterMfg', 'chemFilterManageNo'].forEach(function(id){
+  ['chemFilterName', 'chemFilterCas', 'chemFilterCat', 'chemFilterCode', 'chemFilterMfg'].forEach(function(id){
     const el = $(id);
     if(el){
       el.addEventListener('input', triggerChemSearchDebounced);
@@ -21205,7 +21321,6 @@ function bindChemicalsEvents(){
     if($('chemFilterMfg')) $('chemFilterMfg').value = '';
     if($('chemFilterHandler')) $('chemFilterHandler').value = '';
     if($('chemFilterLoc')) $('chemFilterLoc').value = '';
-    if($('chemFilterManageNo')) $('chemFilterManageNo').value = '';
     currentChemScope = 'all';
     if($('chemCondSpecial')) $('chemCondSpecial').checked = true;
     if($('chemCondReagent')) $('chemCondReagent').checked = true;
@@ -21565,6 +21680,9 @@ function setCurrentUser(userObj){
     localStorage.removeItem('xrd_user_name');
     localStorage.removeItem('xrd_affiliation');
     localStorage.removeItem('xrd_professor');
+    localStorage.removeItem('xrd_is_center');
+    localStorage.removeItem('xrd_campus_type');
+    localStorage.removeItem('xrd_is_energy_dept');
     localStorage.removeItem('labstock_last_borrower_name');
     localStorage.removeItem('labstock_last_borrower_affil');
     localStorage.removeItem('labstock_last_borrower_advisor');
@@ -21701,10 +21819,16 @@ function applyCurrentUserToForms(){
   const profileHint = $('xrdProfileHint');
 
   if(f){
+    const exBox = $('xrdExtraAffilBox');
     if(u){
+      const formattedAffil = formatUserAffiliationForLog(u.affiliation, u.is_center, u.campus_type, u.is_energy_dept);
       if(f.user_name) f.user_name.value = u.name || '';
       if(f.professor) f.professor.value = u.advisor || '';
-      if(f.affiliation) f.affiliation.value = u.affiliation || '';
+      if(f.affiliation) f.affiliation.value = formattedAffil || '';
+      if(f.is_center) f.is_center.value = u.is_center || '연구단 소속';
+      if(f.campus_type) f.campus_type.value = u.campus_type || '교내';
+      if(f.is_energy_dept) f.is_energy_dept.value = u.is_energy_dept || '에너지과학과';
+      if(exBox) exBox.style.display = (f.is_center && f.is_center.value === '타 소속') ? 'flex' : 'none';
 
       if(userSec) userSec.classList.add('is-compact');
       if(compactBar){
@@ -21712,7 +21836,7 @@ function applyCurrentUserToForms(){
         const cName = $('xrdCompactName');
         const cMeta = $('xrdCompactMeta');
         if(cName) cName.textContent = u.name || '';
-        if(cMeta) cMeta.textContent = (u.affiliation || '') + (u.advisor ? (' · ' + u.advisor) : '');
+        if(cMeta) cMeta.textContent = (formattedAffil || '') + (u.advisor ? (' · ' + u.advisor) : '');
       }
       if(inputsGrid) inputsGrid.classList.add('hidden');
       if(profileHint) profileHint.classList.add('hidden');
@@ -21721,6 +21845,7 @@ function applyCurrentUserToForms(){
       if(compactBar) compactBar.classList.add('hidden');
       if(inputsGrid) inputsGrid.classList.remove('hidden');
       if(profileHint) profileHint.classList.remove('hidden');
+      if(exBox && f.is_center) exBox.style.display = (f.is_center.value === '타 소속') ? 'flex' : 'none';
     }
   }
 
