@@ -3402,7 +3402,8 @@ function resetXrdForm(){
     try {
       const cVal = localStorage.getItem('xrd_is_center') || '연구단 소속';
       const camVal = localStorage.getItem('xrd_campus_type') || '교내';
-      const dVal = localStorage.getItem('xrd_is_energy_dept') || '에너지과학과';
+      const rawDVal = localStorage.getItem('xrd_is_energy_dept') || '에너지학과';
+      const dVal = (rawDVal === '에너지과학과') ? '에너지학과' : rawDVal;
       if(f.is_center) f.is_center.value = cVal;
       if(f.campus_type) f.campus_type.value = camVal;
       if(f.is_energy_dept) f.is_energy_dept.value = dVal;
@@ -3531,7 +3532,7 @@ function formatUserAffiliationForLog(rawAffil, isCenter, campusType, isEnergyDep
   const cmp = String(campusType || '').trim();
   const dept = String(isEnergyDept || '').trim();
   if(ctr === '연구단 소속'){
-    if(!base) return '2DQH (연구단 소속/교내/에너지과학과)';
+    if(!base) return '2DQH (연구단 소속/교내/에너지학과)';
     return /(?:2dqh|ibs|이차원|연구단)/i.test(base) ? base : (base + ' (2DQH 연구단)');
   }
   if(cmp === '교외'){
@@ -3539,8 +3540,8 @@ function formatUserAffiliationForLog(rawAffil, isCenter, campusType, isEnergyDep
     return (base.includes('교외') || base.includes('외부')) ? base : (base + ' (교외)');
   }
   if(cmp === '교내'){
-    const tag = (dept === '에너지과학과' && !base.includes('에너지과학'))
-      ? '교내/에너지과학과'
+    const tag = ((dept === '에너지학과' || dept === '에너지과학과') && !base.includes('에너지학과') && !base.includes('에너지과학'))
+      ? '교내/에너지학과'
       : ((!base.includes('교내') && !base.includes('성균관') && !base.includes('skku')) ? '교내' : '');
     if(!base) return tag || '성균관대 (교내)';
     return tag ? (base + ' (' + tag + ')') : base;
@@ -3766,8 +3767,8 @@ function finishXrdSession(id){
     else if(/교내/.test(affStr)) f.campus_type.value = '교내';
   }
   if(f.is_energy_dept){
-    if(useCurAff && affUser.is_energy_dept) f.is_energy_dept.value = affUser.is_energy_dept;
-    else if(/에너지과학/.test(affStr)) f.is_energy_dept.value = '에너지과학과';
+    if(useCurAff && affUser.is_energy_dept) f.is_energy_dept.value = (affUser.is_energy_dept === '에너지과학과') ? '에너지학과' : affUser.is_energy_dept;
+    else if(/에너지학과|에너지과학/.test(affStr)) f.is_energy_dept.value = '에너지학과';
     else if(/타과|타학과|\(교외\)|\(교내\)/.test(affStr)) f.is_energy_dept.value = '타학과/기타';
   }
   const xrdEx = $('xrdExtraAffilBox');
@@ -5006,7 +5007,8 @@ function openEquipmentTestDrive(code, editSessionOrId){
   const rawAffilBase = isEditSess ? (editSess.affiliation || '') : (curAuthUser ? (curAuthUser.affiliation || '') : storedAffil);
   const uIsCenter = (curAuthUser && !isEditSess) ? (curAuthUser.is_center || '연구단 소속') : (localStorage.getItem('xrd_is_center') || '연구단 소속');
   const uCampusType = (curAuthUser && !isEditSess) ? (curAuthUser.campus_type || '교내') : (localStorage.getItem('xrd_campus_type') || '교내');
-  const uIsEnergyDept = (curAuthUser && !isEditSess) ? (curAuthUser.is_energy_dept || '에너지과학과') : (localStorage.getItem('xrd_is_energy_dept') || '에너지과학과');
+  const rawTdDept = (curAuthUser && !isEditSess) ? (curAuthUser.is_energy_dept || '에너지학과') : (localStorage.getItem('xrd_is_energy_dept') || '에너지학과');
+  const uIsEnergyDept = (rawTdDept === '에너지과학과') ? '에너지학과' : rawTdDept;
   const uAffilVal = (curAuthUser && !isEditSess)
     ? formatUserAffiliationForLog(rawAffilBase, curAuthUser.is_center, curAuthUser.campus_type, curAuthUser.is_energy_dept)
     : rawAffilBase;
@@ -5023,8 +5025,8 @@ function openEquipmentTestDrive(code, editSessionOrId){
           '<option value="교내"' + (uCampusType === '교내' ? ' selected' : '') + '>교내 (성균관대)</option>' +
           '<option value="교외"' + (uCampusType === '교외' ? ' selected' : '') + '>교외 (외부기관)</option>' +
         '</select></label>' +
-        '        <label class="xrd-mini" style="flex:1 1 120px;margin:0;">에너지과학과 여부<select id="tdIsEnergyDeptSelect" name="is_energy_dept">' +
-          '<option value="에너지과학과"' + (uIsEnergyDept === '에너지과학과' ? ' selected' : '') + '>예 (에너지과학과)</option>' +
+        '        <label class="xrd-mini" style="flex:1 1 120px;margin:0;">에너지학과 여부<select id="tdIsEnergyDeptSelect" name="is_energy_dept">' +
+          '<option value="에너지학과"' + (uIsEnergyDept === '에너지학과' ? ' selected' : '') + '>예 (에너지학과)</option>' +
           '<option value="타학과/기타"' + (uIsEnergyDept === '타학과/기타' ? ' selected' : '') + '>아니오 (타학과/기타)</option>' +
         '</select></label>' +
       '      </div>' +
@@ -5043,7 +5045,7 @@ function openEquipmentTestDrive(code, editSessionOrId){
     formHtml += '  <div class="xrd-grid xrd-c3 hidden" id="modalUserInputsGrid" style="margin-top:6px;">';
     formHtml += '    <label class="xrd-mini">사용자 이름 *<input name="user_name" value="' + safe(uNameVal) + '" placeholder="사용자 성명" required></label>';
     formHtml += '    <label class="xrd-mini">지도교수 *<input name="professor" value="' + safe(uProfVal) + '" placeholder="예: 신현석 교수님" required></label>';
-    formHtml += '    <label class="xrd-mini">소속 (연구실/기관) *<input name="affiliation" value="' + safe(uAffilVal) + '" placeholder="예: 에너지과학과, 신소재공학과, 2DQH" required></label>';
+    formHtml += '    <label class="xrd-mini">소속 (연구실/기관) *<input name="affiliation" value="' + safe(uAffilVal) + '" placeholder="예: 에너지학과, 신소재공학과, 2DQH" required></label>';
     formHtml += affilMetaHtml;
     formHtml += '  </div>';
   } else {
@@ -5051,7 +5053,7 @@ function openEquipmentTestDrive(code, editSessionOrId){
     formHtml += '  <div class="xrd-grid xrd-c3" id="modalUserInputsGrid">';
     formHtml += '    <label class="xrd-mini">사용자 이름 *<input name="user_name" value="' + safe(uNameVal) + '" placeholder="사용자 성명" required' + userReadOnlyAttr + '></label>';
     formHtml += '    <label class="xrd-mini">지도교수 *<input name="professor" value="' + safe(uProfVal) + '" placeholder="예: 신현석 교수님" required></label>';
-    formHtml += '    <label class="xrd-mini">소속 (연구실/기관) *<input name="affiliation" value="' + safe(uAffilVal) + '" placeholder="예: 에너지과학과, 신소재공학과, 2DQH" required></label>';
+    formHtml += '    <label class="xrd-mini">소속 (연구실/기관) *<input name="affiliation" value="' + safe(uAffilVal) + '" placeholder="예: 에너지학과, 신소재공학과, 2DQH" required></label>';
     if(!isEditSess) formHtml += affilMetaHtml;
     formHtml += '  </div>';
   }
@@ -9475,7 +9477,8 @@ function openModal(mode, id){
 
     const pCenter = curU.is_center || '연구단 소속';
     const pCampus = curU.campus_type || '교내';
-    const pDept = curU.is_energy_dept || '에너지과학과';
+    const rawPDept = curU.is_energy_dept || '에너지학과';
+    const pDept = (rawPDept === '에너지과학과') ? '에너지학과' : rawPDept;
 
     parts.push('<label class="field">아이디<input name="username" value="' + safe(curU.username || '') + '" readonly style="background:var(--bg-subtle,#f1f5f9);color:var(--ink-light,#64748b);cursor:not-allowed;font-weight:600;"></label>');
     parts.push('<label class="field" style="margin-top:8px">현재 비밀번호 확인 *<input name="current_password" type="password" required placeholder="현재 비밀번호를 입력하세요" autocomplete="current-password"></label>');
@@ -9489,7 +9492,7 @@ function openModal(mode, id){
     parts.push('  <label class="field" style="font-size:12.5px;margin:0;">2DQH 연구단 소속 여부<select id="profIsCenterSelect" name="is_center" onchange="var ex=document.getElementById(\'profExtraAffilBox\');if(ex)ex.style.display=(this.value===\'타 소속\'?\'grid\':\'none\');"><option value="연구단 소속"' + (pCenter === '연구단 소속' ? ' selected' : '') + '>예 (2DQH 연구단)</option><option value="타 소속"' + (pCenter === '타 소속' ? ' selected' : '') + '>아니오 (타 소속)</option></select></label>');
     parts.push('  <div id="profExtraAffilBox" style="display:' + (pCenter === '타 소속' ? 'grid' : 'none') + ';grid-template-columns:1fr 1fr;gap:8px;">');
     parts.push('    <label class="field" style="font-size:12px;margin:0;">교내 / 교외<select name="campus_type"><option value="교내"' + (pCampus === '교내' ? ' selected' : '') + '>교내 (성균관대)</option><option value="교외"' + (pCampus === '교외' ? ' selected' : '') + '>교외 (외부기관)</option></select></label>');
-    parts.push('    <label class="field" style="font-size:12px;margin:0;">에너지과학과 여부<select name="is_energy_dept"><option value="에너지과학과"' + (pDept === '에너지과학과' ? ' selected' : '') + '>예 (에너지과학과)</option><option value="타학과/기타"' + (pDept === '타학과/기타' ? ' selected' : '') + '>아니오 (타학과/기타)</option></select></label>');
+    parts.push('    <label class="field" style="font-size:12px;margin:0;">에너지학과 여부<select name="is_energy_dept"><option value="에너지학과"' + (pDept === '에너지학과' ? ' selected' : '') + '>예 (에너지학과)</option><option value="타학과/기타"' + (pDept === '타학과/기타' ? ' selected' : '') + '>아니오 (타학과/기타)</option></select></label>');
     parts.push('  </div>');
     parts.push('</div>');
 
@@ -9506,13 +9509,13 @@ function openModal(mode, id){
     
     parts.push('<div class="auth-two-col-grid">');
     parts.push('  <label class="field">지도교수 *<input name="advisor" required maxlength="50" placeholder="예: 신현석 교수님"></label>');
-    parts.push('  <label class="field">소속 부서 *<input name="affiliation" required maxlength="80" placeholder="예: 2DQH, 에너지과학과"></label>');
+    parts.push('  <label class="field">소속 부서 *<input name="affiliation" required maxlength="80" placeholder="예: 2DQH, 에너지학과"></label>');
     parts.push('</div>');
     parts.push('<div style="margin-top:8px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg-subtle,#f8fafc);display:flex;flex-direction:column;gap:8px;">');
     parts.push('    <label class="field" style="font-size:12.5px;margin:0;">2DQH 연구단 소속 여부<select id="regIsCenterSelect" name="is_center" onchange="var ex=document.getElementById(\'regExtraAffilBox\');if(ex)ex.style.display=(this.value===\'타 소속\'?\'grid\':\'none\');"><option value="연구단 소속">예 (2DQH 연구단)</option><option value="타 소속">아니오 (타 소속)</option></select></label>');
     parts.push('    <div id="regExtraAffilBox" style="display:none;grid-template-columns:1fr 1fr;gap:8px;">');
     parts.push('      <label class="field" style="font-size:12px;margin:0;">교내 / 교외<select name="campus_type"><option value="교내">교내 (성균관대)</option><option value="교외">교외 (외부기관)</option></select></label>');
-    parts.push('      <label class="field" style="font-size:12px;margin:0;">에너지과학과 여부<select name="is_energy_dept"><option value="에너지과학과">예 (에너지과학과)</option><option value="타학과/기타">아니오 (타학과/기타)</option></select></label>');
+    parts.push('      <label class="field" style="font-size:12px;margin:0;">에너지학과 여부<select name="is_energy_dept"><option value="에너지학과">예 (에너지학과)</option><option value="타학과/기타">아니오 (타학과/기타)</option></select></label>');
     parts.push('    </div>');
     parts.push('  </div>');
 
@@ -10105,7 +10108,8 @@ async function saveForm(e){
       const safeRole = isAdmin() ? 'admin' : 'researcher';
       const pCenter = (v.is_center || curU.is_center || '연구단 소속').trim();
       const pCampus = (pCenter === '연구단 소속') ? '교내' : (v.campus_type || curU.campus_type || '교내').trim();
-      const pEnergy = (pCenter === '연구단 소속') ? '에너지과학과' : (v.is_energy_dept || curU.is_energy_dept || '타학과/기타').trim();
+      const rawPEnergy = (v.is_energy_dept || curU.is_energy_dept || '타학과/기타').trim();
+      const pEnergy = (pCenter === '연구단 소속' || rawPEnergy === '에너지과학과') ? '에너지학과' : rawPEnergy;
       // 정보 업데이트
       curU.name = rName;
       curU.advisor = rAdvisor;
@@ -10200,7 +10204,8 @@ async function saveForm(e){
 
       const rCenter = (v.is_center || '').trim();
       const rCampus = (rCenter === '연구단 소속') ? '교내' : (v.campus_type || '').trim();
-      const rEnergy = (rCenter === '연구단 소속') ? '에너지과학과' : (v.is_energy_dept || '').trim();
+      const rawREnergy = (v.is_energy_dept || '').trim();
+      const rEnergy = (rCenter === '연구단 소속' || rawREnergy === '에너지과학과') ? '에너지학과' : rawREnergy;
       const newUserObj = {
         username: uName,
         password: uPass,
@@ -21827,7 +21832,7 @@ function applyCurrentUserToForms(){
       if(f.affiliation) f.affiliation.value = formattedAffil || '';
       if(f.is_center) f.is_center.value = u.is_center || '연구단 소속';
       if(f.campus_type) f.campus_type.value = u.campus_type || '교내';
-      if(f.is_energy_dept) f.is_energy_dept.value = u.is_energy_dept || '에너지과학과';
+      if(f.is_energy_dept) f.is_energy_dept.value = (!u.is_energy_dept || u.is_energy_dept === '에너지과학과') ? '에너지학과' : u.is_energy_dept;
       if(exBox) exBox.style.display = (f.is_center && f.is_center.value === '타 소속') ? 'flex' : 'none';
 
       if(userSec) userSec.classList.add('is-compact');

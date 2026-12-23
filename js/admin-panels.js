@@ -21,7 +21,7 @@ function renderMembersPanelContent(panel, list, isSyncing){
       '<td>' + safe(u.affiliation || '-') + '</td>' +
       '<td>' + safe(u.is_center || '연구단 소속') + '</td>' +
       '<td>' + safe(u.campus_type || '교내') + '</td>' +
-      '<td>' + safe(u.is_energy_dept || '에너지과학과') + '</td>' +
+      '<td>' + safe((!u.is_energy_dept || u.is_energy_dept === '에너지과학과') ? '에너지학과' : u.is_energy_dept) + '</td>' +
       '<td style="text-align:center;white-space:nowrap;">' + xrdVipCell + '</td>' +
       '<td style="text-align:center;white-space:nowrap;">' +
         '<button type="button" class="btn-table-action" data-edit-member="' + safe(uname) + '" style="color:#0284c7;font-weight:700;">수정</button>' +
@@ -49,7 +49,7 @@ function renderMembersPanelContent(panel, list, isSyncing){
             '<th style="padding:8px;text-align:left;">소속</th>' +
             '<th style="padding:8px;text-align:left;">연구단</th>' +
             '<th style="padding:8px;text-align:left;">교내/교외</th>' +
-            '<th style="padding:8px;text-align:left;">에너지과학과</th>' +
+            '<th style="padding:8px;text-align:left;">에너지학과</th>' +
             '<th style="padding:8px;text-align:center;">시간외 사용 허가</th>' +
             '<th style="padding:8px;text-align:center;">관리</th>' +
           '</tr></thead>' +
@@ -97,7 +97,7 @@ function renderMembersPanelContent(panel, list, isSyncing){
         '<label style="display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:700;">소속 부서<input id="admEdAffil" value="' + safe(target.affiliation || '') + '" style="height:34px;padding:4px 8px;border:1px solid var(--border);border-radius:6px;"></label>' +
         '<label style="display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:700;">연구단 소속<select id="admEdCenter" style="height:34px;padding:4px 8px;border:1px solid var(--border);border-radius:6px;"><option value="연구단 소속"' + ((target.is_center || '연구단 소속') === '연구단 소속' ? ' selected' : '') + '>연구단 소속</option><option value="타 소속"' + (target.is_center === '타 소속' ? ' selected' : '') + '>타 소속</option></select></label>' +
         '<label style="display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:700;">교내/교외<select id="admEdCampus" style="height:34px;padding:4px 8px;border:1px solid var(--border);border-radius:6px;"><option value="교내"' + ((target.campus_type || '교내') === '교내' ? ' selected' : '') + '>교내</option><option value="교외"' + (target.campus_type === '교외' ? ' selected' : '') + '>교외</option></select></label>' +
-        '<label style="display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:700;">학과 구분<select id="admEdEnergy" style="height:34px;padding:4px 8px;border:1px solid var(--border);border-radius:6px;"><option value="에너지과학과"' + ((target.is_energy_dept || '에너지과학과') === '에너지과학과' ? ' selected' : '') + '>에너지과학과</option><option value="타학과/기타"' + (target.is_energy_dept === '타학과/기타' ? ' selected' : '') + '>타학과/기타</option></select></label>' +
+        '<label style="display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:700;">학과 구분<select id="admEdEnergy" style="height:34px;padding:4px 8px;border:1px solid var(--border);border-radius:6px;"><option value="에너지학과"' + (((!target.is_energy_dept || target.is_energy_dept === '에너지과학과') ? '에너지학과' : target.is_energy_dept) === '에너지학과' ? ' selected' : '') + '>에너지학과</option><option value="타학과/기타"' + (target.is_energy_dept === '타학과/기타' ? ' selected' : '') + '>타학과/기타</option></select></label>' +
         '<div style="display:flex;gap:6px;">' +
           '<button type="button" id="btnAdmSaveMemberEd" class="btn primary btn-sm" style="height:34px;font-weight:700;">저장</button>' +
           '<button type="button" id="btnAdmCancelMemberEd" class="btn btn-sm" style="height:34px;">취소</button>' +
@@ -108,7 +108,7 @@ function renderMembersPanelContent(panel, list, isSyncing){
         const newAffil = ($('admEdAffil').value || '').trim();
         const newCenter = $('admEdCenter').value;
         const newCampus = (newCenter === '연구단 소속') ? '교내' : $('admEdCampus').value;
-        const newEnergy = (newCenter === '연구단 소속') ? '에너지과학과' : $('admEdEnergy').value;
+        const newEnergy = (newCenter === '연구단 소속') ? '에너지학과' : $('admEdEnergy').value;
         try {
           const localList = JSON.parse(localStorage.getItem('labstock_users_v1') || '[]');
           const idx = localList.findIndex(function(x){ return x.username === uname; });

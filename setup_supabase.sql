@@ -3,7 +3,7 @@
 -- Supabase Dashboard > SQL Editor에 전체 복사 후 [Run]을 한 번만 실행하세요.
 -- ============================================================================
 
--- 1. 회원 프로필 테이블 (연구단 / 교내외 / 에너지과학과 통계 구분 컬럼 추가)
+-- 1. 회원 프로필 테이블 (연구단 / 교내외 / 에너지학과 통계 구분 컬럼 추가)
 CREATE TABLE IF NOT EXISTS public.user_profiles (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   username TEXT UNIQUE NOT NULL,
@@ -12,14 +12,14 @@ CREATE TABLE IF NOT EXISTS public.user_profiles (
   affiliation TEXT,
   is_center TEXT DEFAULT '연구단 소속',
   campus_type TEXT DEFAULT '교내',
-  is_energy_dept TEXT DEFAULT '에너지과학과',
+  is_energy_dept TEXT DEFAULT '에너지학과',
   role TEXT DEFAULT 'researcher',
   updated_at TIMESTAMPTZ DEFAULT now()
 );
 
 ALTER TABLE public.user_profiles ADD COLUMN IF NOT EXISTS is_center TEXT DEFAULT '연구단 소속';
 ALTER TABLE public.user_profiles ADD COLUMN IF NOT EXISTS campus_type TEXT DEFAULT '교내';
-ALTER TABLE public.user_profiles ADD COLUMN IF NOT EXISTS is_energy_dept TEXT DEFAULT '에너지과학과';
+ALTER TABLE public.user_profiles ADD COLUMN IF NOT EXISTS is_energy_dept TEXT DEFAULT '에너지학과';
 
 -- 2. 장비 통합 세션 & 예약 테이블 (사용중 ACTIVE_USE / 예약 BOOKING / 완료 로그)
 CREATE TABLE IF NOT EXISTS public.equipment_sessions (

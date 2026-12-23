@@ -97,7 +97,7 @@
     const cmp = String(u.campus_type || '').trim();
     const dept = String(u.is_energy_dept || '').trim();
     if(ctr === '연구단 소속'){
-      if(!base) return '2DQH (연구단 소속/교내/에너지과학과)';
+      if(!base) return '2DQH (연구단 소속/교내/에너지학과)';
       return /(?:2dqh|ibs|이차원|연구단)/i.test(base) ? base : (base + ' (2DQH 연구단)');
     }
     if(cmp === '교외'){
@@ -105,7 +105,7 @@
       return (base.includes('교외') || base.includes('외부')) ? base : (base + ' (교외)');
     }
     if(cmp === '교내'){
-      const tag = (dept === '에너지과학과' && !base.includes('에너지과학')) ? '교내/에너지과학과' : '교내';
+      const tag = ((dept === '에너지학과' || dept === '에너지과학과') && !base.includes('에너지학과') && !base.includes('에너지과학')) ? '교내/에너지학과' : '교내';
       return base ? (base + ' (' + tag + ')') : tag;
     }
     return base;
@@ -214,7 +214,8 @@
     const gAffil = localStorage.getItem('xrd_affiliation') || '';
     const gCenter = localStorage.getItem('xrd_is_center') || '연구단 소속';
     const gCampus = localStorage.getItem('xrd_campus_type') || '교내';
-    const gDept = localStorage.getItem('xrd_is_energy_dept') || '에너지과학과';
+    const rawGDept = localStorage.getItem('xrd_is_energy_dept') || '에너지학과';
+    const gDept = (rawGDept === '에너지과학과') ? '에너지학과' : rawGDept;
 
     modal.innerHTML =
       '<section class="modal" role="dialog" aria-modal="true" style="max-width:460px;width:min(460px,95vw);border-radius:14px;background:var(--bg-card,#fff);">' +
@@ -226,7 +227,7 @@
           '<div style="font-size:12px;color:var(--ink-light);background:var(--bg-subtle,#f8fafc);padding:8px 10px;border-radius:8px;border:1px solid var(--border);">💡 비로그인 상태에서도 이름과 소속을 입력하면 바로 사용할 수 있습니다. (로그인 시 자동 기입)</div>' +
           '<label class="field">사용자 성명 *<input id="qgUserName" required maxlength="100" value="' + safe(gName) + '" placeholder="예: 홍길동"></label>' +
           '<label class="field">지도교수 *<input id="qgProfessor" required maxlength="100" value="' + safe(gProf) + '" placeholder="예: 신현석 교수님"></label>' +
-          '<label class="field">소속 (연구실/기관) *<input id="qgAffiliation" required maxlength="100" value="' + safe(gAffil) + '" placeholder="예: 에너지과학과, 신소재공학과, 2DQH"></label>' +
+          '<label class="field">소속 (연구실/기관) *<input id="qgAffiliation" required maxlength="100" value="' + safe(gAffil) + '" placeholder="예: 에너지학과, 신소재공학과, 2DQH"></label>' +
           '<div style="padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg-subtle,#f8fafc);display:flex;flex-direction:column;gap:8px;">' +
             '<label class="field" style="font-size:12.5px;margin:0;">2DQH 연구단 소속 여부<select id="qgIsCenter">' +
               '<option value="연구단 소속"' + (gCenter === '연구단 소속' ? ' selected' : '') + '>예 (2DQH 연구단)</option>' +
@@ -237,8 +238,8 @@
                 '<option value="교내"' + (gCampus === '교내' ? ' selected' : '') + '>교내 (성균관대)</option>' +
                 '<option value="교외"' + (gCampus === '교외' ? ' selected' : '') + '>교외 (외부기관)</option>' +
               '</select></label>' +
-              '<label class="field" style="font-size:12px;margin:0;">에너지과학과 여부<select id="qgIsEnergyDept">' +
-                '<option value="에너지과학과"' + (gDept === '에너지과학과' ? ' selected' : '') + '>예 (에너지과학과)</option>' +
+              '<label class="field" style="font-size:12px;margin:0;">에너지학과 여부<select id="qgIsEnergyDept">' +
+                '<option value="에너지학과"' + (gDept === '에너지학과' ? ' selected' : '') + '>예 (에너지학과)</option>' +
                 '<option value="타학과/기타"' + (gDept === '타학과/기타' ? ' selected' : '') + '>아니오 (타학과/기타)</option>' +
               '</select></label>' +
             '</div>' +
@@ -266,7 +267,7 @@
       const affilVal = ($('qgAffiliation').value || '').trim();
       const ctrVal = ($('qgIsCenter').value || '연구단 소속').trim();
       const campusVal = (ctrVal === '연구단 소속') ? '교내' : ($('qgCampusType').value || '교내').trim();
-      const deptVal = (ctrVal === '연구단 소속') ? '에너지과학과' : ($('qgIsEnergyDept').value || '타학과/기타').trim();
+      const deptVal = (ctrVal === '연구단 소속') ? '에너지학과' : ($('qgIsEnergyDept').value || '타학과/기타').trim();
       if(!nameVal || !profVal || !affilVal){
         toast('사용자 성명, 지도교수, 소속을 모두 입력해 주세요.');
         return;
